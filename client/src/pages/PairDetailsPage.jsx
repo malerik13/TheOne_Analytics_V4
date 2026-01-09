@@ -86,6 +86,7 @@ export function PairDetailsPage() {
             <table className="min-w-full border-separate border-spacing-y-2 text-left text-sm">
               <thead className="text-xs uppercase tracking-[0.18em] text-fog-400">
                 <tr>
+                  <th className="px-3">ID</th>
                   <th className="px-3">Time</th>
                   <th className="px-3">Venue</th>
                   <th className="px-3">Execution</th>
@@ -103,6 +104,9 @@ export function PairDetailsPage() {
                       key={order.order_id}
                       className="rounded-xl bg-ink-900/60 transition hover:bg-ink-800/70"
                     >
+                      <td className="px-3 py-3 font-mono text-xs text-gray-400">
+                        {order.order_id}
+                      </td>
                       <td className="px-3 py-3 text-fog-100">
                         {formatTime(order.created_at)}
                       </td>

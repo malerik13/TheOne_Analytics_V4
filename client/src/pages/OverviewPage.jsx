@@ -49,14 +49,14 @@ const statusForDelta = (delta) => {
       icon: <Minus className="h-4 w-4" />,
     }
   }
-  if (delta < -0.05) {
+  if (delta > 0.05) {
     return {
       label: 'Improved',
       tone: 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/40',
       icon: <ArrowDownRight className="h-4 w-4" />,
     }
   }
-  if (delta > 0.05) {
+  if (delta < -0.05) {
     return {
       label: 'Worsened',
       tone: 'bg-rose-500/15 text-rose-200 border border-rose-400/40',
@@ -278,19 +278,69 @@ export function OverviewPage() {
                   <th className="px-4">Pair</th>
                   {isCompareMode && <th className="px-4">Status</th>}
                   <th className="px-4">Orders</th>
-                  <th className="px-4">Vol ($)</th>
-                  <th className="px-4">Neg Rate</th>
-                  <th className="px-4">Miss P90</th>
-                  <th className="px-4">Miss W-Mean</th>
+                  <th
+                    className="px-4 cursor-help"
+                    title="Source: the_one_core.orders. Sum of filled_value_usd."
+                  >
+                    Vol ($)
+                  </th>
+                  <th
+                    className="px-4 cursor-help"
+                    title="Source: public.enriched_quote_logs. % of orders where Execution < Estimate."
+                  >
+                    Neg Rate
+                  </th>
+                  <th
+                    className="px-4 cursor-help"
+                    title="Source: public.enriched_quote_logs. 90th Percentile of (Exec - Est) / Est."
+                  >
+                    Miss P90
+                  </th>
+                  <th
+                    className="px-4 cursor-help"
+                    title="Source: public.enriched_quote_logs. Volume-Weighted Mean of Execution Gap."
+                  >
+                    Miss W-Mean
+                  </th>
                   <th className="px-4">Latency</th>
                 </tr>
               </thead>
               <tbody>
                 {pairs.map((pair) => {
                   const current = pair.period_a || {}
-                  const delta = pair.delta || {}
-                  const status = statusForDelta(delta.miss_w_mean)
-                  const deltaValue = delta.miss_w_mean
+                  const base = pair.period_b || {}
+
+                  const displayWMean =
+                    current.miss_w_mean !== undefined && current.miss_w_mean !== null
+                      ? current.miss_w_mean * -1
+                      : null
+                  const displayWMeanBase =
+                    isCompareMode &&
+                    base.miss_w_mean !== undefined &&
+                    base.miss_w_mean !== null
+                      ? base.miss_w_mean * -1
+                      : null
+                  const displayWMeanDelta =
+                    isCompareMode && displayWMean != null && displayWMeanBase != null
+                      ? displayWMean - displayWMeanBase
+                      : null
+
+                  const displayP90 =
+                    current.miss_p90 !== undefined && current.miss_p90 !== null
+                      ? current.miss_p90 * -1
+                      : null
+                  const displayP90Base =
+                    isCompareMode &&
+                    base.miss_p90 !== undefined &&
+                    base.miss_p90 !== null
+                      ? base.miss_p90 * -1
+                      : null
+                  const displayP90Delta =
+                    isCompareMode && displayP90 != null && displayP90Base != null
+                      ? displayP90 - displayP90Base
+                      : null
+
+                  const status = statusForDelta(displayWMeanDelta)
                   const slug = `${pair.asset_in}-${pair.asset_out}`
                   return (
                     <tr
@@ -324,27 +374,62 @@ export function OverviewPage() {
                       <td className="px-4 py-4 text-fog-200">
                         {formatPercent(current.neg_rate)}
                       </td>
-                      <td className="px-4 py-4 text-fog-200">
-                        {formatPercent(current.miss_p90)}
-                      </td>
                       <td className="px-4 py-4">
                         <div className="flex flex-col">
-                          <span className="text-fog-100">
-                            {formatPercent(current.miss_w_mean)}
+                          <span
+                            className={
+                              displayP90 == null
+                                ? 'text-fog-200'
+                                : displayP90 > 0
+                                  ? 'text-emerald-400'
+                                  : 'text-rose-400'
+                            }
+                          >
+                            {formatPercent(displayP90)}
                           </span>
                           {isCompareMode && (
                             <span
                               className={`text-xs ${
-                                deltaValue === null || deltaValue === undefined
+                                displayP90Delta == null
                                   ? 'text-fog-400'
-                                  : deltaValue < 0
-                                    ? 'text-emerald-300'
-                                    : 'text-rose-300'
+                                  : displayP90Delta > 0
+                                    ? 'text-emerald-400'
+                                    : 'text-rose-400'
                               }`}
                             >
-                              {deltaValue === null || deltaValue === undefined
+                              {displayP90Delta == null
                                 ? '(—)'
-                                : `(${formatPercent(deltaValue)})`}
+                                : `(${formatPercent(displayP90Delta)})`}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex flex-col">
+                          <span
+                            className={
+                              displayWMean == null
+                                ? 'text-fog-100'
+                                : displayWMean > 0
+                                  ? 'text-emerald-400'
+                                  : 'text-rose-400'
+                            }
+                          >
+                            {formatPercent(displayWMean)}
+                          </span>
+                          {isCompareMode && (
+                            <span
+                              className={`text-xs ${
+                                displayWMeanDelta == null
+                                  ? 'text-fog-400'
+                                  : displayWMeanDelta > 0
+                                    ? 'text-emerald-400'
+                                    : 'text-rose-400'
+                              }`}
+                            >
+                              {displayWMeanDelta == null
+                                ? '(—)'
+                                : `(${formatPercent(displayWMeanDelta)})`}
                             </span>
                           )}
                         </div>
