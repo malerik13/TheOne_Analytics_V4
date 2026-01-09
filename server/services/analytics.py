@@ -23,22 +23,23 @@ VENUE_MAP = {
 _SQL_PAIRS_METRICS = """
 WITH expanded AS (
     SELECT
-        e.id,
-        e.asset_in,
-        e.asset_out,
-        e.status,
-        e.created_at,
-        e.updated_at,
-        (e.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
-        jsonb_array_elements(e.orders_data) AS od
-    FROM public.enriched_quote_logs e
-    WHERE e.created_at >= %(start)s
-      AND e.created_at < %(end)s
-      AND e.status IN (5, 6)
+        el.id AS log_id,
+        el.group_order_id,
+        el.asset_in,
+        el.asset_out,
+        el.status,
+        el.created_at,
+        el.updated_at,
+        (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        jsonb_array_elements(el.orders_data) AS od
+    FROM public.enriched_quote_logs el
+    WHERE el.created_at >= %(start)s
+      AND el.created_at < %(end)s
+      AND el.status IN (5, 6)
 ),
 input_leg AS (
     SELECT
-        id,
+        log_id,
         asset_in,
         asset_out,
         status,
@@ -49,11 +50,11 @@ input_leg AS (
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY id, asset_in, asset_out, status, created_at, updated_at, raw_est
+    GROUP BY log_id, asset_in, asset_out, status, created_at, updated_at, raw_est
 ),
 output_leg AS (
     SELECT
-        id,
+        log_id,
         asset_in,
         asset_out,
         SUM(
@@ -64,10 +65,11 @@ output_leg AS (
         ) AS exec_out
     FROM expanded
     WHERE od->>'To' = asset_out
-    GROUP BY id, asset_in, asset_out
+    GROUP BY log_id, asset_in, asset_out
 ),
 calc AS (
     SELECT
+        exp.group_order_id,
         i.asset_in,
         i.asset_out,
         i.created_at,
@@ -77,10 +79,17 @@ calc AS (
         i.unfilled,
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
-        i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est
+        i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est,
+        (i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) - o.exec_out) / NULLIF(
+            i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)),
+            0
+        ) AS miss_pct,
+        EXTRACT(EPOCH FROM (i.updated_at - i.created_at)) * 1000 AS latency_ms
     FROM input_leg i
     JOIN output_leg o
-        ON o.id = i.id
+        ON o.log_id = i.log_id
+    JOIN expanded exp
+        ON exp.log_id = i.log_id
 )
 SELECT
     asset_in,
@@ -89,7 +98,13 @@ SELECT
     SUM(CASE WHEN (target_est - exec_out) > 0 THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0) AS neg_rate,
     percentile_cont(0.9) WITHIN GROUP (ORDER BY (target_est - exec_out) / NULLIF(target_est, 0)) AS miss_p90,
     SUM(target_est - exec_out) / NULLIF(SUM(target_est), 0) AS miss_w_mean,
-    AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) AS avg_latency
+    AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) AS avg_latency,
+    SUM(
+        CASE
+            WHEN (ABS(COALESCE(miss_pct, 0)) > 0.01) OR (COALESCE(latency_ms, 0) > 500) THEN 1
+            ELSE 0
+        END
+    ) AS anomaly_count
 FROM calc
 WHERE target_est IS NOT NULL
 GROUP BY asset_in, asset_out
@@ -108,10 +123,13 @@ WHERE e.created_at >= %(start)s
   AND e.group_order_id IS NOT NULL;
 """
 
-_SQL_CORE_VOLUME = """
+_SQL_CORE_ORDERS_STATS = """
 SELECT
     o.group_id,
-    SUM(o.filled_value_usd) AS vol_usd
+    SUM(o.filled_value_usd) AS vol_usd,
+    SUM(CASE WHEN o.type_id = 1 THEN 1 ELSE 0 END) AS market_orders,
+    SUM(CASE WHEN o.type_id = 2 THEN 1 ELSE 0 END) AS limit_orders,
+    COALESCE(SUM(o.network_fee_usd), 0) AS total_fees
 FROM public.orders o
 WHERE o.created_at >= %(start)s
   AND o.created_at < %(end)s
@@ -195,28 +213,35 @@ LIMIT 50;
 """
 
 _SQL_ORDER_DETAIL = """
-WITH expanded AS (
+WITH base AS (
     SELECT
-        e.*,
-        (e.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
-        jsonb_array_elements(e.orders_data) AS od
-    FROM public.enriched_quote_logs e
-    WHERE e.group_order_id = %(order_id)s
+        el.*,
+        o.id AS core_id,
+        o.type_id,
+        o.network_fee_usd,
+        (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        jsonb_array_elements(el.orders_data) AS od
+    FROM public.enriched_quote_logs el
+    WHERE el.group_order_id = %(order_id)s
     LIMIT 1
 ),
 input_leg AS (
     SELECT
         id,
+        core_id,
+        group_order_id,
         asset_in,
         asset_out,
         created_at,
         updated_at,
         raw_est,
+        type_id,
+        network_fee_usd,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
-    FROM expanded
+    FROM base
     WHERE od->>'From' = asset_in
-    GROUP BY id, asset_in, asset_out, created_at, updated_at, raw_est
+    GROUP BY id, group_order_id, asset_in, asset_out, created_at, updated_at, raw_est
 ),
 output_leg AS (
     SELECT
@@ -227,28 +252,29 @@ output_leg AS (
                 ELSE (od->>'FilledValue')::numeric
             END
         ) AS exec_out
-    FROM expanded
+    FROM base
     WHERE od->>'To' = asset_out
     GROUP BY id
 )
 SELECT
-    e.id,
-    e.group_order_id,
-    e.asset_in,
-    e.asset_out,
-    e.status,
-    e.created_at,
-    e.updated_at,
-    e.quote_log_data,
+    b.id,
+    b.group_order_id,
+    b.core_id,
+    b.asset_in,
+    b.asset_out,
+    b.status,
+    b.created_at,
+    b.updated_at,
+    b.quote_log_data,
     i.raw_est,
     i.spend,
     i.unfilled,
     o.exec_out,
     (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
     i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est
-FROM expanded e
-JOIN input_leg i ON i.id = e.id
-JOIN output_leg o ON o.id = e.id;
+FROM base b
+JOIN input_leg i ON i.id = b.id
+JOIN output_leg o ON o.id = b.id;
 """
 
 
@@ -277,28 +303,44 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
             )
 
             volume_by_group: Dict[int, float] = {}
+            market_by_group: Dict[int, int] = {}
+            limit_by_group: Dict[int, int] = {}
+            fees_by_group: Dict[int, float] = {}
+            
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
-                        _SQL_CORE_VOLUME,
+                        _SQL_CORE_ORDERS_STATS,
                         {"start": start, "end": end, "group_ids": group_ids},
                     )
-                    volume_by_group = {
-                        row["group_id"]: float(row["vol_usd"] or 0)
-                        for row in cursor.fetchall()
-                    }
+                    for row in cursor.fetchall():
+                        gid = row["group_id"]
+                        volume_by_group[gid] = float(row["vol_usd"] or 0)
+                        market_by_group[gid] = int(row["market_orders"] or 0)
+                        limit_by_group[gid] = int(row["limit_orders"] or 0)
+                        fees_by_group[gid] = float(row["total_fees"] or 0)
 
-            volume_by_pair: Dict[tuple, float] = defaultdict(float)
+            # Aggregate core stats by pair key
+            stats_by_pair: Dict[tuple, Dict[str, Any]] = defaultdict(lambda: {"vol": 0.0, "market": 0, "limit": 0, "fees": 0.0})
+            
             for row in pair_groups:
                 group_id = row["group_order_id"]
                 if group_id is None:
                     continue
                 key = (row["asset_in"], row["asset_out"])
-                volume_by_pair[key] += volume_by_group.get(group_id, 0.0)
+                stats_by_pair[key]["vol"] += volume_by_group.get(group_id, 0.0)
+                stats_by_pair[key]["market"] += market_by_group.get(group_id, 0)
+                stats_by_pair[key]["limit"] += limit_by_group.get(group_id, 0)
+                stats_by_pair[key]["fees"] += fees_by_group.get(group_id, 0.0)
 
             for row in metrics_rows:
                 key = (row["asset_in"], row["asset_out"])
-                row["volume_usd"] = volume_by_pair.get(key, 0.0)
+                st = stats_by_pair[key]
+                row["volume_usd"] = st["vol"]
+                row["market_orders"] = st["market"]
+                row["limit_orders"] = st["limit"]
+                row["total_fees"] = st["fees"]
+                
                 miss_p90 = row.get("miss_p90")
                 if miss_p90 is not None:
                     rec = miss_p90 * 1.1
@@ -375,7 +417,7 @@ def get_pair_orders(
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
                         """
-                        SELECT id, created_at, closed_at, filled_fee_usd
+                        SELECT id, created_at, closed_at, network_fee_usd
                         FROM public.orders
                         WHERE id = ANY(%(order_ids)s);
                         """,
@@ -385,7 +427,7 @@ def get_pair_orders(
                         row["id"]: {
                             "created_at": row["created_at"],
                             "closed_at": row["closed_at"],
-                            "fee_usd": row.get("filled_fee_usd"),
+                            "fee_usd": row.get("network_fee_usd"),
                         }
                         for row in cursor.fetchall()
                     }
@@ -445,41 +487,46 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 order_metrics["latency"] = (main["updated_at"] - main["created_at"]).total_seconds() * 1000
 
             matches: List[Dict[str, Any]] = []
+            core_id = None
             core_order: Dict[str, Any] = {}
-            with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                cursor.execute(
-                    """
-                    SELECT id, filled_fee_usd
-                    FROM public.orders
-                    WHERE id = %(order_id)s
-                    LIMIT 1;
-                    """,
-                    {"order_id": order_id},
-                )
-                row = cursor.fetchone()
-                if row:
-                    core_order = dict(row)
-            with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                cursor.execute(
-                    """
-                    SELECT
-                        id,
-                        date,
-                        price,
-                        amount,
-                        buyer_liquidity_source,
-                        seller_liquidity_source,
-                        taker_price
-                    FROM public.matches
-                    WHERE sell_order_id = %(order_id)s OR group_id = %(order_id)s
-                    ORDER BY date ASC
-                    """,
-                    {"order_id": order_id},
-                )
-                matches = [dict(row) for row in cursor.fetchall()]
-                for m in matches:
-                    venue = m.get("buyer_liquidity_source") or m.get("seller_liquidity_source")
-                    m["venue"] = VENUE_MAP.get(venue, "Unknown")
+            if main["group_order_id"]:
+                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        """
+                        SELECT id, type_id, network_fee_usd
+                        FROM public.orders
+                        WHERE group_id = %(group_id)s
+                        LIMIT 1;
+                        """,
+                        {"group_id": main["group_order_id"]},
+                    )
+                    row = cursor.fetchone()
+                    if row:
+                        core_id = row["id"]
+                        core_order = dict(row)
+
+            if core_id:
+                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        """
+                        SELECT
+                            id,
+                            date,
+                            price,
+                            amount,
+                            buyer_liquidity_source,
+                            seller_liquidity_source,
+                            taker_price
+                        FROM public.matches
+                        WHERE sell_order_id = %(core_id)s OR buy_order_id = %(core_id)s
+                        ORDER BY date ASC
+                        """,
+                        {"core_id": core_id},
+                    )
+                    matches = [dict(row) for row in cursor.fetchall()]
+                    for m in matches:
+                        venue = m.get("buyer_liquidity_source") or m.get("seller_liquidity_source")
+                        m["venue"] = VENUE_MAP.get(venue, "Unknown")
 
             timeline = []
             if main.get("created_at"):
@@ -510,12 +557,14 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
             return {
                 "info": {
                     "order_id": main["group_order_id"],
+                    "core_id": core_id,
                     "asset_in": main["asset_in"],
                     "asset_out": main["asset_out"],
                     "status": main["status"],
                     "created_at": main["created_at"],
                     "updated_at": main["updated_at"],
                     "filled_ratio": main["filled_ratio"],
+                    "type_id": core_order.get("type_id"),
                 },
                 "metrics": {
                     "gap": order_metrics["gap"],
@@ -523,7 +572,7 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                     "latency": order_metrics["latency"],
                     "exec_out": main["exec_out"],
                     "target_est": main["target_est"],
-                    "fee_usd": core_order.get("filled_fee_usd"),
+                    "fee_usd": core_order.get("network_fee_usd"),
                 },
                 "timeline": timeline,
                 "matches": matches,

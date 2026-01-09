@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { addDays, format, subDays } from 'date-fns'
 import { ArrowDownRight, ArrowUpRight, Minus, RefreshCw } from 'lucide-react'
 
@@ -94,6 +94,7 @@ export function OverviewPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
+  const navigate = useNavigate()
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -137,14 +138,19 @@ export function OverviewPage() {
       (acc, pair) => acc + (pair.period_a?.total_orders || 0),
       0
     )
-    const successRates = pairs
-      .map((pair) => (pair.period_a?.neg_rate != null ? 1 - pair.period_a.neg_rate : null))
-      .filter((v) => v != null)
-    const avgSuccess =
-      successRates.length > 0
-        ? successRates.reduce((a, b) => a + b, 0) / successRates.length
-        : null
-    return { totalVol, totalOrders, avgSuccess }
+    const totalMarket = pairs.reduce(
+      (acc, pair) => acc + (pair.period_a?.market_orders || 0),
+      0
+    )
+    const totalLimit = pairs.reduce(
+      (acc, pair) => acc + (pair.period_a?.limit_orders || 0),
+      0
+    )
+    const totalAnomalies = pairs.reduce(
+      (acc, pair) => acc + (pair.period_a?.anomaly_count || 0),
+      0
+    )
+    return { totalVol, totalOrders, totalMarket, totalLimit, totalAnomalies }
   }, [pairs])
 
   const applySort = useCallback(
@@ -256,14 +262,19 @@ export function OverviewPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
-            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Avg Success Rate</p>
-            <p className="mt-2 text-2xl font-semibold text-white">
-              {summary.avgSuccess != null ? formatPercent(summary.avgSuccess) : '—'}
-            </p>
+            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Anomalies Found</p>
+            <button
+              onClick={() => navigate('/orders?filter=anomalies')}
+              className="mt-2 text-left text-2xl font-semibold text-amber-200 underline-offset-4 hover:text-amber-100 hover:underline"
+            >
+              {formatNumber(summary.totalAnomalies)}
+            </button>
           </div>
           <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
             <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Market / Limit</p>
-            <p className="mt-2 text-2xl font-semibold text-white">—</p>
+            <p className="mt-2 text-2xl font-semibold text-white">
+              {formatNumber(summary.totalMarket)} / {formatNumber(summary.totalLimit)}
+            </p>
           </div>
         </div>
         <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
@@ -454,7 +465,7 @@ export function OverviewPage() {
                   </th>
                   <th
                     className="px-4 cursor-help select-none"
-                    title="Source: public.enriched_quote_logs. Volume-Weighted Mean of Execution Gap."
+                    title="Средневзвешенное отклонение исполнения от прогноза. Формула: Σ (Volume_usd * (Target - Executed) / Target) / Total_Volume"
                     onClick={() => handleSort('sortWMean')}
                   >
                     Miss W-Mean {sortIcon('sortWMean')}
@@ -469,7 +480,7 @@ export function OverviewPage() {
                   <th
                     className="px-4 cursor-pointer select-none"
                     onClick={() => handleSort('sortRecFee')}
-                    title="Heuristic: miss_p90 * 1.1 (min 0.05%)"
+                    title="Рекомендованная комиссия на основе риска (P90 Latency + 10% буфер). Позволяет покрыть убытки в 90% случаев."
                   >
                     Rec. Fee {sortIcon('sortRecFee')}
                   </th>

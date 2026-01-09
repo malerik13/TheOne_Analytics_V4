@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
@@ -35,6 +35,7 @@ const formatCurrency = (value) => {
 
 export function PairDetailsPage() {
   const { slug } = useParams()
+  const location = useLocation()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -69,6 +70,22 @@ export function PairDetailsPage() {
     }
     fetchOrders()
   }, [assetIn, assetOut])
+
+  const showAnomaliesOnly = useMemo(() => {
+    const params = new URLSearchParams(location.search)
+    return params.get('filter') === 'anomalies'
+  }, [location.search])
+
+  const filteredOrders = useMemo(() => {
+    if (!showAnomaliesOnly) return orders
+    return orders.filter((o) => {
+      const miss = o.miss_pct
+      const latency = o.latency_ms
+      const missBad = miss !== null && miss !== undefined && Math.abs(miss) > 0.01
+      const latencyBad = latency !== null && latency !== undefined && latency > 500
+      return missBad || latencyBad
+    })
+  }, [orders, showAnomaliesOnly])
 
   return (
     <div className="min-h-screen px-6 py-10 text-white">
@@ -107,7 +124,7 @@ export function PairDetailsPage() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((order) => {
+                {filteredOrders.map((order) => {
                   const miss = order.miss_pct
                   const factBad = miss !== null && miss !== undefined && miss > 0.01
                   const missBad = miss !== null && miss !== undefined && miss > 0.1
