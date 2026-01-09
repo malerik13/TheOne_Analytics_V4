@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from server.services.analytics import get_pair_orders, get_pairs_metrics
+from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
 
@@ -105,6 +105,14 @@ def get_orders(
 
     orders = get_pair_orders(asset_in, asset_out, start, end)
     return {"orders": orders}
+
+
+@router_v4.get("/order/{order_id}")
+def get_order(order_id: int) -> Dict[str, Any]:
+    detail = get_order_detail(order_id)
+    if not detail:
+        return {"error": "order not found"}
+    return detail
 
 
 app.include_router(router_v4)

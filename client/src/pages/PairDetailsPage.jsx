@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
@@ -20,6 +20,17 @@ const formatTime = (iso) => {
   if (!iso) return '—'
   const date = new Date(iso)
   return format(date, 'yyyy-MM-dd HH:mm:ss')
+}
+
+const currencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 2,
+})
+
+const formatCurrency = (value) => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  return currencyFormatter.format(value)
 }
 
 export function PairDetailsPage() {
@@ -91,6 +102,7 @@ export function PairDetailsPage() {
                   <th className="px-3">Venue</th>
                   <th className="px-3">Execution</th>
                   <th className="px-3">Miss %</th>
+                  <th className="px-3">Fee ($)</th>
                   <th className="px-3">Latency</th>
                 </tr>
               </thead>
@@ -105,7 +117,12 @@ export function PairDetailsPage() {
                       className="rounded-xl bg-ink-900/60 transition hover:bg-ink-800/70"
                     >
                       <td className="px-3 py-3 font-mono text-xs text-gray-400">
-                        {order.order_id}
+                        <Link
+                          to={`/order/${order.order_id}`}
+                          className="underline-offset-2 hover:text-fog-100 hover:underline"
+                        >
+                          {order.order_id}
+                        </Link>
                       </td>
                       <td className="px-3 py-3 text-fog-100">
                         {formatTime(order.created_at)}
@@ -143,6 +160,17 @@ export function PairDetailsPage() {
                         }`}
                       >
                         {formatPercent(order.miss_pct)}
+                      </td>
+                      <td
+                        className={`px-3 py-3 ${
+                          order.fee_usd != null
+                            ? order.fee_usd >= 0
+                              ? 'text-emerald-300'
+                              : 'text-rose-300'
+                            : 'text-fog-200'
+                        }`}
+                      >
+                        {formatCurrency(order.fee_usd)}
                       </td>
                       <td className="px-3 py-3 text-fog-200">
                         {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}

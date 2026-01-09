@@ -93,6 +93,7 @@ export function OverviewPage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -125,11 +126,146 @@ export function OverviewPage() {
     fetchData()
   }, [fetchData])
 
-  const pairs = data?.pairs ?? []
+  const pairs = useMemo(() => data?.pairs ?? [], [data])
+
+  const summary = useMemo(() => {
+    const totalVol = pairs.reduce(
+      (acc, pair) => acc + (pair.period_a?.volume_usd || 0),
+      0
+    )
+    const totalOrders = pairs.reduce(
+      (acc, pair) => acc + (pair.period_a?.total_orders || 0),
+      0
+    )
+    const successRates = pairs
+      .map((pair) => (pair.period_a?.neg_rate != null ? 1 - pair.period_a.neg_rate : null))
+      .filter((v) => v != null)
+    const avgSuccess =
+      successRates.length > 0
+        ? successRates.reduce((a, b) => a + b, 0) / successRates.length
+        : null
+    return { totalVol, totalOrders, avgSuccess }
+  }, [pairs])
+
+  const applySort = useCallback(
+    (list) => {
+      if (!sortConfig.key || !sortConfig.direction) return list
+      const sorted = [...list].sort((a, b) => {
+        const dir = sortConfig.direction === 'asc' ? 1 : -1
+        const av = a[sortConfig.key]
+        const bv = b[sortConfig.key]
+        if (av == null && bv == null) return 0
+        if (av == null) return 1
+        if (bv == null) return -1
+        if (av < bv) return -1 * dir
+        if (av > bv) return 1 * dir
+        return 0
+      })
+      return sorted
+    },
+    [sortConfig]
+  )
+
+  const enrichedPairs = useMemo(() => {
+    const items = pairs.map((pair) => {
+      const current = pair.period_a || {}
+      const base = pair.period_b || {}
+      const displayWMean =
+        current.miss_w_mean !== undefined && current.miss_w_mean !== null
+          ? current.miss_w_mean * -1
+          : null
+      const displayWMeanBase =
+        isCompareMode &&
+        base.miss_w_mean !== undefined &&
+        base.miss_w_mean !== null
+          ? base.miss_w_mean * -1
+          : null
+      const displayWMeanDelta =
+        isCompareMode && displayWMean != null && displayWMeanBase != null
+          ? displayWMean - displayWMeanBase
+          : null
+
+      const displayP90 =
+        current.miss_p90 !== undefined && current.miss_p90 !== null
+          ? current.miss_p90 * -1
+          : null
+      const displayP90Base =
+        isCompareMode &&
+        base.miss_p90 !== undefined &&
+        base.miss_p90 !== null
+          ? base.miss_p90 * -1
+          : null
+      const displayP90Delta =
+        isCompareMode && displayP90 != null && displayP90Base != null
+          ? displayP90 - displayP90Base
+          : null
+
+      return {
+        ...pair,
+        current,
+        base,
+        displayWMean,
+        displayWMeanBase,
+        displayWMeanDelta,
+        displayP90,
+        displayP90Base,
+        displayP90Delta,
+        recommended_fee: current.recommended_fee ?? null,
+        sortPair: pair.pair_key,
+        sortOrders: current.total_orders ?? null,
+        sortVolume: current.volume_usd ?? null,
+        sortNegRate: current.neg_rate ?? null,
+        sortP90: displayP90,
+        sortWMean: displayWMean,
+        sortLatency: current.avg_latency ?? null,
+        sortStatusDelta: displayWMeanDelta,
+        sortRecFee: current.recommended_fee ?? null,
+      }
+    })
+    return applySort(items)
+  }, [pairs, isCompareMode, applySort])
+
+  const handleSort = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key !== key) return { key, direction: 'asc' }
+      if (prev.direction === 'asc') return { key, direction: 'desc' }
+      if (prev.direction === 'desc') return { key: null, direction: null }
+      return { key, direction: 'asc' }
+    })
+  }
+
+  const sortIcon = (key) => {
+    if (sortConfig.key !== key || !sortConfig.direction) return ''
+    return sortConfig.direction === 'asc' ? '↑' : '↓'
+  }
 
   return (
     <div className="min-h-screen px-6 py-8">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+        <div className="grid gap-4 md:grid-cols-4">
+          <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
+            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Total Volume</p>
+            <p className="mt-2 text-2xl font-semibold text-white">
+              {formatCurrency(summary.totalVol)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
+            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Total Orders</p>
+            <p className="mt-2 text-2xl font-semibold text-white">
+              {formatNumber(summary.totalOrders)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
+            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Avg Success Rate</p>
+            <p className="mt-2 text-2xl font-semibold text-white">
+              {summary.avgSuccess != null ? formatPercent(summary.avgSuccess) : '—'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-ink-900/70 to-ink-800/60 p-4 shadow-glow">
+            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">Market / Limit</p>
+            <p className="mt-2 text-2xl font-semibold text-white">—</p>
+          </div>
+        </div>
         <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -275,71 +411,80 @@ export function OverviewPage() {
             <table className="min-w-full border-separate border-spacing-y-3 text-left text-sm">
               <thead className="text-xs uppercase tracking-[0.2em] text-fog-400">
                 <tr>
-                  <th className="px-4">Pair</th>
-                  {isCompareMode && <th className="px-4">Status</th>}
-                  <th className="px-4">Orders</th>
                   <th
-                    className="px-4 cursor-help"
+                    className="px-4 cursor-pointer select-none"
+                    onClick={() => handleSort('sortPair')}
+                  >
+                    Pair {sortIcon('sortPair')}
+                  </th>
+                  {isCompareMode && (
+                    <th
+                      className="px-4 cursor-pointer select-none"
+                      onClick={() => handleSort('sortStatusDelta')}
+                    >
+                      Status {sortIcon('sortStatusDelta')}
+                    </th>
+                  )}
+                  <th
+                    className="px-4 cursor-pointer select-none"
+                    onClick={() => handleSort('sortOrders')}
+                  >
+                    Orders {sortIcon('sortOrders')}
+                  </th>
+                  <th
+                    className="px-4 cursor-help select-none"
                     title="Source: the_one_core.orders. Sum of filled_value_usd."
+                    onClick={() => handleSort('sortVolume')}
                   >
-                    Vol ($)
+                    Vol ($) {sortIcon('sortVolume')}
                   </th>
                   <th
-                    className="px-4 cursor-help"
+                    className="px-4 cursor-help select-none"
                     title="Source: public.enriched_quote_logs. % of orders where Execution < Estimate."
+                    onClick={() => handleSort('sortNegRate')}
                   >
-                    Neg Rate
+                    Neg Rate {sortIcon('sortNegRate')}
                   </th>
                   <th
-                    className="px-4 cursor-help"
+                    className="px-4 cursor-help select-none"
                     title="Source: public.enriched_quote_logs. 90th Percentile of (Exec - Est) / Est."
+                    onClick={() => handleSort('sortP90')}
                   >
-                    Miss P90
+                    Miss P90 {sortIcon('sortP90')}
                   </th>
                   <th
-                    className="px-4 cursor-help"
+                    className="px-4 cursor-help select-none"
                     title="Source: public.enriched_quote_logs. Volume-Weighted Mean of Execution Gap."
+                    onClick={() => handleSort('sortWMean')}
                   >
-                    Miss W-Mean
+                    Miss W-Mean {sortIcon('sortWMean')}
                   </th>
-                  <th className="px-4">Latency</th>
+                  <th
+                    className="px-4 cursor-pointer select-none"
+                    onClick={() => handleSort('sortLatency')}
+                    title="P90 latency from enriched logs"
+                  >
+                    P90 Latency {sortIcon('sortLatency')}
+                  </th>
+                  <th
+                    className="px-4 cursor-pointer select-none"
+                    onClick={() => handleSort('sortRecFee')}
+                    title="Heuristic: miss_p90 * 1.1 (min 0.05%)"
+                  >
+                    Rec. Fee {sortIcon('sortRecFee')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {pairs.map((pair) => {
-                  const current = pair.period_a || {}
-                  const base = pair.period_b || {}
-
-                  const displayWMean =
-                    current.miss_w_mean !== undefined && current.miss_w_mean !== null
-                      ? current.miss_w_mean * -1
-                      : null
-                  const displayWMeanBase =
-                    isCompareMode &&
-                    base.miss_w_mean !== undefined &&
-                    base.miss_w_mean !== null
-                      ? base.miss_w_mean * -1
-                      : null
-                  const displayWMeanDelta =
-                    isCompareMode && displayWMean != null && displayWMeanBase != null
-                      ? displayWMean - displayWMeanBase
-                      : null
-
-                  const displayP90 =
-                    current.miss_p90 !== undefined && current.miss_p90 !== null
-                      ? current.miss_p90 * -1
-                      : null
-                  const displayP90Base =
-                    isCompareMode &&
-                    base.miss_p90 !== undefined &&
-                    base.miss_p90 !== null
-                      ? base.miss_p90 * -1
-                      : null
-                  const displayP90Delta =
-                    isCompareMode && displayP90 != null && displayP90Base != null
-                      ? displayP90 - displayP90Base
-                      : null
-
+                {enrichedPairs.map((pair) => {
+                  const {
+                    current,
+                    displayWMean,
+                    displayWMeanDelta,
+                    displayP90,
+                    displayP90Delta,
+                    recommended_fee,
+                  } = pair
                   const status = statusForDelta(displayWMeanDelta)
                   const slug = `${pair.asset_in}-${pair.asset_out}`
                   return (
@@ -436,6 +581,19 @@ export function OverviewPage() {
                       </td>
                       <td className="px-4 py-4 text-fog-200">
                         {formatLatency(current.avg_latency)}
+                      </td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={
+                            recommended_fee != null
+                              ? recommended_fee > 0.005
+                                ? 'text-amber-300'
+                                : 'text-fog-100'
+                              : 'text-fog-400'
+                          }
+                        >
+                          {formatPercent(recommended_fee)}
+                        </span>
                       </td>
                     </tr>
                   )

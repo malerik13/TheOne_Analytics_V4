@@ -194,6 +194,63 @@ ORDER BY miss_pct DESC NULLS LAST
 LIMIT 50;
 """
 
+_SQL_ORDER_DETAIL = """
+WITH expanded AS (
+    SELECT
+        e.*,
+        (e.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        jsonb_array_elements(e.orders_data) AS od
+    FROM public.enriched_quote_logs e
+    WHERE e.group_order_id = %(order_id)s
+    LIMIT 1
+),
+input_leg AS (
+    SELECT
+        id,
+        asset_in,
+        asset_out,
+        created_at,
+        updated_at,
+        raw_est,
+        SUM((od->>'Spend')::numeric) AS spend,
+        SUM((od->>'UnfilledAmount')::numeric) AS unfilled
+    FROM expanded
+    WHERE od->>'From' = asset_in
+    GROUP BY id, asset_in, asset_out, created_at, updated_at, raw_est
+),
+output_leg AS (
+    SELECT
+        id,
+        SUM(
+            CASE
+                WHEN od->>'OrderSide' = 'BID' THEN (od->>'FilledAmount')::numeric
+                ELSE (od->>'FilledValue')::numeric
+            END
+        ) AS exec_out
+    FROM expanded
+    WHERE od->>'To' = asset_out
+    GROUP BY id
+)
+SELECT
+    e.id,
+    e.group_order_id,
+    e.asset_in,
+    e.asset_out,
+    e.status,
+    e.created_at,
+    e.updated_at,
+    e.quote_log_data,
+    i.raw_est,
+    i.spend,
+    i.unfilled,
+    o.exec_out,
+    (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
+    i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est
+FROM expanded e
+JOIN input_leg i ON i.id = e.id
+JOIN output_leg o ON o.id = e.id;
+"""
+
 
 def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
     pools = get_pools()
@@ -242,6 +299,12 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
             for row in metrics_rows:
                 key = (row["asset_in"], row["asset_out"])
                 row["volume_usd"] = volume_by_pair.get(key, 0.0)
+                miss_p90 = row.get("miss_p90")
+                if miss_p90 is not None:
+                    rec = miss_p90 * 1.1
+                    row["recommended_fee"] = max(rec, 0.0005)
+                else:
+                    row["recommended_fee"] = None
 
             return metrics_rows
         except Exception:
@@ -312,14 +375,18 @@ def get_pair_orders(
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
                         """
-                        SELECT id, created_at, closed_at
+                        SELECT id, created_at, closed_at, filled_fee_usd
                         FROM public.orders
                         WHERE id = ANY(%(order_ids)s);
                         """,
                         {"order_ids": order_ids},
                     )
                     latency_source = {
-                        row["id"]: {"created_at": row["created_at"], "closed_at": row["closed_at"]}
+                        row["id"]: {
+                            "created_at": row["created_at"],
+                            "closed_at": row["closed_at"],
+                            "fee_usd": row.get("filled_fee_usd"),
+                        }
                         for row in cursor.fetchall()
                     }
 
@@ -333,8 +400,135 @@ def get_pair_orders(
                 else:
                     latency_ms = None
                 row["latency_ms"] = latency_ms
+                row["fee_usd"] = core_row.get("fee_usd") if core_row else 0.0
 
             return orders
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+            raise
+    finally:
+        broker_pool.putconn(broker_conn)
+        core_pool.putconn(core_conn)
+
+
+def get_order_detail(order_id: int) -> Dict[str, Any]:
+    pools = get_pools()
+    broker_pool = pools["broker_intents"]
+    core_pool = pools["the_one_core"]
+    broker_conn = broker_pool.getconn()
+    core_conn = core_pool.getconn()
+    try:
+        try:
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(_SQL_ORDER_DETAIL, {"order_id": order_id})
+                main = cursor.fetchone()
+            if not main:
+                return {}
+
+            order_metrics = {
+                "gap": None,
+                "miss_pct": None,
+                "latency": None,
+            }
+            if main["target_est"] is not None:
+                gap = (main["target_est"] - main["exec_out"]) if main["exec_out"] is not None else None
+                miss_pct = (
+                    (main["target_est"] - main["exec_out"]) / main["target_est"]
+                    if main["exec_out"] is not None and main["target_est"] != 0
+                    else None
+                )
+                order_metrics["gap"] = gap
+                order_metrics["miss_pct"] = miss_pct
+            if main["created_at"] and main["updated_at"]:
+                order_metrics["latency"] = (main["updated_at"] - main["created_at"]).total_seconds() * 1000
+
+            matches: List[Dict[str, Any]] = []
+            core_order: Dict[str, Any] = {}
+            with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, filled_fee_usd
+                    FROM public.orders
+                    WHERE id = %(order_id)s
+                    LIMIT 1;
+                    """,
+                    {"order_id": order_id},
+                )
+                row = cursor.fetchone()
+                if row:
+                    core_order = dict(row)
+            with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                        id,
+                        date,
+                        price,
+                        amount,
+                        buyer_liquidity_source,
+                        seller_liquidity_source,
+                        taker_price
+                    FROM public.matches
+                    WHERE sell_order_id = %(order_id)s OR group_id = %(order_id)s
+                    ORDER BY date ASC
+                    """,
+                    {"order_id": order_id},
+                )
+                matches = [dict(row) for row in cursor.fetchall()]
+                for m in matches:
+                    venue = m.get("buyer_liquidity_source") or m.get("seller_liquidity_source")
+                    m["venue"] = VENUE_MAP.get(venue, "Unknown")
+
+            timeline = []
+            if main.get("created_at"):
+                timeline.append(
+                    {
+                        "time": main["created_at"].isoformat(),
+                        "event": "Order Created",
+                        "details": f"{main['asset_in']} → {main['asset_out']}",
+                    }
+                )
+            for idx, m in enumerate(matches, start=1):
+                timeline.append(
+                    {
+                        "time": m.get("date").isoformat() if m.get("date") else None,
+                        "event": f"Match #{idx}",
+                        "details": f"Venue {m.get('venue')} amount {m.get('amount')}",
+                    }
+                )
+            if main.get("status") is not None:
+                timeline.append(
+                    {
+                        "time": main.get("updated_at").isoformat() if main.get("updated_at") else None,
+                        "event": "Finished",
+                        "details": f"Status: {main['status']}",
+                    }
+                )
+
+            return {
+                "info": {
+                    "order_id": main["group_order_id"],
+                    "asset_in": main["asset_in"],
+                    "asset_out": main["asset_out"],
+                    "status": main["status"],
+                    "created_at": main["created_at"],
+                    "updated_at": main["updated_at"],
+                    "filled_ratio": main["filled_ratio"],
+                },
+                "metrics": {
+                    "gap": order_metrics["gap"],
+                    "miss_pct": order_metrics["miss_pct"],
+                    "latency": order_metrics["latency"],
+                    "exec_out": main["exec_out"],
+                    "target_est": main["target_est"],
+                    "fee_usd": core_order.get("filled_fee_usd"),
+                },
+                "timeline": timeline,
+                "matches": matches,
+                "raw_json": main.get("quote_log_data"),
+            }
         except Exception:
             import traceback
 
