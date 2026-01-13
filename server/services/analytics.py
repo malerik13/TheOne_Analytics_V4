@@ -1,9 +1,9 @@
-from collections import defaultdict
 from datetime import datetime
 from typing import Any, Dict, List
 
 from psycopg2.extras import RealDictCursor
 
+from server.constants import OrderStatus, OrderType
 from server.database import get_pools
 
 VENUE_MAP = {
@@ -20,7 +20,12 @@ VENUE_MAP = {
 }
 
 
-_SQL_PAIRS_METRICS = """
+_MARKET_ORDER_TYPE_ID = OrderType.MARKET.value
+_LIMIT_ORDER_TYPE_ID = OrderType.LIMIT.value
+_FILLED_ORDER_STATUS_ID = OrderStatus.FILLED.value
+
+
+_SQL_PAIRS_METRICS = f"""
 WITH expanded AS (
     SELECT
         el.id AS log_id,
@@ -31,6 +36,7 @@ WITH expanded AS (
         el.created_at,
         el.updated_at,
         (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        (el.quote_log_data->>'hr_amount_out')::numeric AS promise,
         jsonb_array_elements(el.orders_data) AS od
     FROM public.enriched_quote_logs el
     WHERE el.created_at >= %(start)s
@@ -40,21 +46,24 @@ WITH expanded AS (
 input_leg AS (
     SELECT
         log_id,
+        group_order_id,
         asset_in,
         asset_out,
         status,
         created_at,
         updated_at,
         raw_est,
+        promise,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY log_id, asset_in, asset_out, status, created_at, updated_at, raw_est
+    GROUP BY log_id, group_order_id, asset_in, asset_out, status, created_at, updated_at, raw_est, promise
 ),
 output_leg AS (
     SELECT
         log_id,
+        group_order_id,
         asset_in,
         asset_out,
         SUM(
@@ -65,13 +74,14 @@ output_leg AS (
         ) AS exec_out
     FROM expanded
     WHERE od->>'To' = asset_out
-    GROUP BY log_id, asset_in, asset_out
+    GROUP BY log_id, group_order_id, asset_in, asset_out
 ),
 calc AS (
     SELECT
-        exp.group_order_id,
+        i.group_order_id,
         i.asset_in,
         i.asset_out,
+        i.status,
         i.created_at,
         i.updated_at,
         i.raw_est,
@@ -80,6 +90,7 @@ calc AS (
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
         i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est,
+        i.promise * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_net,
         (i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) - o.exec_out) / NULLIF(
             i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)),
             0
@@ -88,27 +99,29 @@ calc AS (
     FROM input_leg i
     JOIN output_leg o
         ON o.log_id = i.log_id
-    JOIN expanded exp
-        ON exp.log_id = i.log_id
 )
 SELECT
-    asset_in,
-    asset_out,
+    c.asset_in,
+    c.asset_out,
     COUNT(*) AS total_orders,
-    SUM(CASE WHEN (target_est - exec_out) > 0 THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0) AS neg_rate,
-    percentile_cont(0.9) WITHIN GROUP (ORDER BY (target_est - exec_out) / NULLIF(target_est, 0)) AS miss_p90,
-    SUM(target_est - exec_out) / NULLIF(SUM(target_est), 0) AS miss_w_mean,
-    AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) AS avg_latency,
+    SUM(CASE WHEN (c.target_est - c.exec_out) > 0 THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0) AS neg_rate,
+    percentile_cont(0.9) WITHIN GROUP (ORDER BY (c.target_est - c.exec_out) / NULLIF(c.target_est, 0)) AS miss_p90,
+    SUM(c.target_est - c.exec_out) / NULLIF(SUM(c.target_est), 0) AS miss_w_mean,
+    NULL::numeric AS p90_latency,
+    COALESCE(SUM(c.exec_out), 0) AS total_exec_amount,
+    COALESCE(SUM(c.target_net), 0) AS total_target_net,
+    0 AS market_orders,
+    0 AS limit_orders,
     SUM(
         CASE
-            WHEN (ABS(COALESCE(miss_pct, 0)) > 0.01) OR (COALESCE(latency_ms, 0) > 500) THEN 1
+            WHEN (ABS(COALESCE(c.miss_pct, 0)) > 0.01) OR (COALESCE(c.latency_ms, 0) > 15000) THEN 1
             ELSE 0
         END
     ) AS anomaly_count
-FROM calc
-WHERE target_est IS NOT NULL
-GROUP BY asset_in, asset_out
-ORDER BY asset_in, asset_out;
+FROM calc c
+WHERE c.target_est IS NOT NULL
+GROUP BY c.asset_in, c.asset_out
+ORDER BY total_exec_amount DESC;
 """
 
 _SQL_PAIR_GROUPS = """
@@ -123,18 +136,34 @@ WHERE e.created_at >= %(start)s
   AND e.group_order_id IS NOT NULL;
 """
 
-_SQL_CORE_ORDERS_STATS = """
+_SQL_CORE_PAIR_STATS = f"""
+WITH pair_map AS (
+    SELECT *
+    FROM unnest(
+        %(group_ids)s::bigint[],
+        %(asset_ins)s::text[],
+        %(asset_outs)s::text[]
+    ) AS pm(group_id, asset_in, asset_out)
+)
 SELECT
-    o.group_id,
-    SUM(o.filled_value_usd) AS vol_usd,
-    SUM(CASE WHEN o.type_id = 1 THEN 1 ELSE 0 END) AS market_orders,
-    SUM(CASE WHEN o.type_id = 2 THEN 1 ELSE 0 END) AS limit_orders,
-    COALESCE(SUM(o.network_fee_usd), 0) AS total_fees
-FROM public.orders o
+    pm.asset_in,
+    pm.asset_out,
+    COALESCE(SUM(o.filled_value_usd), 0) AS volume_usd,
+    COALESCE(SUM(o.network_fee_usd), 0) AS total_fees,
+    COUNT(CASE WHEN o.type_id = {_MARKET_ORDER_TYPE_ID} THEN 1 END) AS market_orders,
+    COUNT(CASE WHEN o.type_id = {_LIMIT_ORDER_TYPE_ID} THEN 1 END) AS limit_orders,
+    percentile_cont(0.9) WITHIN GROUP (
+        ORDER BY EXTRACT(EPOCH FROM (o.closed_at - o.created_at)) * 1000
+    ) FILTER (
+        WHERE o.status_id = {_FILLED_ORDER_STATUS_ID}
+          AND o.closed_at IS NOT NULL
+    ) AS p90_latency
+FROM pair_map pm
+JOIN public.orders o
+    ON o.group_id = pm.group_id
 WHERE o.created_at >= %(start)s
   AND o.created_at < %(end)s
-  AND o.group_id = ANY(%(group_ids)s)
-GROUP BY o.group_id;
+GROUP BY pm.asset_in, pm.asset_out;
 """
 
 
@@ -222,6 +251,7 @@ WITH base AS (
         (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
         jsonb_array_elements(el.orders_data) AS od
     FROM public.enriched_quote_logs el
+    LEFT JOIN public.orders o ON o.group_id = el.group_order_id
     WHERE el.group_order_id = %(order_id)s
     LIMIT 1
 ),
@@ -294,53 +324,70 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 cursor.execute(_SQL_PAIR_GROUPS, {"start": start, "end": end})
                 pair_groups = cursor.fetchall()
 
-            group_ids = sorted(
-                {
-                    row["group_order_id"]
-                    for row in pair_groups
-                    if row["group_order_id"] is not None
-                }
-            )
+            pair_rows = [
+                row for row in pair_groups if row["group_order_id"] is not None
+            ]
+            group_ids = [row["group_order_id"] for row in pair_rows]
+            asset_ins = [row["asset_in"] for row in pair_rows]
+            asset_outs = [row["asset_out"] for row in pair_rows]
 
-            volume_by_group: Dict[int, float] = {}
-            market_by_group: Dict[int, int] = {}
-            limit_by_group: Dict[int, int] = {}
-            fees_by_group: Dict[int, float] = {}
-            
+            core_stats_by_pair: Dict[tuple, Dict[str, Any]] = {}
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
-                        _SQL_CORE_ORDERS_STATS,
-                        {"start": start, "end": end, "group_ids": group_ids},
+                        _SQL_CORE_PAIR_STATS,
+                        {
+                            "start": start,
+                            "end": end,
+                            "group_ids": group_ids,
+                            "asset_ins": asset_ins,
+                            "asset_outs": asset_outs,
+                        },
                     )
                     for row in cursor.fetchall():
-                        gid = row["group_id"]
-                        volume_by_group[gid] = float(row["vol_usd"] or 0)
-                        market_by_group[gid] = int(row["market_orders"] or 0)
-                        limit_by_group[gid] = int(row["limit_orders"] or 0)
-                        fees_by_group[gid] = float(row["total_fees"] or 0)
-
-            # Aggregate core stats by pair key
-            stats_by_pair: Dict[tuple, Dict[str, Any]] = defaultdict(lambda: {"vol": 0.0, "market": 0, "limit": 0, "fees": 0.0})
-            
-            for row in pair_groups:
-                group_id = row["group_order_id"]
-                if group_id is None:
-                    continue
-                key = (row["asset_in"], row["asset_out"])
-                stats_by_pair[key]["vol"] += volume_by_group.get(group_id, 0.0)
-                stats_by_pair[key]["market"] += market_by_group.get(group_id, 0)
-                stats_by_pair[key]["limit"] += limit_by_group.get(group_id, 0)
-                stats_by_pair[key]["fees"] += fees_by_group.get(group_id, 0.0)
+                        key = (row["asset_in"], row["asset_out"])
+                        core_stats_by_pair[key] = {
+                            "volume_usd": float(row["volume_usd"] or 0),
+                            "total_fees": float(row["total_fees"] or 0),
+                            "market_orders": int(row["market_orders"] or 0),
+                            "limit_orders": int(row["limit_orders"] or 0),
+                            "p90_latency": float(row["p90_latency"])
+                            if row["p90_latency"] is not None
+                            else None,
+                        }
 
             for row in metrics_rows:
                 key = (row["asset_in"], row["asset_out"])
-                st = stats_by_pair[key]
-                row["volume_usd"] = st["vol"]
-                row["market_orders"] = st["market"]
-                row["limit_orders"] = st["limit"]
-                row["total_fees"] = st["fees"]
+                st = core_stats_by_pair.get(
+                    key,
+                    {
+                        "volume_usd": 0.0,
+                        "total_fees": 0.0,
+                        "market_orders": 0,
+                        "limit_orders": 0,
+                        "p90_latency": None,
+                    },
+                )
+                row["volume_usd"] = st["volume_usd"]
+                row["total_fees"] = st["total_fees"]
+                row["market_orders"] = st["market_orders"]
+                row["limit_orders"] = st["limit_orders"]
+                row["p90_latency"] = st["p90_latency"]
                 
+                # Net Profit Calculation
+                # Strategy: Infer price from core volume_usd / total_exec_amount
+                exec_amt = float(row.get("total_exec_amount") or 0)
+                if exec_amt > 0:
+                    implied_price = row["volume_usd"] / exec_amt
+                else:
+                    implied_price = 0.0
+                
+                target_net_amt = float(row.get("total_target_net") or 0)
+                gross_margin_amt = exec_amt - target_net_amt
+                gross_margin_usd = gross_margin_amt * implied_price
+                
+                row["net_profit_usd"] = gross_margin_usd - row["total_fees"]
+
                 miss_p90 = row.get("miss_p90")
                 if miss_p90 is not None:
                     rec = miss_p90 * 1.1

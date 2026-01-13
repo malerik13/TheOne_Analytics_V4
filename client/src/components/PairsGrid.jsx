@@ -56,6 +56,7 @@ export function PairsGrid({
       'PAIR',
       'ORDERS',
       'VOL ($)',
+      'NET PROFIT',
       'NEG RATE',
       'MISS P90',
       'MISS W-MEAN',
@@ -65,14 +66,16 @@ export function PairsGrid({
     const rows = pairs.map((pair) => {
       const current = pair.current || pair.period_a || {}
       const pairLabel = `${pair.asset_in} → ${pair.asset_out}`
+      const { displayP90, displayWMean, displayWMeanDelta } = pair
       return [
         pairLabel,
         formatNumber(current.total_orders),
         formatCurrency(current.volume_usd),
+        formatCurrency(current.net_profit_usd),
         formatPercent(current.neg_rate),
-        formatPercent(pair.displayP90),
-        formatPercent(pair.displayWMean),
-        formatLatency(current.avg_latency),
+        formatPercent(displayP90),
+        formatPercent(displayWMean),
+        formatLatency(current.p90_latency),
         formatPercent(pair.recommended_fee),
       ]
     })
@@ -148,6 +151,13 @@ export function PairsGrid({
                 Vol ($) {sortIcon('sortVolume')}
               </th>
               <th
+                className="px-4 cursor-pointer select-none"
+                onClick={() => onSort('sortProfit')}
+                title="Actual_Out - Target_Net - Network_Fee"
+              >
+                Net Profit {sortIcon('sortProfit')}
+              </th>
+              <th
                 className="px-4 cursor-help select-none"
                 title="Source: public.enriched_quote_logs. % of orders where Execution < Estimate."
                 onClick={() => onSort('sortNegRate')}
@@ -219,6 +229,17 @@ export function PairsGrid({
                   <td className="px-4 py-4 text-fog-200">
                     {formatCurrency(current.volume_usd)}
                   </td>
+                  <td className="px-4 py-4">
+                    <span
+                      className={
+                        (current.net_profit_usd || 0) < 0
+                          ? 'text-rose-400 font-medium'
+                          : 'text-emerald-400 font-medium'
+                      }
+                    >
+                      {formatCurrency(current.net_profit_usd)}
+                    </span>
+                  </td>
                   <td className="px-4 py-4 text-fog-200">
                     {formatPercent(current.neg_rate)}
                   </td>
@@ -283,7 +304,7 @@ export function PairsGrid({
                     </div>
                   </td>
                   <td className="px-4 py-4 text-fog-200">
-                    {formatLatency(current.avg_latency)}
+                    {formatLatency(current.p90_latency)}
                   </td>
                   <td className="px-4 py-4">
                     <span

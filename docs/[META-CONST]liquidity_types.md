@@ -1,0 +1,13 @@
+| id | liquidity\_type |
+| :--- | :--- |
+| 0 | UNDEFINED |
+| 1 | CEX |
+| 2 | DEX |
+| 4 | USER |
+| 5 | CUSTOM |
+| 6 | DEX\_BSC |
+| 7 | DEX\_ETH |
+| 8 | DEX\_POLYGON |
+| 9 | DEX\_BSC\_TESTNET |
+| 10 | DEX\_ETH\_TESTNET |
+| 11 | DEX\_POLYGON\_TESTNET |

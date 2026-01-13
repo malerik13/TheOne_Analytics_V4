@@ -154,8 +154,8 @@ export function OverviewPage() {
           : null
       const displayWMeanBase =
         isCompareMode &&
-        base.miss_w_mean !== undefined &&
-        base.miss_w_mean !== null
+          base.miss_w_mean !== undefined &&
+          base.miss_w_mean !== null
           ? base.miss_w_mean * -1
           : null
       const displayWMeanDelta =
@@ -169,8 +169,8 @@ export function OverviewPage() {
           : null
       const displayP90Base =
         isCompareMode &&
-        base.miss_p90 !== undefined &&
-        base.miss_p90 !== null
+          base.miss_p90 !== undefined &&
+          base.miss_p90 !== null
           ? base.miss_p90 * -1
           : null
       const displayP90Delta =
@@ -195,7 +195,8 @@ export function OverviewPage() {
         sortNegRate: current.neg_rate ?? null,
         sortP90: displayP90,
         sortWMean: displayWMean,
-        sortLatency: current.avg_latency ?? null,
+        sortLatency: current.p90_latency ?? null,
+        sortProfit: current.net_profit_usd ?? null,
         sortStatusDelta: displayWMeanDelta,
         sortRecFee: current.recommended_fee ?? null,
       }
@@ -267,21 +268,19 @@ export function OverviewPage() {
               <div className="flex rounded-full border border-slate-600/60 bg-ink-900/60 p-1 text-sm font-medium text-fog-200">
                 <button
                   onClick={() => setIsCompareMode(false)}
-                  className={`rounded-full px-3 py-1 transition ${
-                    !isCompareMode
+                  className={`rounded-full px-3 py-1 transition ${!isCompareMode
                       ? 'bg-white text-ink-900 shadow'
                       : 'hover:text-white'
-                  }`}
+                    }`}
                 >
                   Single
                 </button>
                 <button
                   onClick={() => setIsCompareMode(true)}
-                  className={`rounded-full px-3 py-1 transition ${
-                    isCompareMode
+                  className={`rounded-full px-3 py-1 transition ${isCompareMode
                       ? 'bg-white text-ink-900 shadow'
                       : 'hover:text-white'
-                  }`}
+                    }`}
                 >
                   Compare
                 </button>
