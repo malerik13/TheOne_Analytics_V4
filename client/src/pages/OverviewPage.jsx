@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { addDays, format, subDays } from 'date-fns'
-import { ArrowDownRight, ArrowUpRight, Minus, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { PairsGrid } from '../components/PairsGrid'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const currencyFormatter = new Intl.NumberFormat('en-US', {
@@ -39,35 +40,6 @@ const formatCurrency = (value) => {
     return '—'
   }
   return currencyFormatter.format(value)
-}
-
-const statusForDelta = (delta) => {
-  if (delta === null || delta === undefined || Number.isNaN(delta)) {
-    return {
-      label: 'New Data',
-      tone: 'bg-slate-700/40 text-fog-200 border border-slate-600/50',
-      icon: <Minus className="h-4 w-4" />,
-    }
-  }
-  if (delta > 0.05) {
-    return {
-      label: 'Improved',
-      tone: 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/40',
-      icon: <ArrowDownRight className="h-4 w-4" />,
-    }
-  }
-  if (delta < -0.05) {
-    return {
-      label: 'Worsened',
-      tone: 'bg-rose-500/15 text-rose-200 border border-rose-400/40',
-      icon: <ArrowUpRight className="h-4 w-4" />,
-    }
-  }
-  return {
-    label: 'Stable',
-    tone: 'bg-slate-500/20 text-fog-200 border border-slate-500/40',
-    icon: <Minus className="h-4 w-4" />,
-  }
 }
 
 const defaultPeriods = () => {
@@ -399,220 +371,18 @@ export function OverviewPage() {
           </div>
         </header>
 
-        <section className="glass-panel animate-rise rounded-3xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-semibold text-white">Pairs Grid</h2>
-              <p className="mt-1 text-sm text-fog-400">
-                Miss W-Mean delta highlights execution drift between releases.
-              </p>
-            </div>
-            {error && (
-              <span className="rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-100">
-                {error}
-              </span>
-            )}
-            {loading && (
-              <span className="rounded-full border border-slate-600/50 bg-slate-600/20 px-3 py-1 text-xs text-fog-200">
-                Loading...
-              </span>
-            )}
-          </div>
-          <div className="mt-6 overflow-x-auto">
-            <table className="min-w-full border-separate border-spacing-y-3 text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.2em] text-fog-400">
-                <tr>
-                  <th
-                    className="px-4 cursor-pointer select-none"
-                    onClick={() => handleSort('sortPair')}
-                  >
-                    Pair {sortIcon('sortPair')}
-                  </th>
-                  {isCompareMode && (
-                    <th
-                      className="px-4 cursor-pointer select-none"
-                      onClick={() => handleSort('sortStatusDelta')}
-                    >
-                      Status {sortIcon('sortStatusDelta')}
-                    </th>
-                  )}
-                  <th
-                    className="px-4 cursor-pointer select-none"
-                    onClick={() => handleSort('sortOrders')}
-                  >
-                    Orders {sortIcon('sortOrders')}
-                  </th>
-                  <th
-                    className="px-4 cursor-help select-none"
-                    title="Source: the_one_core.orders. Sum of filled_value_usd."
-                    onClick={() => handleSort('sortVolume')}
-                  >
-                    Vol ($) {sortIcon('sortVolume')}
-                  </th>
-                  <th
-                    className="px-4 cursor-help select-none"
-                    title="Source: public.enriched_quote_logs. % of orders where Execution < Estimate."
-                    onClick={() => handleSort('sortNegRate')}
-                  >
-                    Neg Rate {sortIcon('sortNegRate')}
-                  </th>
-                  <th
-                    className="px-4 cursor-help select-none"
-                    title="Source: public.enriched_quote_logs. 90th Percentile of (Exec - Est) / Est."
-                    onClick={() => handleSort('sortP90')}
-                  >
-                    Miss P90 {sortIcon('sortP90')}
-                  </th>
-                  <th
-                    className="px-4 cursor-help select-none"
-                    title="Средневзвешенное отклонение исполнения от прогноза. Формула: Σ (Volume_usd * (Target - Executed) / Target) / Total_Volume"
-                    onClick={() => handleSort('sortWMean')}
-                  >
-                    Miss W-Mean {sortIcon('sortWMean')}
-                  </th>
-                  <th
-                    className="px-4 cursor-pointer select-none"
-                    onClick={() => handleSort('sortLatency')}
-                    title="P90 latency from enriched logs"
-                  >
-                    P90 Latency {sortIcon('sortLatency')}
-                  </th>
-                  <th
-                    className="px-4 cursor-pointer select-none"
-                    onClick={() => handleSort('sortRecFee')}
-                    title="Рекомендованная комиссия на основе риска (P90 Latency + 10% буфер). Позволяет покрыть убытки в 90% случаев."
-                  >
-                    Rec. Fee {sortIcon('sortRecFee')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {enrichedPairs.map((pair) => {
-                  const {
-                    current,
-                    displayWMean,
-                    displayWMeanDelta,
-                    displayP90,
-                    displayP90Delta,
-                    recommended_fee,
-                  } = pair
-                  const status = statusForDelta(displayWMeanDelta)
-                  const slug = `${pair.asset_in}-${pair.asset_out}`
-                  return (
-                    <tr
-                      key={pair.pair_key}
-                      className="rounded-2xl bg-ink-900/70 transition hover:bg-ink-800/80"
-                    >
-                      <td className="px-4 py-4 text-base font-semibold text-white">
-                        <Link
-                          to={`/pair/${slug}`}
-                          className="inline-flex items-center gap-2 rounded-lg px-2 py-1 transition hover:bg-ink-800"
-                        >
-                          {pair.asset_in} → {pair.asset_out}
-                        </Link>
-                      </td>
-                      {isCompareMode && (
-                        <td className="px-4 py-4">
-                          <span
-                            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${status.tone}`}
-                          >
-                            {status.icon}
-                            {status.label}
-                          </span>
-                        </td>
-                      )}
-                      <td className="px-4 py-4 text-fog-200">
-                        {formatNumber(current.total_orders)}
-                      </td>
-                      <td className="px-4 py-4 text-fog-200">
-                        {formatCurrency(current.volume_usd)}
-                      </td>
-                      <td className="px-4 py-4 text-fog-200">
-                        {formatPercent(current.neg_rate)}
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-col">
-                          <span
-                            className={
-                              displayP90 == null
-                                ? 'text-fog-200'
-                                : displayP90 > 0
-                                  ? 'text-emerald-400'
-                                  : 'text-rose-400'
-                            }
-                          >
-                            {formatPercent(displayP90)}
-                          </span>
-                          {isCompareMode && (
-                            <span
-                              className={`text-xs ${
-                                displayP90Delta == null
-                                  ? 'text-fog-400'
-                                  : displayP90Delta > 0
-                                    ? 'text-emerald-400'
-                                    : 'text-rose-400'
-                              }`}
-                            >
-                              {displayP90Delta == null
-                                ? '(—)'
-                                : `(${formatPercent(displayP90Delta)})`}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-col">
-                          <span
-                            className={
-                              displayWMean == null
-                                ? 'text-fog-100'
-                                : displayWMean > 0
-                                  ? 'text-emerald-400'
-                                  : 'text-rose-400'
-                            }
-                          >
-                            {formatPercent(displayWMean)}
-                          </span>
-                          {isCompareMode && (
-                            <span
-                              className={`text-xs ${
-                                displayWMeanDelta == null
-                                  ? 'text-fog-400'
-                                  : displayWMeanDelta > 0
-                                    ? 'text-emerald-400'
-                                    : 'text-rose-400'
-                              }`}
-                            >
-                              {displayWMeanDelta == null
-                                ? '(—)'
-                                : `(${formatPercent(displayWMeanDelta)})`}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-fog-200">
-                        {formatLatency(current.avg_latency)}
-                      </td>
-                      <td className="px-4 py-4">
-                        <span
-                          className={
-                            recommended_fee != null
-                              ? recommended_fee > 0.005
-                                ? 'text-amber-300'
-                                : 'text-fog-100'
-                              : 'text-fog-400'
-                          }
-                        >
-                          {formatPercent(recommended_fee)}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <PairsGrid
+          pairs={enrichedPairs}
+          isCompareMode={isCompareMode}
+          sortIcon={sortIcon}
+          onSort={handleSort}
+          formatNumber={formatNumber}
+          formatCurrency={formatCurrency}
+          formatPercent={formatPercent}
+          formatLatency={formatLatency}
+          error={error}
+          loading={loading}
+        />
       </div>
     </div>
   )
