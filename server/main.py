@@ -55,8 +55,8 @@ def _merge_pair_metrics(
                     "miss_w_mean": (cur["miss_w_mean"] - base["miss_w_mean"])
                     if cur and base
                     else None,
-                    "avg_latency": (cur["avg_latency"] - base["avg_latency"])
-                    if cur and base
+                    "p90_latency": (cur["p90_latency"] - base["p90_latency"])
+                    if cur and base and cur["p90_latency"] is not None and base["p90_latency"] is not None
                     else None,
                     "total_orders": (cur["total_orders"] - base["total_orders"])
                     if cur and base

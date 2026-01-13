@@ -23,6 +23,7 @@ VENUE_MAP = {
 _MARKET_ORDER_TYPE_ID = OrderType.MARKET.value
 _LIMIT_ORDER_TYPE_ID = OrderType.LIMIT.value
 _FILLED_ORDER_STATUS_ID = OrderStatus.FILLED.value
+_PARTIAL_FILLED_ORDER_STATUS_ID = OrderStatus.PARTIAL_FILLED.value
 
 
 _SQL_PAIRS_METRICS = f"""
@@ -159,10 +160,20 @@ SELECT
           AND o.closed_at IS NOT NULL
     ) AS p90_latency
 FROM pair_map pm
-JOIN public.orders o
-    ON o.group_id = pm.group_id
-WHERE o.created_at >= %(start)s
-  AND o.created_at < %(end)s
+LEFT JOIN public.orders o
+    ON (
+        (
+            o.group_id != 0
+            AND o.group_id = pm.group_id
+        )
+        OR (
+            o.group_id = 0
+            AND o.id = pm.group_id
+        )
+    )
+    AND o.created_at >= %(start)s
+    AND o.created_at < %(end)s
+    AND o.status_id IN ({_PARTIAL_FILLED_ORDER_STATUS_ID}, {_FILLED_ORDER_STATUS_ID})
 GROUP BY pm.asset_in, pm.asset_out;
 """
 

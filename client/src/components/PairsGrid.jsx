@@ -46,17 +46,23 @@ export function PairsGrid({
   formatNumber,
   formatCurrency,
   formatPercent,
-  formatLatency,
   error,
   loading,
 }) {
+  const formatLatencyMs = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return '—'
+    }
+    return `${Number(value).toFixed(0)} ms`
+  }
+
   const handleExportCSV = () => {
     if (!pairs || pairs.length === 0) return
     const headers = [
       'PAIR',
       'ORDERS',
       'VOL ($)',
-      'NET PROFIT',
+      'NET PROFIT ($)',
       'NEG RATE',
       'MISS P90',
       'MISS W-MEAN',
@@ -75,7 +81,7 @@ export function PairsGrid({
         formatPercent(current.neg_rate),
         formatPercent(displayP90),
         formatPercent(displayWMean),
-        formatLatency(current.p90_latency),
+        formatLatencyMs(current.p90_latency),
         formatPercent(pair.recommended_fee),
       ]
     })
@@ -155,7 +161,7 @@ export function PairsGrid({
                 onClick={() => onSort('sortProfit')}
                 title="Actual_Out - Target_Net - Network_Fee"
               >
-                Net Profit {sortIcon('sortProfit')}
+                Net Profit ($) {sortIcon('sortProfit')}
               </th>
               <th
                 className="px-4 cursor-help select-none"
@@ -181,7 +187,7 @@ export function PairsGrid({
               <th
                 className="px-4 cursor-pointer select-none"
                 onClick={() => onSort('sortLatency')}
-                title="P90 latency from enriched logs"
+                title="P90 latency from the_one_core.orders (closed_at - created_at)"
               >
                 P90 Latency {sortIcon('sortLatency')}
               </th>
@@ -200,6 +206,38 @@ export function PairsGrid({
                 pair
               const status = statusForDelta(displayWMeanDelta)
               const slug = `${pair.asset_in}-${pair.asset_out}`
+              const marketOrders = Number(current.market_orders ?? 0)
+              const limitOrders = Number(current.limit_orders ?? 0)
+              const hasSplit =
+                !Number.isNaN(marketOrders) &&
+                !Number.isNaN(limitOrders) &&
+                (marketOrders > 0 || limitOrders > 0)
+              const ordersTitle = hasSplit
+                ? `Market: ${formatNumber(marketOrders)} • Limit: ${formatNumber(limitOrders)}`
+                : undefined
+              const netProfitValue = current.net_profit_usd
+              const netProfitNumber = Number(netProfitValue)
+              const hasNetProfit =
+                netProfitValue !== null &&
+                netProfitValue !== undefined &&
+                !Number.isNaN(netProfitNumber)
+              const netProfitClass = hasNetProfit
+                ? netProfitNumber < 0
+                  ? 'text-rose-400 font-medium'
+                  : netProfitNumber > 0
+                    ? 'text-emerald-400 font-medium'
+                    : 'text-fog-200'
+                : 'text-fog-400'
+              const latencyValue = current.p90_latency
+              const latencyNumber = Number(latencyValue)
+              const latencyClass =
+                latencyValue === null ||
+                latencyValue === undefined ||
+                Number.isNaN(latencyNumber)
+                  ? 'text-fog-400'
+                  : latencyNumber > 15000
+                    ? 'text-rose-400 font-medium'
+                    : 'text-fog-200'
               return (
                 <tr
                   key={pair.pair_key}
@@ -223,20 +261,21 @@ export function PairsGrid({
                       </span>
                     </td>
                   )}
-                  <td className="px-4 py-4 text-fog-200">
-                    {formatNumber(current.total_orders)}
+                  <td className="px-4 py-4 text-fog-200" title={ordersTitle}>
+                    <div className="flex flex-col">
+                      <span>{formatNumber(current.total_orders)}</span>
+                      {hasSplit && (
+                        <span className="text-xs text-fog-400">
+                          {formatNumber(marketOrders)} M / {formatNumber(limitOrders)} L
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-4 text-fog-200">
                     {formatCurrency(current.volume_usd)}
                   </td>
                   <td className="px-4 py-4">
-                    <span
-                      className={
-                        (current.net_profit_usd || 0) < 0
-                          ? 'text-rose-400 font-medium'
-                          : 'text-emerald-400 font-medium'
-                      }
-                    >
+                    <span className={netProfitClass}>
                       {formatCurrency(current.net_profit_usd)}
                     </span>
                   </td>
@@ -303,8 +342,8 @@ export function PairsGrid({
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-fog-200">
-                    {formatLatency(current.p90_latency)}
+                  <td className={`px-4 py-4 ${latencyClass}`}>
+                    {formatLatencyMs(current.p90_latency)}
                   </td>
                   <td className="px-4 py-4">
                     <span
