@@ -50,6 +50,25 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/pages/OrderDetailsPage.jsx`: Integrated `OrderRouteVisualizer`.
 - **Impact**: Date ranges no longer reset on drill-down; Pair details now reflect selected period with anomaly cues; Order details include a clear route summary.
 
+## 2026-01-14 [Codex] [Orders API Hybrid Join Fields]
+**Goal**: Extend `/api/v4/orders` with Hybrid Join fields for status, fees, and net profit.
+- **Changes**:
+    - `server/services/analytics.py`: Reworked `_SQL_ORDER_DRILLDOWN` to join `the_one_core.public.orders` using the Hybrid Join, add `status`, `network_fee_usd`, `exec_out_usd`, and compute `net_profit_usd` in SQL with NULL-safe fees.
+    - `server/services/analytics.py`: Preserved SQL-derived fees when core lookup by order_id is missing; set `fee_usd`/`network_fee_usd` without overwriting.
+    - `server/schemas.py`: Added `OrderListItem` and `OrdersResponse` Pydantic models (Pydantic v2).
+    - `server/main.py`: Applied `response_model=OrdersResponse` to `/api/v4/orders`.
+- **Impact**: Orders list now surfaces core status, fees, exec_out_usd, and net_profit_usd via Hybrid Join.
+
+## 2026-01-14 [Codex] [Order Details Forensics View]
+**Goal**: Implement a forensic Order Details page using Shadcn UI.
+- **Changes**:
+    - `client/src/pages/OrderDetailsPage.jsx`: Rebuilt to use Shadcn Cards, Badges, Table, Separator, and Skeletons; added breadcrumbs and status badge logic; added financial forensics cards (Promise, Fact, Slippage, Net Profit) with proper color semantics.
+    - `client/src/components/RouteVisualizer.jsx`: Added a route visualization component (Token A → venues → Token B) using Badges and arrows.
+    - `client/src/components/ui/separator.jsx`: Added Shadcn Separator component.
+    - `client/package.json`, `client/package-lock.json`: Added `@radix-ui/react-separator` dependency.
+    - `client/src/components/OrderRouteVisualizer.jsx`: Removed in favor of `RouteVisualizer`.
+- **Impact**: Order Details now matches PRD 5.3 intent, highlights net profit truth, and uses consistent Shadcn styling.
+
 ## 2026-01-14 [Codex] [Frontend Stabilization]
 **Goal**: Stabilize API flow and reduce flicker.
 - **Changes**:

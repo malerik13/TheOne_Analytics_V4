@@ -179,22 +179,35 @@ GROUP BY pm.asset_in, pm.asset_out;
 
 
 _SQL_ORDER_DRILLDOWN = """
-WITH expanded AS (
+WITH base AS (
     SELECT
-        e.group_order_id AS order_id,
+        e.group_order_id,
         e.asset_in,
         e.asset_out,
         e.status,
         e.created_at,
         e.updated_at,
         (e.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
-        jsonb_array_elements(e.orders_data) AS od
+        (e.quote_log_data->>'hr_amount_out')::numeric AS promise,
+        e.orders_data
     FROM public.enriched_quote_logs e
     WHERE e.created_at >= %(start)s
       AND e.created_at < %(end)s
       AND e.status IN (5, 6)
       AND e.asset_in = %(asset_in)s
       AND e.asset_out = %(asset_out)s
+),
+expanded AS (
+    SELECT
+        b.group_order_id AS order_id,
+        b.asset_in,
+        b.asset_out,
+        b.created_at,
+        b.updated_at,
+        b.raw_est,
+        b.promise,
+        jsonb_array_elements(b.orders_data) AS od
+    FROM base b
 ),
 input_leg AS (
     SELECT
@@ -204,11 +217,12 @@ input_leg AS (
         created_at,
         updated_at,
         raw_est,
+        promise,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY order_id, asset_in, asset_out, created_at, updated_at, raw_est
+    GROUP BY order_id, asset_in, asset_out, created_at, updated_at, raw_est, promise
 ),
 output_leg AS (
     SELECT
@@ -229,25 +243,56 @@ calc AS (
         i.created_at,
         i.updated_at,
         i.raw_est,
+        i.promise,
         i.unfilled,
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
-        i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est
+        CASE
+            WHEN i.promise IS NULL THEN NULL
+            WHEN (i.spend - i.unfilled) IS NULL OR i.spend IS NULL OR i.spend = 0 THEN i.promise
+            ELSE i.promise * ((i.spend - i.unfilled) / NULLIF(i.spend, 0))
+        END AS target_est
     FROM input_leg i
     JOIN output_leg o
         ON o.order_id = i.order_id
+),
+core_orders AS (
+    SELECT
+        b.group_order_id,
+        MAX(o.status_id) AS status,
+        SUM(o.network_fee_usd) AS network_fee_usd,
+        SUM(o.filled_value_usd) AS exec_out_usd
+    FROM base b
+    LEFT JOIN the_one_core.public.orders o
+        ON (
+            (o.group_id != 0 AND o.group_id = b.group_order_id)
+            OR (o.group_id = 0 AND o.id = b.group_order_id)
+        )
+        AND o.status_id IN (5, 6)
+    GROUP BY b.group_order_id
 )
 SELECT
-    order_id,
-    created_at,
-    raw_est,
-    exec_out,
-    unfilled,
-    (target_est - exec_out) AS gap,
-    (target_est - exec_out) / NULLIF(target_est, 0) AS miss_pct,
-    EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000 AS latency_ms
-FROM calc
-WHERE target_est IS NOT NULL
+    c.order_id,
+    c.created_at,
+    c.raw_est,
+    c.exec_out,
+    c.unfilled,
+    (c.target_est - c.exec_out) AS gap,
+    (c.target_est - c.exec_out) / NULLIF(c.target_est, 0) AS miss_pct,
+    EXTRACT(EPOCH FROM (c.updated_at - c.created_at)) * 1000 AS latency_ms,
+    co.status AS status,
+    COALESCE(co.network_fee_usd, 0) AS network_fee_usd,
+    co.exec_out_usd AS exec_out_usd,
+    CASE
+        WHEN co.exec_out_usd IS NULL OR c.target_est IS NULL THEN NULL
+        ELSE co.exec_out_usd
+             - (c.target_est * (co.exec_out_usd / NULLIF(c.exec_out, 0)))
+             - COALESCE(co.network_fee_usd, 0)
+    END AS net_profit_usd
+FROM calc c
+LEFT JOIN core_orders co
+    ON co.group_order_id = c.order_id
+WHERE c.target_est IS NOT NULL
 ORDER BY miss_pct DESC NULLS LAST
 LIMIT 50;
 """
@@ -500,7 +545,11 @@ def get_pair_orders(
                 else:
                     latency_ms = None
                 row["latency_ms"] = latency_ms
-                row["fee_usd"] = core_row.get("fee_usd") if core_row else 0.0
+                if core_row and core_row.get("fee_usd") is not None:
+                    row["fee_usd"] = core_row.get("fee_usd")
+                    row["network_fee_usd"] = core_row.get("fee_usd")
+                else:
+                    row["fee_usd"] = row.get("network_fee_usd", 0.0)
 
             return orders
         except Exception:

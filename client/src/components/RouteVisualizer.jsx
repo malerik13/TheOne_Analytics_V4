@@ -14,11 +14,11 @@ const TokenPill = ({ label, tone }) => (
   </div>
 )
 
-export function OrderRouteVisualizer({ assetIn, assetOut, matches }) {
+export function RouteVisualizer({ assetIn, assetOut, matches }) {
   const venues = Array.isArray(matches)
     ? Array.from(new Set(matches.map((match) => match?.venue).filter(Boolean)))
     : []
-  const displayVenues = venues.length ? venues : ['Unknown']
+  const displayVenues = venues.length ? venues : ['Direct / Internal']
 
   return (
     <Card className="border-border/60 bg-card/90">

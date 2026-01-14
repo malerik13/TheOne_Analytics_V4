@@ -5,6 +5,7 @@ from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
+from server.schemas import OrdersResponse
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
 
@@ -87,7 +88,7 @@ def get_pairs(
     }
 
 
-@router_v4.get("/orders")
+@router_v4.get("/orders", response_model=OrdersResponse)
 def get_orders(
     pair_slug: str = Query(..., description="Format: ASSETIN-ASSETOUT"),
     start: Optional[datetime] = Query(None),

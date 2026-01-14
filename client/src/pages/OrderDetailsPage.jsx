@@ -1,51 +1,67 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { OrderRouteVisualizer } from '../components/OrderRouteVisualizer'
+import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { RouteVisualizer } from '@/components/RouteVisualizer'
+import { cn } from '@/lib/utils'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
 const formatDateTime = (iso) => {
   if (!iso) return '—'
-  const d = new Date(iso)
-  return format(d, 'yyyy-MM-dd HH:mm:ss')
+  const date = new Date(iso)
+  return format(date, 'yyyy-MM-dd HH:mm:ss')
+}
+
+const formatNumber = (value, digits = 4) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: digits,
+  }).format(Number(value))
+}
+
+const formatCurrency = (value) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 2,
+  }).format(Number(value))
 }
 
 const formatPercent = (value) => {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return `${(value * 100).toFixed(2)}%`
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return `${(Number(value) * 100).toFixed(2)}%`
 }
 
-const formatNumber = (value, digits = 2) => {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  if (typeof value === 'number') return value.toFixed(digits)
-  return value
-}
-
-const currencyFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-})
-
-const formatCurrency = (value) => {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return currencyFormatter.format(value)
-}
-
-const statusBadge = (status) => {
-  const successCodes = new Set([5, '5', 'FILLED', 'filled', 'Filled'])
-  const isOk = successCodes.has(status)
-  return {
-    label: isOk ? 'Filled' : 'Failed',
-    tone: isOk
-      ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/40'
-      : 'bg-rose-500/15 text-rose-200 border border-rose-400/40',
+const statusMeta = (status) => {
+  switch (status) {
+    case 6:
+      return { label: 'Filled', tone: 'border-success/40 bg-success/15 text-success' }
+    case 5:
+      return { label: 'Partial', tone: 'border-amber-400/50 bg-amber-500/15 text-amber-300' }
+    case 8:
+      return { label: 'Failed', tone: 'border-destructive/40 bg-destructive/15 text-destructive' }
+    default:
+      return { label: 'Unknown', tone: 'border-border/60 bg-muted/30 text-muted-foreground' }
   }
 }
 
 export function OrderDetailsPage() {
   const { orderId } = useParams()
+  const [searchParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -56,10 +72,9 @@ export function OrderDetailsPage() {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`${API_BASE}/api/v4/order/${orderId}`)
+        const res = await fetch(`${API_BASE}/api/v4/orders/${orderId}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
-        if (payload.error) throw new Error(payload.error)
         setData(payload)
       } catch (err) {
         setError(err.message || 'Failed to load order detail')
@@ -70,185 +85,239 @@ export function OrderDetailsPage() {
     fetchDetail()
   }, [orderId])
 
-  const info = data?.info || {}
-  const metrics = data?.metrics || {}
-  const timeline = data?.timeline || []
+  const order = data?.order || {}
   const matches = data?.matches || []
-  const badge = statusBadge(info.status)
+  const pairSlug = order.pair || ''
+  const [assetIn, assetOut] = pairSlug.includes('-') ? pairSlug.split('-') : ['', '']
+  const status = statusMeta(order.status)
 
-  const cards = [
-    {
-      label: 'Volume Out',
-      value: metrics.exec_out != null ? formatNumber(metrics.exec_out, 4) : '—',
-    },
-    {
-      label: 'Target Estimate',
-      value: metrics.target_est != null ? formatNumber(metrics.target_est, 4) : '—',
-    },
-    {
-      label: 'Slippage',
-      value: metrics.miss_pct != null ? formatPercent(metrics.miss_pct) : '—',
-      tone:
-        metrics.miss_pct != null
-          ? metrics.miss_pct > 0
-            ? 'text-rose-300'
-            : 'text-emerald-300'
-          : 'text-fog-200',
-    },
-    {
-      label: 'Latency',
-      value: metrics.latency != null ? `${Math.round(metrics.latency)} ms` : '—',
-    },
-    {
-      label: 'Fee / Margin',
-      value: metrics.fee_usd != null ? formatCurrency(metrics.fee_usd) : '—',
-      tone:
-        metrics.fee_usd != null
-          ? metrics.fee_usd >= 0
-            ? 'text-emerald-300'
-            : 'text-rose-300'
-          : 'text-fog-200',
-    },
-  ]
+  const breadcrumbParams = useMemo(() => {
+    const params = new URLSearchParams(searchParams)
+    return params.toString()
+  }, [searchParams])
+
+  const breadcrumbPairLink = pairSlug
+    ? `/pair/${pairSlug}${breadcrumbParams ? `?${breadcrumbParams}` : ''}`
+    : null
+
+  const netProfitNumber = Number(order.net_profit_usd)
+  const netProfitTone =
+    !Number.isNaN(netProfitNumber) && netProfitNumber < 0
+      ? 'text-rose-500'
+      : !Number.isNaN(netProfitNumber) && netProfitNumber > 0
+        ? 'text-emerald-400'
+        : 'text-foreground'
+
+  const slippageNumber = Number(order.miss_pct)
+  const slippageTone =
+    !Number.isNaN(slippageNumber) && slippageNumber > 0
+      ? 'text-rose-500'
+      : 'text-emerald-400'
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        {loading && (
-          <div className="rounded-xl border border-slate-700/60 bg-ink-900/60 px-4 py-3 text-sm text-fog-200">
-            Loading order data...
-          </div>
-        )}
-        {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
-            {error}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-fog-400">Order</p>
-            <h1 className="text-3xl font-semibold">
-              {info.asset_in} → {info.asset_out}
-            </h1>
-            <p className="text-sm text-fog-300 font-mono">ID: {info.order_id || orderId}</p>
-          </div>
-          <span className={`rounded-full px-4 py-2 text-sm font-medium ${badge.tone}`}>
-            {badge.label}
-          </span>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-4">
-          {cards.map((card) => (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-4 shadow-glow"
-            >
-              <p className="text-xs uppercase tracking-[0.2em] text-fog-400">{card.label}</p>
-              <p className={`mt-2 text-2xl font-semibold ${card.tone || 'text-white'}`}>
-                {card.value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <OrderRouteVisualizer
-          assetIn={info.asset_in}
-          assetOut={info.asset_out}
-          matches={matches}
-        />
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-5">
-            <h2 className="text-lg font-semibold text-white">Info</h2>
-            <div className="mt-3 space-y-2 text-sm text-fog-200">
-              <div className="flex justify-between">
-                <span>Created</span>
-                <span>{formatDateTime(info.created_at)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Updated</span>
-                <span>{formatDateTime(info.updated_at)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Filled Ratio</span>
-                <span>{info.filled_ratio != null ? formatPercent(info.filled_ratio) : '—'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Gap</span>
-                <span>{metrics.gap != null ? formatNumber(metrics.gap, 4) : '—'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-5">
-            <h2 className="text-lg font-semibold text-white">Timeline</h2>
-            <div className="mt-4 space-y-4">
-              {timeline.map((item, idx) => (
-                <div key={`${item.event}-${idx}`} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span className="h-3 w-3 rounded-full bg-tide-500" />
-                    {idx < timeline.length - 1 && (
-                      <span className="mt-1 h-full w-px bg-slate-700/70"></span>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">{item.event}</p>
-                    <p className="text-xs text-fog-400">{formatDateTime(item.time)}</p>
-                    <p className="text-sm text-fog-200">{item.details}</p>
-                  </div>
-                </div>
-              ))}
-              {timeline.length === 0 && (
-                <p className="text-sm text-fog-400">No timeline events available.</p>
+      <Card className="border-border/60 bg-card/90">
+        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Link to="/" className="hover:text-foreground">
+                Overview
+              </Link>
+              <ArrowRight className="h-3 w-3" />
+              {breadcrumbPairLink ? (
+                <Link to={breadcrumbPairLink} className="hover:text-foreground">
+                  {pairSlug || 'Pair'}
+                </Link>
+              ) : (
+                <span>{pairSlug || 'Pair'}</span>
               )}
+              <ArrowRight className="h-3 w-3" />
+              <span className="text-foreground">#{order.id || orderId}</span>
             </div>
+            <CardTitle className="text-2xl">Order #{order.id || orderId}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {formatDateTime(order.created_at)} → {formatDateTime(order.updated_at)}
+            </p>
           </div>
-        </div>
+          <Badge variant="outline" className={cn('px-3 py-1 text-xs', status.tone)}>
+            {status.label}
+          </Badge>
+        </CardHeader>
+      </Card>
 
-        <div className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-5">
-          <h2 className="text-lg font-semibold text-white">Matches</h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.18em] text-fog-400">
-                <tr>
-                  <th className="px-3 py-2">Time</th>
-                  <th className="px-3 py-2">Venue</th>
-                  <th className="px-3 py-2">Price</th>
-                  <th className="px-3 py-2">Amount</th>
-                  <th className="px-3 py-2">Taker Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {matches.map((m) => (
-                  <tr key={m.id} className="border-b border-slate-800/70 last:border-0">
-                    <td className="px-3 py-2 text-fog-200">{formatDateTime(m.date)}</td>
-                    <td className="px-3 py-2 text-fog-100">{m.venue}</td>
-                    <td className="px-3 py-2 text-fog-200">{formatNumber(m.price, 5)}</td>
-                    <td className="px-3 py-2 text-fog-200">{formatNumber(m.amount, 4)}</td>
-                    <td className="px-3 py-2 text-fog-200">{formatNumber(m.taker_price, 5)}</td>
-                  </tr>
-                ))}
-                {matches.length === 0 && (
-                  <tr>
-                    <td className="px-3 py-3 text-fog-400" colSpan={5}>
-                      No matches recorded.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+      {loading && (
+        <Card className="border-border/60 bg-card/90">
+          <CardContent className="space-y-4 py-6">
+            <Skeleton className="h-4 w-[200px]" />
+            <Skeleton className="h-4 w-[260px]" />
+            <Skeleton className="h-4 w-[220px]" />
+          </CardContent>
+        </Card>
+      )}
+
+      {error && (
+        <Card className="border-destructive/40 bg-destructive/10">
+          <CardContent className="py-4 text-sm text-destructive">{error}</CardContent>
+        </Card>
+      )}
+
+      {!loading && !error && (
+        <>
+          <div className="grid gap-4 md:grid-cols-4">
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  Promise
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold text-foreground font-mono">
+                  {formatNumber(order.user_net_promise, 5)}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">What we promised.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  Fact
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold text-foreground font-mono">
+                  {formatNumber(order.exec_fact, 5)}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">What we got.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  Slippage
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className={cn('text-2xl font-semibold font-mono', slippageTone)}>
+                  {formatPercent(order.miss_pct)}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">Market deviation.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  Net Profit
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-2">
+                  {netProfitNumber < 0 ? (
+                    <TrendingDown className="h-4 w-4 text-rose-500" />
+                  ) : (
+                    <TrendingUp className="h-4 w-4 text-emerald-400" />
+                  )}
+                  <p className={cn('text-2xl font-semibold font-mono', netProfitTone)}>
+                    {formatCurrency(order.net_profit_usd)}
+                  </p>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">The truth.</p>
+              </CardContent>
+            </Card>
           </div>
-        </div>
 
-        <div className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-5">
-          <details>
-            <summary className="cursor-pointer text-sm font-semibold text-white">
-              Raw JSON
-            </summary>
-            <pre className="mt-3 overflow-x-auto rounded-xl bg-ink-800/70 p-4 text-xs text-fog-100">
-              {data?.raw_json ? JSON.stringify(data.raw_json, null, 2) : 'No data'}
-            </pre>
-          </details>
-        </div>
+          <RouteVisualizer assetIn={assetIn} assetOut={assetOut} matches={matches} />
+
+          <Card className="border-border/60 bg-card/90">
+            <CardHeader>
+              <CardTitle className="text-lg">Execution Timeline</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Created</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDateTime(order.created_at)}
+                </p>
+              </div>
+              <Separator />
+              {matches.length > 0 ? (
+                matches.map((match, index) => (
+                  <div key={`${match.venue}-${index}`} className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      Match #{index + 1} · {match.venue || 'Unknown'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateTime(match.timestamp || match.date)}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">No matches recorded.</p>
+              )}
+              <Separator />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Finalized</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDateTime(order.updated_at)}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 bg-card/90">
+            <CardHeader>
+              <CardTitle className="text-lg">Matches</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-border/60">
+                    <TableHead>Time</TableHead>
+                    <TableHead>Venue</TableHead>
+                    <TableHead>Side</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Fee ($)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {matches.map((match, index) => (
+                    <TableRow key={`${match.venue}-${index}`} className="border-border/60">
+                      <TableCell className="text-xs text-muted-foreground">
+                        {formatDateTime(match.timestamp || match.date)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {match.venue || 'Unknown'}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground font-mono">
+                        {order.side || '—'}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground font-mono">
+                        {formatNumber(match.price, 6)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground font-mono">
+                        {formatNumber(match.amount, 4)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground font-mono">
+                        {formatCurrency(order.network_fee_usd)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {matches.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-sm text-muted-foreground">
+                        Direct / Internal execution (no matches).
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   )
 }
