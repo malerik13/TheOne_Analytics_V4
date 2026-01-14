@@ -40,6 +40,16 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/components/PairsGrid.jsx`: Added signed color styling for Miss P90 and Miss W-Mean (negative = red, positive = green), including deltas in compare mode.
 - **Impact**: Minus values are clearly visible via red tint, plus values in green.
 
+## 2026-01-14 [Codex] [Drill-Down Routing & Pair/Order UX]
+**Goal**: Preserve date context across drill-down navigation and improve Pair/Order UX clarity.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Synced Period A/B and compare mode to URL query params (`a_start`, `a_end`, `b_start`, `b_end`, `compare`); added `pairLinkParams` for shareable navigation.
+    - `client/src/components/PairsGrid.jsx`: Appended query params to pair links for date range persistence.
+    - `client/src/pages/PairDetailsPage.jsx`: Rebuilt to read URL params, default to Current period in compare mode, added header metrics (Volume, Avg Slippage, Total Fee), and outlier highlighting with anomaly icon.
+    - `client/src/components/OrderRouteVisualizer.jsx`: Added draft route visualization component for Order Details.
+    - `client/src/pages/OrderDetailsPage.jsx`: Integrated `OrderRouteVisualizer`.
+- **Impact**: Date ranges no longer reset on drill-down; Pair details now reflect selected period with anomaly cues; Order details include a clear route summary.
+
 ## 2026-01-14 [Codex] [Frontend Stabilization]
 **Goal**: Stabilize API flow and reduce flicker.
 - **Changes**:

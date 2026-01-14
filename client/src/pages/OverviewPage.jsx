@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { addDays, format, subDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { KpiHeader } from '../components/KpiHeader'
@@ -42,6 +43,13 @@ const formatCurrency = (value) => {
   return currencyFormatter.format(value)
 }
 
+const isValidDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+
+const readDateParam = (params, key, fallback) => {
+  const value = params.get(key)
+  return isValidDate(value) ? value : fallback
+}
+
 const defaultPeriods = () => {
   const today = new Date()
   const periodBEnd = format(today, 'yyyy-MM-dd')
@@ -59,13 +67,67 @@ const toEndExclusive = (dateStr) => addDays(new Date(`${dateStr}T00:00:00Z`), 1)
 
 export function OverviewPage() {
   const defaults = useMemo(() => defaultPeriods(), [])
-  const [periodA, setPeriodA] = useState(defaults.periodA)
-  const [periodB, setPeriodB] = useState(defaults.periodB)
-  const [isCompareMode, setIsCompareMode] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const initialParams = useMemo(() => {
+    const periodA = {
+      start: readDateParam(searchParams, 'a_start', defaults.periodA.start),
+      end: readDateParam(searchParams, 'a_end', defaults.periodA.end),
+    }
+    const periodB = {
+      start: readDateParam(searchParams, 'b_start', defaults.periodB.start),
+      end: readDateParam(searchParams, 'b_end', defaults.periodB.end),
+    }
+    const compare = searchParams.get('compare') === '1'
+    return { periodA, periodB, compare }
+  }, [searchParams, defaults])
+
+  const [periodA, setPeriodA] = useState(() => initialParams.periodA)
+  const [periodB, setPeriodB] = useState(() => initialParams.periodB)
+  const [isCompareMode, setIsCompareMode] = useState(() => initialParams.compare)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
+  const [showAnomaliesOnly, setShowAnomaliesOnly] = useState(false)
+
+  useEffect(() => {
+    setPeriodA((prev) =>
+      prev.start === initialParams.periodA.start && prev.end === initialParams.periodA.end
+        ? prev
+        : initialParams.periodA
+    )
+    setPeriodB((prev) =>
+      prev.start === initialParams.periodB.start && prev.end === initialParams.periodB.end
+        ? prev
+        : initialParams.periodB
+    )
+    setIsCompareMode((prev) =>
+      prev === initialParams.compare ? prev : initialParams.compare
+    )
+  }, [initialParams])
+
+  useEffect(() => {
+    const nextParams = new URLSearchParams()
+    nextParams.set('a_start', periodA.start)
+    nextParams.set('a_end', periodA.end)
+    if (isCompareMode) {
+      nextParams.set('compare', '1')
+      nextParams.set('b_start', periodB.start)
+      nextParams.set('b_end', periodB.end)
+    }
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [
+    periodA.start,
+    periodA.end,
+    periodB.start,
+    periodB.end,
+    isCompareMode,
+    searchParams,
+    setSearchParams,
+  ])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -107,6 +169,10 @@ export function OverviewPage() {
     let profitCount = 0
     let latencySum = 0
     let latencyCount = 0
+    let anomalyCount = 0
+    let totalOrders = 0
+    let marketOrders = 0
+    let limitOrders = 0
 
     pairs.forEach((pair) => {
       const current = isCompareMode ? (pair.period_b || {}) : (pair.period_a || {})
@@ -125,14 +191,41 @@ export function OverviewPage() {
         latencySum += latency
         latencyCount += 1
       }
+
+      // Count anomalies: latency > 15s OR |miss| > 1% OR profit < 0
+      const hasLatencyAnomaly = latency > 15000
+      const missWMean = Number(current.miss_w_mean)
+      const hasMissAnomaly = !Number.isNaN(missWMean) && Math.abs(missWMean) > 0.01
+      const hasProfitAnomaly = !Number.isNaN(netProfit) && netProfit < 0
+      if (hasLatencyAnomaly || hasMissAnomaly || hasProfitAnomaly) {
+        anomalyCount += 1
+      }
+
+      // Count orders
+      const orders = Number(current.total_orders)
+      if (!Number.isNaN(orders)) {
+        totalOrders += orders
+      }
+      const market = Number(current.market_orders)
+      if (!Number.isNaN(market)) {
+        marketOrders += market
+      }
+      const limit = Number(current.limit_orders)
+      if (!Number.isNaN(limit)) {
+        limitOrders += limit
+      }
     })
 
     return {
       totalVol: volCount ? totalVol : null,
       totalNetProfit: profitCount ? totalNetProfit : null,
       avgLatency: latencyCount ? latencySum / latencyCount : null,
+      anomalyCount,
+      totalOrders,
+      marketOrders,
+      limitOrders,
     }
-  }, [pairs])
+  }, [pairs, isCompareMode])
 
   const kpiMetrics = useMemo(
     () => ({
@@ -142,6 +235,10 @@ export function OverviewPage() {
       netProfitLabel: formatCurrency(summary.totalNetProfit),
       avgLatency: summary.avgLatency,
       avgLatencyLabel: formatLatency(summary.avgLatency),
+      anomalyCount: summary.anomalyCount,
+      totalOrders: summary.totalOrders,
+      marketOrders: summary.marketOrders,
+      limitOrders: summary.limitOrders,
     }),
     [summary]
   )
@@ -166,7 +263,7 @@ export function OverviewPage() {
   )
 
   const enrichedPairs = useMemo(() => {
-    const items = pairs.map((pair) => {
+    let items = pairs.map((pair) => {
       const current = isCompareMode ? (pair.period_b || {}) : (pair.period_a || {})
       const base = pair.period_a || {}
       const displayWMean =
@@ -199,6 +296,15 @@ export function OverviewPage() {
           ? displayP90 - displayP90Base
           : null
 
+      // Check if this pair is an anomaly
+      const latency = Number(current.p90_latency)
+      const netProfit = Number(current.net_profit_usd)
+      const missWMean = Number(current.miss_w_mean)
+      const hasLatencyAnomaly = !Number.isNaN(latency) && latency > 15000
+      const hasMissAnomaly = !Number.isNaN(missWMean) && Math.abs(missWMean) > 0.01
+      const hasProfitAnomaly = !Number.isNaN(netProfit) && netProfit < 0
+      const isAnomaly = hasLatencyAnomaly || hasMissAnomaly || hasProfitAnomaly
+
       return {
         ...pair,
         current,
@@ -210,6 +316,7 @@ export function OverviewPage() {
         displayP90Base,
         displayP90Delta,
         recommended_fee: current.recommended_fee ?? null,
+        isAnomaly,
         sortPair: pair.pair_key,
         sortOrders: current.total_orders ?? null,
         sortVolume: current.volume_usd ?? null,
@@ -222,8 +329,26 @@ export function OverviewPage() {
         sortRecFee: current.recommended_fee ?? null,
       }
     })
+
+    // Apply anomaly filter if active
+    if (showAnomaliesOnly) {
+      items = items.filter((pair) => pair.isAnomaly)
+    }
+
     return applySort(items)
-  }, [pairs, isCompareMode, applySort])
+  }, [pairs, isCompareMode, showAnomaliesOnly, applySort])
+
+  const pairLinkParams = useMemo(() => {
+    const params = new URLSearchParams()
+    params.set('a_start', periodA.start)
+    params.set('a_end', periodA.end)
+    if (isCompareMode) {
+      params.set('compare', '1')
+      params.set('b_start', periodB.start)
+      params.set('b_end', periodB.end)
+    }
+    return params.toString()
+  }, [periodA.start, periodA.end, periodB.start, periodB.end, isCompareMode])
 
   const handleSort = (key) => {
     setSortConfig((prev) => {
@@ -239,29 +364,33 @@ export function OverviewPage() {
     return sortConfig.direction === 'asc' ? '↑' : '↓'
   }
 
+  const handleAnomaliesClick = () => {
+    setShowAnomaliesOnly((prev) => !prev)
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <KpiHeader metrics={kpiMetrics} />
+      <KpiHeader metrics={kpiMetrics} onAnomaliesClick={handleAnomaliesClick} />
       <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm uppercase tracking-[0.25em] text-fog-400">
+            <p className="text-sm uppercase tracking-[0.25em] text-muted-foreground">
               TheOne Solver Analytics Suite
             </p>
-            <h1 className="mt-2 text-3xl font-semibold text-white">
+            <h1 className="mt-2 text-3xl font-semibold text-foreground">
               Execution Quality Compare
             </h1>
-            <p className="mt-2 text-sm text-fog-200">
+            <p className="mt-2 text-sm text-muted-foreground">
               Compare Baseline (A) vs Current (B) to see the effect of recent changes.
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex rounded-full border border-slate-600/60 bg-ink-900/60 p-1 text-sm font-medium text-fog-200">
+            <div className="flex rounded-full border border-border/60 bg-card/60 p-1 text-sm font-medium text-muted-foreground">
               <button
                 onClick={() => setIsCompareMode(false)}
                 className={`rounded-full px-3 py-1 transition ${!isCompareMode
-                  ? 'bg-white text-ink-900 shadow'
-                  : 'hover:text-white'
+                    ? 'bg-foreground text-background shadow'
+                    : 'hover:text-foreground'
                   }`}
               >
                 Single
@@ -269,8 +398,8 @@ export function OverviewPage() {
               <button
                 onClick={() => setIsCompareMode(true)}
                 className={`rounded-full px-3 py-1 transition ${isCompareMode
-                  ? 'bg-white text-ink-900 shadow'
-                  : 'hover:text-white'
+                    ? 'bg-foreground text-background shadow'
+                    : 'hover:text-foreground'
                   }`}
               >
                 Compare
@@ -278,7 +407,7 @@ export function OverviewPage() {
             </div>
             <button
               onClick={fetchData}
-              className="inline-flex items-center gap-2 rounded-full border border-tide-500/40 bg-tide-500/10 px-4 py-2 text-sm font-medium text-tide-200 transition hover:bg-tide-500/20"
+              className="inline-flex items-center gap-2 rounded-full border border-secondary/40 bg-secondary/10 px-4 py-2 text-sm font-medium text-secondary transition hover:bg-secondary/20"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -286,12 +415,12 @@ export function OverviewPage() {
           </div>
         </div>
         <div className="mt-6 flex flex-wrap gap-4">
-          <div className="w-fit rounded-2xl border border-slate-700/60 bg-ink-900/60 p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-fog-400">
+          <div className="w-fit rounded-2xl border border-border/60 bg-card/60 p-4">
+            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
               Period A (Baseline)
             </p>
             <div className="mt-3 flex items-center gap-3">
-              <label className="flex flex-col gap-1 text-xs text-fog-400">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 <span className="sr-only">Start Date</span>
                 <input
                   type="date"
@@ -302,10 +431,10 @@ export function OverviewPage() {
                       start: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-slate-600/70 bg-ink-800 px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  className="rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-xs text-fog-400">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 <span className="sr-only">End Date</span>
                 <input
                   type="date"
@@ -316,18 +445,18 @@ export function OverviewPage() {
                       end: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-slate-600/70 bg-ink-800 px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  className="rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
                 />
               </label>
             </div>
           </div>
           {isCompareMode && (
-            <div className="w-fit rounded-2xl border border-slate-700/60 bg-ink-900/60 p-4 animate-in fade-in slide-in-from-left-4 duration-300">
-              <p className="text-xs uppercase tracking-[0.2em] text-fog-400">
+            <div className="w-fit rounded-2xl border border-border/60 bg-card/60 p-4 animate-in fade-in slide-in-from-left-4 duration-300">
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                 Period B (Current)
               </p>
               <div className="mt-3 flex items-center gap-3">
-                <label className="flex flex-col gap-1 text-xs text-fog-400">
+                <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                   <span className="sr-only">Start Date</span>
                   <input
                     type="date"
@@ -338,10 +467,10 @@ export function OverviewPage() {
                         start: event.target.value,
                       }))
                     }
-                    className="rounded-lg border border-slate-600/70 bg-ink-800 px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50"
+                    className="rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-fog-400">
+                <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                   <span className="sr-only">End Date</span>
                   <input
                     type="date"
@@ -352,7 +481,7 @@ export function OverviewPage() {
                         end: event.target.value,
                       }))
                     }
-                    className="rounded-lg border border-slate-600/70 bg-ink-800 px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50"
+                    className="rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
                   />
                 </label>
               </div>
@@ -372,6 +501,8 @@ export function OverviewPage() {
         formatLatency={formatLatency}
         error={error}
         loading={loading}
+        showAnomaliesOnly={showAnomaliesOnly}
+        pairLinkParams={pairLinkParams}
       />
     </div>
   )

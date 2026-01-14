@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { format } from 'date-fns'
+import { OrderRouteVisualizer } from '../components/OrderRouteVisualizer'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
@@ -148,6 +149,12 @@ export function OrderDetailsPage() {
             </div>
           ))}
         </div>
+
+        <OrderRouteVisualizer
+          assetIn={info.asset_in}
+          assetOut={info.asset_out}
+          matches={matches}
+        />
 
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-700/60 bg-ink-900/70 p-5">

@@ -1,19 +1,44 @@
-import { format } from 'date-fns'
+import { addDays, format, subDays } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useSearchParams, useParams } from 'react-router-dom'
+import { AlertTriangle } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
 const defaultRange = () => {
-  const now = new Date()
-  const start = new Date(now)
-  start.setDate(start.getDate() - 3)
-  return { start, end: now }
+  const today = new Date()
+  const start = subDays(today, 3)
+  return {
+    start: format(start, 'yyyy-MM-dd'),
+    end: format(today, 'yyyy-MM-dd'),
+  }
 }
 
+const isValidDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+
+const readDateParam = (params, key, fallback) => {
+  const value = params.get(key)
+  return isValidDate(value) ? value : fallback
+}
+
+const toStart = (dateStr) => new Date(`${dateStr}T00:00:00Z`)
+const toEndExclusive = (dateStr) => addDays(new Date(`${dateStr}T00:00:00Z`), 1)
+
 const formatPercent = (value) => {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return `${(value * 100).toFixed(2)}%`
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return `${(Number(value) * 100).toFixed(2)}%`
 }
 
 const formatTime = (iso) => {
@@ -29,13 +54,18 @@ const currencyFormatter = new Intl.NumberFormat('en-US', {
 })
 
 const formatCurrency = (value) => {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return currencyFormatter.format(value)
+}
+
+const formatAmount = (value, digits = 4) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(Number(value))
 }
 
 export function PairDetailsPage() {
   const { slug } = useParams()
-  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -46,13 +76,50 @@ export function PairDetailsPage() {
     return { assetIn: a, assetOut: b }
   }, [slug])
 
+  const defaults = useMemo(() => defaultRange(), [])
+
+  const periodA = useMemo(
+    () => ({
+      start: readDateParam(searchParams, 'a_start', defaults.start),
+      end: readDateParam(searchParams, 'a_end', defaults.end),
+    }),
+    [searchParams, defaults]
+  )
+
+  const periodB = useMemo(
+    () => ({
+      start: readDateParam(searchParams, 'b_start', defaults.start),
+      end: readDateParam(searchParams, 'b_end', defaults.end),
+    }),
+    [searchParams, defaults]
+  )
+
+  const compareMode = searchParams.get('compare') === '1'
+  const viewMode =
+    compareMode && searchParams.get('view') === 'baseline' ? 'baseline' : 'current'
+
+  const activeRange =
+    compareMode && viewMode === 'baseline' ? periodA : compareMode ? periodB : periodA
+
+  const showAnomaliesOnly = useMemo(
+    () => searchParams.get('filter') === 'anomalies',
+    [searchParams]
+  )
+
+  const handleViewChange = (value) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (compareMode) {
+      nextParams.set('view', value)
+      setSearchParams(nextParams, { replace: true })
+    }
+  }
+
   useEffect(() => {
     if (!assetIn || !assetOut) return
-    const { start, end } = defaultRange()
     const params = new URLSearchParams({
       pair_slug: `${assetIn}-${assetOut}`,
-      start: start.toISOString(),
-      end: end.toISOString(),
+      start: toStart(activeRange.start).toISOString(),
+      end: toEndExclusive(activeRange.end).toISOString(),
     })
     const fetchOrders = async () => {
       setLoading(true)
@@ -69,135 +136,240 @@ export function PairDetailsPage() {
       }
     }
     fetchOrders()
-  }, [assetIn, assetOut])
-
-  const showAnomaliesOnly = useMemo(() => {
-    const params = new URLSearchParams(location.search)
-    return params.get('filter') === 'anomalies'
-  }, [location.search])
+  }, [assetIn, assetOut, activeRange.start, activeRange.end])
 
   const filteredOrders = useMemo(() => {
     if (!showAnomaliesOnly) return orders
-    return orders.filter((o) => {
-      const miss = o.miss_pct
-      const latency = o.latency_ms
-      const missBad = miss !== null && miss !== undefined && Math.abs(miss) > 0.01
-      const latencyBad = latency !== null && latency !== undefined && latency > 500
+    return orders.filter((order) => {
+      const miss = Number(order.miss_pct)
+      const latency = Number(order.latency_ms)
+      const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
+      const latencyBad = !Number.isNaN(latency) && latency > 15000
       return missBad || latencyBad
     })
   }, [orders, showAnomaliesOnly])
 
+  const summary = useMemo(() => {
+    let execTotal = 0
+    let execCount = 0
+    let feeTotal = 0
+    let feeCount = 0
+    let missSum = 0
+    let missCount = 0
+
+    orders.forEach((order) => {
+      const execOut = Number(order.exec_out)
+      if (!Number.isNaN(execOut)) {
+        execTotal += execOut
+        execCount += 1
+      }
+      const fee = Number(order.fee_usd)
+      if (!Number.isNaN(fee)) {
+        feeTotal += fee
+        feeCount += 1
+      }
+      const miss = Number(order.miss_pct)
+      if (!Number.isNaN(miss)) {
+        missSum += miss
+        missCount += 1
+      }
+    })
+
+    return {
+      totalExecOut: execCount ? execTotal : null,
+      totalFee: feeCount ? feeTotal : null,
+      avgSlippage: missCount ? missSum / missCount : null,
+    }
+  }, [orders])
+
   return (
-    <div className="mx-auto w-full max-w-6xl rounded-3xl border border-slate-700/60 bg-ink-900/70 p-8">
-        <div className="flex flex-col gap-2">
-          <p className="text-sm uppercase tracking-[0.25em] text-fog-400">Pair</p>
-          <h1 className="text-3xl font-semibold">
-            Analysis: {assetIn} → {assetOut}
-          </h1>
-          <p className="text-fog-400 text-sm">
-            Worst orders first, showing per-order miss %, latency, and venue.
-          </p>
-        </div>
-        <div className="mt-6 overflow-x-auto">
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <Card className="border-border/60 bg-card/90">
+        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Pair</p>
+            <CardTitle className="mt-2 text-2xl">
+              {assetIn} / {assetOut}
+            </CardTitle>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {activeRange.start} → {activeRange.end}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {showAnomaliesOnly && (
+              <Badge variant="outline" className="border-amber-400/50 text-amber-300">
+                Anomalies Only
+              </Badge>
+            )}
+            {compareMode && (
+              <Tabs value={viewMode} onValueChange={handleViewChange}>
+                <TabsList className="bg-background/40">
+                  <TabsTrigger value="current">Current</TabsTrigger>
+                  <TabsTrigger value="baseline">Baseline</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+          </div>
+        </CardHeader>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+              Volume ({assetOut || 'Out'})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold text-foreground">
+              {formatAmount(summary.totalExecOut, 4)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+              Avg Slippage
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold text-foreground">
+              {formatPercent(summary.avgSlippage)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+              Total Fee
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold text-foreground">
+              {formatCurrency(summary.totalFee)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border-border/60 bg-card/90">
+        <CardHeader>
+          <CardTitle className="text-lg">Orders</CardTitle>
+        </CardHeader>
+        <CardContent>
           {loading && (
-            <div className="rounded-xl border border-slate-700/60 bg-ink-800/60 px-4 py-3 text-sm text-fog-200">
+            <div className="rounded-md border border-border/60 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
               Loading...
             </div>
           )}
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           )}
           {!loading && !error && (
-            <table className="min-w-full border-separate border-spacing-y-2 text-left text-sm">
-              <thead className="text-xs uppercase tracking-[0.18em] text-fog-400">
-                <tr>
-                  <th className="px-3">ID</th>
-                  <th className="px-3">Time</th>
-                  <th className="px-3">Venue</th>
-                  <th className="px-3">Execution</th>
-                  <th className="px-3">Miss %</th>
-                  <th className="px-3">Fee ($)</th>
-                  <th className="px-3">Latency</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/60">
+                  <TableHead>ID</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Venue</TableHead>
+                  <TableHead>Execution</TableHead>
+                  <TableHead>Miss %</TableHead>
+                  <TableHead>Fee ($)</TableHead>
+                  <TableHead>Latency</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredOrders.map((order) => {
-                  const miss = order.miss_pct
-                  const factBad = miss !== null && miss !== undefined && miss > 0.01
-                  const missBad = miss !== null && miss !== undefined && miss > 0.1
+                  const miss = Number(order.miss_pct)
+                  const latency = Number(order.latency_ms)
+                  const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
+                  const latencyBad = !Number.isNaN(latency) && latency > 15000
+                  const isOutlier = missBad || latencyBad
                   return (
-                    <tr
+                    <TableRow
                       key={order.order_id}
-                      className="rounded-xl bg-ink-900/60 transition hover:bg-ink-800/70"
+                      className={cn(
+                        'border-border/60',
+                        isOutlier && 'bg-amber-500/10'
+                      )}
                     >
-                      <td className="px-3 py-3 font-mono text-xs text-gray-400">
-                        <Link
-                          to={`/order/${order.order_id}`}
-                          className="underline-offset-2 hover:text-fog-100 hover:underline"
-                        >
-                          {order.order_id}
-                        </Link>
-                      </td>
-                      <td className="px-3 py-3 text-fog-100">
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                          {isOutlier && (
+                            <AlertTriangle
+                              className="h-3 w-3 text-amber-300"
+                              aria-label="Outlier"
+                            />
+                          )}
+                          <Link
+                            to={`/order/${order.order_id}`}
+                            className="underline-offset-2 hover:text-foreground hover:underline"
+                          >
+                            {order.order_id}
+                          </Link>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
                         {formatTime(order.created_at)}
-                      </td>
-                      <td className="px-3 py-3 text-fog-200">
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
                         {order.venue_id ?? 'Unknown'}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="text-xs uppercase tracking-wide text-fog-400">
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1 text-sm">
+                          <span className="text-xs uppercase tracking-wide text-muted-foreground">
                             Est
                           </span>
-                          <span className="text-fog-300">
-                            {order.raw_est?.toFixed
-                              ? order.raw_est.toFixed(5)
-                              : order.raw_est}
+                          <span className="text-foreground">
+                            {formatAmount(order.raw_est, 5)}
                           </span>
-                          <span className="text-xs uppercase tracking-wide text-fog-400">
+                          <span className="text-xs uppercase tracking-wide text-muted-foreground">
                             Fact
                           </span>
                           <span
-                            className={
-                              factBad ? 'text-rose-300 font-semibold' : 'text-fog-50'
-                            }
+                            className={cn(
+                              'text-foreground',
+                              missBad && 'text-destructive font-semibold'
+                            )}
                           >
-                            {order.exec_out?.toFixed
-                              ? order.exec_out.toFixed(5)
-                              : order.exec_out}
+                            {formatAmount(order.exec_out, 5)}
                           </span>
                         </div>
-                      </td>
-                      <td
-                        className={`px-3 py-3 ${
-                          missBad ? 'text-rose-300 font-semibold' : 'text-fog-100'
-                        }`}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          'text-sm',
+                          missBad ? 'text-destructive font-semibold' : 'text-foreground'
+                        )}
                       >
                         {formatPercent(order.miss_pct)}
-                      </td>
-                      <td
-                        className={`px-3 py-3 ${
-                          order.fee_usd != null
-                            ? order.fee_usd >= 0
-                              ? 'text-emerald-300'
-                              : 'text-rose-300'
-                            : 'text-fog-200'
-                        }`}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          'text-sm',
+                          order.fee_usd != null ? 'text-foreground' : 'text-muted-foreground'
+                        )}
                       >
                         {formatCurrency(order.fee_usd)}
-                      </td>
-                      <td className="px-3 py-3 text-fog-200">
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          'text-sm',
+                          latencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
+                        )}
+                      >
                         {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
-        </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

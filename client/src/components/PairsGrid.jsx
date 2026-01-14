@@ -111,6 +111,8 @@ export function PairsGrid({
   formatPercent,
   error,
   loading,
+  showAnomaliesOnly,
+  pairLinkParams,
 }) {
   const safePairs = Array.isArray(pairs) ? pairs : []
 
@@ -188,6 +190,11 @@ export function PairsGrid({
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {showAnomaliesOnly && (
+              <Badge variant="outline" className="border-warning/60 bg-warning/10 text-warning px-3 py-1 text-xs">
+                🔍 Anomalies Only
+              </Badge>
+            )}
             {error && (
               <Badge variant="destructive" className="px-3 py-1 text-xs">
                 {error}
@@ -364,6 +371,12 @@ export function PairsGrid({
                           : 'text-foreground'
                     const rowKey =
                       pair?.pair_key ?? `${assetIn}-${assetOut}-${pair?.group_order_id ?? index}`
+                    const pairHref =
+                      slug && pairLinkParams
+                        ? `/pair/${slug}?${pairLinkParams}`
+                        : slug
+                          ? `/pair/${slug}`
+                          : null
                     return (
                       <TableRow
                         key={rowKey}
@@ -371,9 +384,9 @@ export function PairsGrid({
                       >
                         <TableCell className="py-4">
                           <div className="flex items-center gap-3">
-                            {slug ? (
+                            {pairHref ? (
                               <Link
-                                to={`/pair/${slug}`}
+                                to={pairHref}
                                 className="text-sm font-semibold text-foreground transition hover:text-primary"
                               >
                                 {assetIn} / {assetOut}
