@@ -1,8 +1,9 @@
 import { addDays, format, subDays } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams, useParams } from 'react-router-dom'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, ChevronRight, Home } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
@@ -114,6 +115,10 @@ export function PairDetailsPage() {
     }
   }
 
+  const backLink = useMemo(() => {
+    return `/?${searchParams.toString()}`
+  }, [searchParams])
+
   useEffect(() => {
     if (!assetIn || !assetOut) return
     const params = new URLSearchParams({
@@ -185,15 +190,23 @@ export function PairDetailsPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <Card className="border-border/60 bg-card/90">
-        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Pair</p>
-            <CardTitle className="mt-2 text-2xl">
+        <CardHeader className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={backLink} className="flex items-center gap-2">
+                <ChevronLeft className="h-4 w-4" />
+                Back
+              </Link>
+            </Button>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Link to={backLink} className="hover:text-foreground transition">
+              <Home className="h-4 w-4" />
+            </Link>
+            <ChevronRight className="h-4 w-4" />
+            <span className="text-foreground font-medium">
               {assetIn} / {assetOut}
-            </CardTitle>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {activeRange.start} → {activeRange.end}
-            </p>
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {showAnomaliesOnly && (

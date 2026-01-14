@@ -1,139 +1,232 @@
 # Product Requirements Document (PRD): TheOne Solver Analytics Suite
 
-**Version:** 4.6 (Final Gold)
-**Status:** Implementation Ready / Post-Release Support
+**Version:** 5.0 (Living Core)
+**Date:** 2026-01-14
+**Status:** Active Development / Scaling
 **Owner:** Yaroslav (QA Lead)
+**Architect:** Altair (TheONE Brain)
 
 ---
 
 ## 1. Goal & Business Value
-Создать профессиональный инструмент для **Data-Driven настройки комиссий (Fee Configuration)** и контроля качества исполнения ордеров.
 
-**Главный сценарий (Fee Fine-Tuning):**
-1.  **Анализ Net Profit:**
-    * *Profit < 0:* Газ съедает прибыль -> **Поднять Min Fee**.
-    * *Profit >> 0 (Сверхприбыль):* Мы неконкурентны -> **Снизить Fee** для роста объема.
-2.  **Анализ качества (Execution Quality):**
-    * Если `Net Profit` хороший, но `Neg Rate` высокий -> Значит, мы зарабатываем, но обманываем ожидания юзера (Slippage). Это риск оттока.
+Создать профессиональный инструмент класса **FinOps & Forensics** для настройки комиссий (Fee Configuration) и глубокого расследования качества исполнения ордеров.
+
+**Главные сценарии:**
+
+1. **Fee Fine-Tuning (Unit Economics):**
+* *Profit < 0:* Газ съедает прибыль -> **Поднять Min Fee**.
+* *Profit >> 0 (Сверхприбыль):* Мы неконкурентны -> **Снизить Fee** для роста объема.
+
+
+2. **Forensic Investigation (Execution Quality):**
+* Поиск "Тёмной материи": почему ордер есть в интентах, но пропал в матчере?
+* Анализ Slippage: где мы теряем деньги — на медленном роутере или на плохом CEX-адаптере?
+
+
 
 ---
 
-## 2. Infrastructure & Tech Stack
-* **Frontend:** React + Vite + Tailwind CSS (Port `5173`).
-* **Backend:** Python (FastAPI) (Port `8002`).
-* **Core:** Golang (Matcher/Risk), Redpanda (Events), Centrifugo (WebSockets).
-* **Timezone:** UTC (хранение и API), Local (отображение в UI).
+## 2. Infrastructure & Tech Stack (Updated)
+
+### 2.1 Frontend (The "Deep Space" UI)
+
+* **Core:** React 18 + Vite.
+* **Styling:** Tailwind CSS + **Shadcn UI** (Component Library).
+* **Theme:** "Deep Space" (Ink Black `#08080C` bg, Neon Accents).
+* **State:** React Router DOM (URL-driven state).
+* **Viz:** **Recharts** (для графиков и аналитики).
+* **Icons:** Lucide React.
+
+### 2.2 Backend (High-Performance Data Layer)
+
+* **Core:** Python 3.12+ (**FastAPI**).
+* **Validation:** **Pydantic V2** (Strict typing & serialization).
+* **Database Access:** Raw **psycopg2** with connection pooling (Direct Cursor Control).
+* **Architecture:** Stateless REST API.
+
+### 2.3 Data Sources (Dual-Core)
+
+* **Broker DB (`broker_intents`):** Intent logs, Quotes, "Promises".
+* **Core DB (`the_one_core`):** Orders, Matches, Balances, "Financial Facts".
+* **Timezone:** UTC (Storage/API), Local (UI Display).
 
 ---
 
-## 3. CRITICAL DATA ARCHITECTURE (The "Hybrid" Logic)
-**⚠️ FATAL WARNING:** Игнорирование этого раздела ведет к потере 30% данных (Single-Hop).
+## 3. CRITICAL DATA ARCHITECTURE (The "Split & Merge" Protocol)
 
-### 3.1 Linkage Strategy (Гибридный JOIN)
-* **Multi-Hop:** `enriched_quote_logs.group_order_id` == `orders.group_id` (если `group_id != 0`).
-* **Single-Hop:** `enriched_quote_logs.group_order_id` == `orders.id` (если `group_id == 0`).
+**⚠️ ARCHITECTURAL LAW:** Прямые SQL JOIN между `broker_intents` и `the_one_core` **ЗАПРЕЩЕНЫ** (физически разные базы).
 
-**SQL Pattern:**
-```sql
-LEFT JOIN orders o ON (
-    (o.group_id != 0 AND o.group_id = eql.group_order_id) OR
-    (o.group_id = 0 AND o.id = eql.group_order_id)
-)
-3.2 Status Filtering
-Учитываем ВСЕ деньги, включая частичное исполнение.
+### 3.1 The "Split & Merge" Pattern
 
-Filter: WHERE status_id IN (5, 6)
+Вместо одного тяжелого SQL-запроса, Бэкенд обязан выполнять агрегацию на уровне приложения (Application-Side Join):
 
-5: PARTIAL_FILLED (Считаем пропорционально через Filled Ratio).
+1. **Fetch Intent (Broker DB):**
+* Забираем `enriched_quote_logs`.
+* Получаем "Обещание" (`hr_amount_out`) и ID группы (`group_order_id`).
 
-6: FILLED (Полное исполнение).
 
-4. Метрики и Формулы (Strict Math)
-4.1 Net Profit (Чистая прибыль) — Primary Metric
-Деньги, оставшиеся в системе после выплат юзеру и валидаторам.
+2. **Fetch Execution (Core DB):**
+* Используя ID из шага 1, забираем факты из `orders` и `matches`.
+* Получаем "Факт" (`filled_value_usd`) и "Затраты" (`network_fee_usd`).
 
-Formula: (Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD
 
-Data Sources:
+3. **Merge (Python Layer):**
+* Объединяем данные в Pydantic-модель.
+* *Mapping:* `Intent.group_order_id` <-> `Order.group_id` (Multi-Hop) OR `Order.id` (Single-Hop).
 
-Exec_Out_USD: orders.filled_value_usd (Источник: Core DB).
 
-User_Promise_USD: quote_log_data->>'hr_amount_out', конвертированное в USD.
 
-Filled_Ratio: (spend - unfilled) / spend (Диапазон [0, 1]).
+---
 
-Network_Fee_USD: orders.network_fee_usd.
+## 4. COMPUTATIONAL STANDARDS (Financial Truth)
 
-UI: Подсветка: < 0 (Red), > 0 (Green).
+Все финансовые метрики рассчитываются **после** объединения данных (в Python или на финальной проекции).
 
-4.2 Качество исполнения (Slippage/Miss)
-Оценка "честности" рынка. Отклонение факта от эстимейта.
+### 4.1 Profit & Loss Formulas
 
-Exec Out (Fact Logic):
+* **Net Profit:** `(Exec_Fact_USD - Target_Promise_USD) - Network_Fee_USD`
+* *Важно:* Если `Fee` is NULL -> считать как 0 (COALESCE).
 
-Если side_id = 2 (BID): берем filled_amount.
 
-Если side_id = 1 (ASK): берем filled_value.
+* **Target Promise (Adjusted):** `(quote_log_data->>'hr_amount_out') * Fill_Ratio`
+* *Правило:* Никогда не сравнивать полное обещание с частичным исполнением.
 
-Neg Rate (Negative Execution Rate):
 
-Процент ордеров, где факт хуже эстимейта более чем на 0.01% (порог шума).
+* **Slippage (Miss %):** `(Target_Promise - Exec_Fact) / Target_Promise`
 
-WHERE (Fact - Est)/Est < -0.0001
+### 4.2 Data Enrichment Rules
 
-Miss W-Mean: Средневзвешенное отклонение (вес = объем ордера в $).
+* **Venue Mapping:** ID площадок из БД (`5, 6, 7`) должны быть преобразованы в строки (`BINANCE, BYBIT, GATE`) перед отправкой на фронт.
+* **Status Mapping:**
+* `5` -> PARTIAL (Yellow)
+* `6` -> FILLED (Green/Success)
+* `8` -> FAILED (Red/Destructive)
 
-Gap: Абсолютная разница (Target_Est - Exec_Out). Полезна для понимания потерь в деньгах.
 
-4.3 P90 Latency (Скорость)
-90-й перцентиль разницы closed_at - created_at из таблицы orders.
 
-SLA: > 15,000 ms — критическая аномалия (Red Alert).
+### 4.3 SLA Metrics
 
-5. Dashboard Structure (UI/UX)
-5.1 Page: Overview (Main)
-Controls: Date Picker (UTC), Compare Mode (A vs B), Venue Filter.
+* **Latency:** `updated_at - created_at`.
+* *Benchmark:* > 15,000 ms = Critical Anomaly.
 
-KPI Header: Total Vol, Net Profit (с дельтой), Avg Latency, Status Split.
 
-Pairs Grid:
+* **Neg Rate:** % ордеров с отрицательным проскальзыванием.
 
-Колонки: Pair, Vol, Net Profit (Color coded), Miss W-Mean, Latency P90, Orders (M/L).
+---
 
-Whale Alert (🐋): Бейдж, если 1 ордер составляет > 30% объема пары (предупреждает об искажении средних).
+## 5. DASHBOARD STRUCTURE (UI/UX)
 
-5.2 Page: Pair Details
-Список всех ордеров выбранной пары.
+### 5.1 General UX Standards
 
-Columns: ID, Time, Venue, Est/Fact/Unfilled (в одной ячейке), Gap (абсолют), Miss %, Latency.
+* **Smart Navigation:**
+* **Breadcrumbs:** `Home > Pair > Order`. Кликабельны, **сохраняют** фильтры дат (URL SearchParams) при переходе вверх.
+* **Back Button:** Явная кнопка возврата на уровень выше.
 
-5.3 Page: Order Details (Deep Dive)
-Visual Route: Граф пути (например, SOL --(Bybit)--> USDC).
 
-Timeline: Этапы Created -> Route Found -> Signed -> OnChain -> Closed.
+* **Visual Hierarchy:** Цветом выделяем только деньги (Profit/Loss) и статус. Остальное — приглушенный текст (`muted-foreground`).
 
-Financial Card: Сравнение Raw Est -> Target Est -> Actual Out -> Net Profit.
+### 5.2 Page: Overview (Strategic View)
 
-Matches Table: Детализация из таблицы matches (цена, venue).
+* **Controls:** Date Range Picker (A/B Compare Mode).
+* **KPI Cards:** Volume, Net Profit, Avg Slippage, Win Rate.
+* **Pairs Grid:** Таблица пар с Sparklines (мини-графиками) и дельтой изменений.
 
-5.4 Page: Outliers (Anomalies)
-Список "проблемных" ордеров:
+### 5.3 Page: Pair Details (Tactical View)
 
-Miss % > 1%
+* **Drill Down:** Список всех ордеров по выбранной паре.
+* **Columns:** ID, Time, Side, Venue, Est/Fact, Miss %, Profit, Latency.
+* **Outlier Highlight:** Подсветка ордеров с аномальным проскальзыванием (>1%).
 
-Latency > 15s
+### 5.4 Page: Order Details (Forensic View)
 
-Net Profit < 0
+* **Financial Card:** Сетка 4-х метрик (Promise vs Fact, Slippage, Net Profit). Самая важная часть экрана.
+* **Route Visualizer:** Граф пути токена: `Token A -> [Venue Icon] -> Token B`.
+* **Timeline:** Вертикальный список событий с таймстемпами.
+* **Matches Table:** Детализация каждого "лега" исполнения (Price, Fee, Venue).
+* **Raw JSON Inspector:** Collapsible-панель для просмотра сырых `quote_log_data` (для разработчиков).
 
-6. Technical Constraints & Data Integrity
-BNB/Single-Hop: Если Profit есть, а Volume 0 — проверить логику Hybrid Join (п. 3.1).
+---
 
-Latency 0.0: Фильтр по статусу 5,6 гарантирует наличие closed_at.
+## 7. ROADMAP: PHASE 2 (INTELLIGENCE & FORENSICS)
 
-Sources:
+### 7.1 Venue Analytics (The "Leaderboard")
 
-enriched_quote_logs — намерения и лимиты.
+**Goal:** Data-driven optimization of routing weights based on factual CEX performance.
 
-orders — факты исполнения и комиссии.
+* **Concept:** "Venue Performance Leaderboard".
+* **Route:** `/analytics/venues`.
+* **Metrics:**
+* **Volume Share:** % of total flow routed to this venue.
+* **Fill Rate:** % of orders successfully filled vs requested.
+* **Avg Slippage:** Realized deviation per venue.
+* **Reject Rate:** Technical failure rate. *Logic: If Gate.io > 20% rejects -> Auto-downgrade in Router.*
 
-/docs/[META-CONST] — единственный источник ID статусов.
+
+
+### 7.2 Deep Traceability (Log Integration)
+
+**Goal:** "Single Click Debug" — Instant root cause analysis.
+
+* **Tech:** Grafana Loki API integration.
+* **UI:** New tab "System Logs" in `OrderDetailsPage`.
+* **Logic:** Fetch logs by `trace_id` OR `order_id` within a ±1s window.
+* **Value:** Видеть конкретную ошибку драйвера (e.g., *"Binance Error: MinNotional filter failed"*).
+
+### 7.3 Market Replay (Scientific Benchmarking)
+
+**Goal:** Compare execution against "Perfect Market Truth" (Tardis/Historical Data).
+
+* **Concept:** Execution Quality vs Order Book Snapshot.
+* **Metric:** **Implementation Shortfall** (Our Price vs Mid-Market Price at T=0).
+* **Value:** Detect algorithmic latency and front-running.
+
+### 7.4 Forensic Tools (Data Integrity Monitor)
+
+**Goal:** Visualizing "Broken Links" in the pipeline (Gap Analysis).
+
+* **Concept:** Pipeline Stage Analysis.
+* **UI:** Timeline visualizer with Red/Green status indicators:
+* `Intent ✅` + `Order ❌` = **Lost in Matcher** (Routing Error).
+* `Order ✅` + `Matches ❌` = **Lost in CEX Adapter** (Connectivity Error).
+* `Matches ✅` + `Net Profit ❌` = **Calculation/Mapping Error**.
+
+## 🩸 "Bleeding" Alert System (Система раннего оповещения)
+Сейчас аналитик сам должен зайти на дашборд и увидеть убыток. Но если случится баг в оракле или CEX-адаптере, мы можем потерять $10k за ночь, пока все спят.
+
+Что добавить: Колокольчик / Telegram-бот уведомления.
+
+Триггеры:
+
+Net Profit < -$5 за сделку (разовый убыток).
+
+Consecutive Failures > 5 (подряд идущие ошибки).
+
+Balance Low (на CEX кончились USDT для хеджа).
+
+📊 Volume & Profit Distribution (Гистограммы)
+Средние значения (Avg Slippage, Avg Profit) лгут.
+
+Пример: У нас 100 сделок с профитом $1 и одна с убытком -$100. Средний профит около нуля, но по факту — катастрофа.
+
+Что добавить: Гистограмму распределения профита.
+
+Ось X: PnL (от -$10 до +$10).
+
+Ось Y: Количество ордеров.
+
+Value: Ты сразу увидишь "толстый хвост" убыточных сделок слева.
+
+📉 Balance Tracking (Учет остатков)
+Мы видим потоки (ордера), но не видим запасы (балансы).
+
+Проблема: Ордера могут фейлиться не из-за цены, а потому что на Binance не хватило маржи.
+
+Что добавить: Виджет "CEX Balances".
+
+График: Total USDT across venues.
+
+Таблица: Binance: $5000, Gate: $200 (Low!).
+
+
+Источник данных: Таблица balances в the_one_core

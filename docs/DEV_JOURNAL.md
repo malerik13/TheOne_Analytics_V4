@@ -145,3 +145,11 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: `get_pair_orders` now queries core orders separately (id/group_id), aggregates status/fees/exec_out_usd/latency, derives venue from matches, and computes `miss_pct` + `net_profit_usd` in application merge.
     - `server/services/analytics.py`: `get_order_detail_v2` now uses the same split-merge flow (intent -> core orders -> matches), avoiding cross-DB joins and aggregating core stats across multi-hop groups.
 - **Status**: Implemented.
+
+## 2026-01-14 [Antigravity] [Legacy Cleanup]
+**Goal**: Enforce single source of truth for order details and remove cross-DB legacy code.
+- **Changes**:
+    - `server/services/analytics.py`: Removed legacy `get_order_detail` and its cross-DB SQL; promoted former `get_order_detail_v2` to `get_order_detail`.
+    - `server/services/analytics.py`: Removed unused SQL constants tied to legacy detail queries.
+    - `server/main.py`: Updated imports and both order detail routes to call the new `get_order_detail`.
+- **Status**: Implemented.

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Home, TrendingDown, TrendingUp } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -91,14 +92,21 @@ export function OrderDetailsPage() {
   const [assetIn, assetOut] = pairSlug.includes('-') ? pairSlug.split('-') : ['', '']
   const status = statusMeta(order.status)
 
-  const breadcrumbParams = useMemo(() => {
-    const params = new URLSearchParams(searchParams)
-    return params.toString()
-  }, [searchParams])
+  const paramsString = useMemo(() => searchParams.toString(), [searchParams])
 
-  const breadcrumbPairLink = pairSlug
-    ? `/pair/${pairSlug}${breadcrumbParams ? `?${breadcrumbParams}` : ''}`
-    : null
+  const backLink = useMemo(() => {
+    if (!pairSlug) return `/?${paramsString}`
+    return `/pair/${pairSlug}${paramsString ? `?${paramsString}` : ''}`
+  }, [pairSlug, paramsString])
+
+  const homeLink = useMemo(() => {
+    return `/?${paramsString}`
+  }, [paramsString])
+
+  const pairLink = useMemo(() => {
+    if (!pairSlug) return null
+    return `/pair/${pairSlug}${paramsString ? `?${paramsString}` : ''}`
+  }, [pairSlug, paramsString])
 
   const netProfitNumber = Number(order.net_profit_usd)
   const netProfitTone =
@@ -117,31 +125,41 @@ export function OrderDetailsPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <Card className="border-border/60 bg-card/90">
-        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <Link to="/" className="hover:text-foreground">
-                Overview
+        <CardHeader className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={backLink} className="flex items-center gap-2">
+                <ChevronLeft className="h-4 w-4" />
+                Back
               </Link>
-              <ArrowRight className="h-3 w-3" />
-              {breadcrumbPairLink ? (
-                <Link to={breadcrumbPairLink} className="hover:text-foreground">
-                  {pairSlug || 'Pair'}
-                </Link>
-              ) : (
-                <span>{pairSlug || 'Pair'}</span>
-              )}
-              <ArrowRight className="h-3 w-3" />
-              <span className="text-foreground">#{order.id || orderId}</span>
-            </div>
-            <CardTitle className="text-2xl">Order #{order.id || orderId}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {formatDateTime(order.created_at)} → {formatDateTime(order.updated_at)}
-            </p>
+            </Button>
           </div>
-          <Badge variant="outline" className={cn('px-3 py-1 text-xs', status.tone)}>
-            {status.label}
-          </Badge>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Link to={homeLink} className="hover:text-foreground transition">
+              <Home className="h-4 w-4" />
+            </Link>
+            <ChevronRight className="h-4 w-4" />
+            {pairLink ? (
+              <Link to={pairLink} className="hover:text-foreground transition">
+                {pairSlug || 'Pair'}
+              </Link>
+            ) : (
+              <span>{pairSlug || 'Pair'}</span>
+            )}
+            <ChevronRight className="h-4 w-4" />
+            <span className="text-foreground font-medium">Order #{order.id || orderId}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-2xl">Order #{order.id || orderId}</CardTitle>
+              <p className="text-sm text-muted-foreground mt-2">
+                {formatDateTime(order.created_at)} → {formatDateTime(order.updated_at)}
+              </p>
+            </div>
+            <Badge variant="outline" className={cn('px-3 py-1 text-xs', status.tone)}>
+              {status.label}
+            </Badge>
+          </div>
         </CardHeader>
       </Card>
 
