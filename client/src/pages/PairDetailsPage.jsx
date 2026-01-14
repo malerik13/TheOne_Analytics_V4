@@ -88,8 +88,7 @@ export function PairDetailsPage() {
   }, [orders, showAnomaliesOnly])
 
   return (
-    <div className="min-h-screen px-6 py-10 text-white">
-      <div className="mx-auto w-full max-w-6xl rounded-3xl border border-slate-700/60 bg-ink-900/70 p-8">
+    <div className="mx-auto w-full max-w-6xl rounded-3xl border border-slate-700/60 bg-ink-900/70 p-8">
         <div className="flex flex-col gap-2">
           <p className="text-sm uppercase tracking-[0.25em] text-fog-400">Pair</p>
           <h1 className="text-3xl font-semibold">
@@ -199,7 +198,6 @@ export function PairDetailsPage() {
             </table>
           )}
         </div>
-      </div>
     </div>
   )
 }

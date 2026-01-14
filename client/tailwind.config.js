@@ -1,40 +1,91 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['class'],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
         ink: {
-          950: '#0a1114',
-          900: '#0f1a1e',
-          800: '#152229',
-          700: '#21323b',
+          700: 'hsl(var(--border))',
+          800: 'hsl(var(--border))',
+          900: 'hsl(var(--card))',
+          950: 'hsl(var(--background))',
         },
         tide: {
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
+          400: 'hsl(var(--secondary) / 0.85)',
+          500: 'hsl(var(--secondary))',
+          600: 'hsl(var(--secondary) / 0.7)',
         },
         ember: {
-          400: '#fb923c',
-          500: '#f97316',
-          600: '#ea580c',
+          400: 'hsl(var(--destructive) / 0.85)',
+          500: 'hsl(var(--destructive))',
+          600: 'hsl(var(--destructive) / 0.7)',
         },
         fog: {
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
+          100: 'hsl(var(--foreground) / 0.95)',
+          200: 'hsl(var(--foreground) / 0.8)',
+          300: 'hsl(var(--foreground) / 0.65)',
+          400: 'hsl(var(--foreground) / 0.5)',
+        },
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        card: {
+          DEFAULT: 'hsl(var(--card))',
+          foreground: 'hsl(var(--card-foreground))',
+        },
+        popover: {
+          DEFAULT: 'hsl(var(--popover))',
+          foreground: 'hsl(var(--popover-foreground))',
+        },
+        primary: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        violet: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        secondary: {
+          DEFAULT: 'hsl(var(--secondary))',
+          foreground: 'hsl(var(--secondary-foreground))',
+        },
+        muted: {
+          DEFAULT: 'hsl(var(--muted))',
+          foreground: 'hsl(var(--muted-foreground))',
+        },
+        accent: {
+          DEFAULT: 'hsl(var(--accent))',
+          foreground: 'hsl(var(--accent-foreground))',
+        },
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
+        success: 'hsl(var(--success))',
+        border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
+        ring: 'hsl(var(--ring))',
+        chart: {
+          1: 'hsl(var(--chart-1))',
+          2: 'hsl(var(--chart-2))',
+          3: 'hsl(var(--chart-3))',
+          4: 'hsl(var(--chart-4))',
+          5: 'hsl(var(--chart-5))',
         },
       },
       fontFamily: {
-        sans: ['"Space Grotesk"', '"IBM Plex Sans"', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'monospace'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       boxShadow: {
-        glow: '0 0 0 1px rgba(20,184,166,0.2), 0 20px 80px rgba(15,23,42,0.4)',
+        glow: '0 0 0 1px hsl(var(--border) / 0.4), 0 20px 60px hsl(var(--background) / 0.6)',
+      },
+      borderRadius: {
+        lg: 'var(--radius)',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
       },
     },
   },
-  plugins: [],
+  plugins: [require('tailwindcss-animate')],
 }

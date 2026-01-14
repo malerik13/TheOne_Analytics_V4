@@ -1,31 +1,63 @@
-import { Download, ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Download, Minus } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
-const statusForDelta = (delta) => {
+const statusForDelta = (delta, current, base) => {
+  // If no delta but we have both periods, it's because metrics are null
   if (delta === null || delta === undefined || Number.isNaN(delta)) {
+    // Check if pair exists in A but not B
+    if (current && !base) {
+      return {
+        label: 'New',
+        tone: 'border-primary/40 bg-primary/15 text-primary',
+        icon: <ArrowUpRight className="h-4 w-4" />,
+      }
+    }
+    // Check if pair exists in B but not A
+    if (!current && base) {
+      return {
+        label: 'Dropped',
+        tone: 'border-destructive/40 bg-destructive/15 text-destructive',
+        icon: <Minus className="h-4 w-4" />,
+      }
+    }
+    // Both exist but delta cannot be calculated
     return {
       label: 'New Data',
-      tone: 'bg-slate-700/40 text-fog-200 border border-slate-600/50',
+      tone: 'border-border/70 bg-muted/40 text-muted-foreground',
       icon: <Minus className="h-4 w-4" />,
     }
   }
   if (delta > 0.05) {
     return {
       label: 'Improved',
-      tone: 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/40',
+      tone: 'border-success/40 bg-success/15 text-success',
       icon: <ArrowDownRight className="h-4 w-4" />,
     }
   }
   if (delta < -0.05) {
     return {
       label: 'Worsened',
-      tone: 'bg-rose-500/15 text-rose-200 border border-rose-400/40',
+      tone: 'border-destructive/40 bg-destructive/15 text-destructive',
       icon: <ArrowUpRight className="h-4 w-4" />,
     }
   }
   return {
     label: 'Stable',
-    tone: 'bg-slate-500/20 text-fog-200 border border-slate-500/40',
+    tone: 'border-secondary/40 bg-secondary/10 text-secondary',
     icon: <Minus className="h-4 w-4" />,
   }
 }
@@ -36,6 +68,37 @@ const csvEscape = (value) => {
     return `"${str.replace(/"/g, '""')}"`
   }
   return str
+}
+
+
+
+const SortableHeader = ({ label, sortKey, onSort, sortIcon, tooltip, align = 'left' }) => {
+  const trigger = (
+    <button
+      type="button"
+      onClick={() => onSort(sortKey)}
+      className={cn(
+        'inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground',
+        align === 'right' && 'justify-end text-right'
+      )}
+    >
+      <span>{label}</span>
+      <span className="text-[10px] text-muted-foreground">{sortIcon(sortKey)}</span>
+    </button>
+  )
+
+  if (!tooltip) {
+    return trigger
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+      <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 export function PairsGrid({
@@ -49,6 +112,18 @@ export function PairsGrid({
   error,
   loading,
 }) {
+  const safePairs = Array.isArray(pairs) ? pairs : []
+
+  const signedTone = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return 'text-muted-foreground'
+    }
+    const num = Number(value)
+    if (num > 0) return 'text-success'
+    if (num < 0) return 'text-destructive'
+    return 'text-foreground'
+  }
+
   const formatLatencyMs = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
       return '—'
@@ -57,7 +132,7 @@ export function PairsGrid({
   }
 
   const handleExportCSV = () => {
-    if (!pairs || pairs.length === 0) return
+    if (safePairs.length === 0) return
     const headers = [
       'PAIR',
       'ORDERS',
@@ -69,20 +144,23 @@ export function PairsGrid({
       'P90 LATENCY',
       'REC. FEE',
     ]
-    const rows = pairs.map((pair) => {
-      const current = pair.current || pair.period_a || {}
-      const pairLabel = `${pair.asset_in} → ${pair.asset_out}`
-      const { displayP90, displayWMean, displayWMeanDelta } = pair
+    const rows = safePairs.map((pair) => {
+      const current = pair?.current ?? pair?.period_a ?? {}
+      const assetIn = pair?.asset_in ?? '—'
+      const assetOut = pair?.asset_out ?? '—'
+      const pairLabel = `${assetIn} -> ${assetOut}`
+      const displayP90 = pair?.displayP90
+      const displayWMean = pair?.displayWMean
       return [
         pairLabel,
-        formatNumber(current.total_orders),
-        formatCurrency(current.volume_usd),
-        formatCurrency(current.net_profit_usd),
-        formatPercent(current.neg_rate),
+        formatNumber(current?.total_orders),
+        formatCurrency(current?.volume_usd),
+        formatCurrency(current?.net_profit_usd),
+        formatPercent(current?.neg_rate),
         formatPercent(displayP90),
         formatPercent(displayWMean),
-        formatLatencyMs(current.p90_latency),
-        formatPercent(pair.recommended_fee),
+        formatLatencyMs(current?.p90_latency),
+        formatPercent(pair?.recommended_fee),
       ]
     })
     const csvContent = [headers, ...rows].map((row) => row.map(csvEscape).join(',')).join('\n')
@@ -97,273 +175,292 @@ export function PairsGrid({
     URL.revokeObjectURL(url)
   }
 
+  const hasPairs = safePairs.length > 0
+
   return (
-    <section className="glass-panel animate-rise rounded-3xl p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-white">Pairs Grid</h2>
-          <p className="mt-1 text-sm text-fog-400">
-            Miss W-Mean delta highlights execution drift between releases.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {error && (
-            <span className="rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-100">
-              {error}
-            </span>
-          )}
-          {loading && (
-            <span className="rounded-full border border-slate-600/50 bg-slate-600/20 px-3 py-1 text-xs text-fog-200">
-              Loading...
-            </span>
-          )}
-          <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-xs font-semibold text-gray-100 transition hover:bg-gray-700"
-            type="button"
-            title="Export CSV"
-          >
-            <Download className="h-4 w-4" />
-            Export
-          </button>
-        </div>
-      </div>
-      <div className="mt-6 overflow-x-auto">
-        <table className="min-w-full border-separate border-spacing-y-3 text-left text-sm">
-          <thead className="text-xs uppercase tracking-[0.2em] text-fog-400">
-            <tr>
-              <th className="px-4 cursor-pointer select-none" onClick={() => onSort('sortPair')}>
-                Pair {sortIcon('sortPair')}
-              </th>
-              {isCompareMode && (
-                <th
-                  className="px-4 cursor-pointer select-none"
-                  onClick={() => onSort('sortStatusDelta')}
-                >
-                  Status {sortIcon('sortStatusDelta')}
-                </th>
-              )}
-              <th
-                className="px-4 cursor-pointer select-none"
-                onClick={() => onSort('sortOrders')}
-              >
-                Orders {sortIcon('sortOrders')}
-              </th>
-              <th
-                className="px-4 cursor-help select-none"
-                title="Source: the_one_core.orders. Sum of filled_value_usd."
-                onClick={() => onSort('sortVolume')}
-              >
-                Vol ($) {sortIcon('sortVolume')}
-              </th>
-              <th
-                className="px-4 cursor-pointer select-none"
-                onClick={() => onSort('sortProfit')}
-                title="Actual_Out - Target_Net - Network_Fee"
-              >
-                Net Profit ($) {sortIcon('sortProfit')}
-              </th>
-              <th
-                className="px-4 cursor-help select-none"
-                title="Source: public.enriched_quote_logs. % of orders where Execution < Estimate."
-                onClick={() => onSort('sortNegRate')}
-              >
-                Neg Rate {sortIcon('sortNegRate')}
-              </th>
-              <th
-                className="px-4 cursor-help select-none"
-                title="Source: public.enriched_quote_logs. 90th Percentile of (Exec - Est) / Est."
-                onClick={() => onSort('sortP90')}
-              >
-                Miss P90 {sortIcon('sortP90')}
-              </th>
-              <th
-                className="px-4 cursor-help select-none"
-                title="Средневзвешенное отклонение исполнения от прогноза. Формула: Σ (Volume_usd * (Target - Executed) / Target) / Total_Volume"
-                onClick={() => onSort('sortWMean')}
-              >
-                Miss W-Mean {sortIcon('sortWMean')}
-              </th>
-              <th
-                className="px-4 cursor-pointer select-none"
-                onClick={() => onSort('sortLatency')}
-                title="P90 latency from the_one_core.orders (closed_at - created_at)"
-              >
-                P90 Latency {sortIcon('sortLatency')}
-              </th>
-              <th
-                className="px-4 cursor-pointer select-none"
-                onClick={() => onSort('sortRecFee')}
-                title="Рекомендованная комиссия на основе риска (P90 Latency + 10% буфер). Позволяет покрыть убытки в 90% случаев."
-              >
-                Rec. Fee {sortIcon('sortRecFee')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {pairs.map((pair) => {
-              const { current, displayWMean, displayWMeanDelta, displayP90, displayP90Delta } =
-                pair
-              const status = statusForDelta(displayWMeanDelta)
-              const slug = `${pair.asset_in}-${pair.asset_out}`
-              const marketOrders = Number(current.market_orders ?? 0)
-              const limitOrders = Number(current.limit_orders ?? 0)
-              const hasSplit =
-                !Number.isNaN(marketOrders) &&
-                !Number.isNaN(limitOrders) &&
-                (marketOrders > 0 || limitOrders > 0)
-              const ordersTitle = hasSplit
-                ? `Market: ${formatNumber(marketOrders)} • Limit: ${formatNumber(limitOrders)}`
-                : undefined
-              const netProfitValue = current.net_profit_usd
-              const netProfitNumber = Number(netProfitValue)
-              const hasNetProfit =
-                netProfitValue !== null &&
-                netProfitValue !== undefined &&
-                !Number.isNaN(netProfitNumber)
-              const netProfitClass = hasNetProfit
-                ? netProfitNumber < 0
-                  ? 'text-rose-400 font-medium'
-                  : netProfitNumber > 0
-                    ? 'text-emerald-400 font-medium'
-                    : 'text-fog-200'
-                : 'text-fog-400'
-              const latencyValue = current.p90_latency
-              const latencyNumber = Number(latencyValue)
-              const latencyClass =
-                latencyValue === null ||
-                latencyValue === undefined ||
-                Number.isNaN(latencyNumber)
-                  ? 'text-fog-400'
-                  : latencyNumber > 15000
-                    ? 'text-rose-400 font-medium'
-                    : 'text-fog-200'
-              return (
-                <tr
-                  key={pair.pair_key}
-                  className="rounded-2xl bg-ink-900/70 transition hover:bg-ink-800/80"
-                >
-                  <td className="px-4 py-4 text-base font-semibold text-white">
-                    <Link
-                      to={`/pair/${slug}`}
-                      className="inline-flex items-center gap-2 rounded-lg px-2 py-1 transition hover:bg-ink-800"
-                    >
-                      {pair.asset_in} → {pair.asset_out}
-                    </Link>
-                  </td>
+    <TooltipProvider delayDuration={120}>
+      <Card className="border-border/60 bg-card/90 shadow-sm">
+        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <CardTitle className="text-xl">Pairs Grid</CardTitle>
+            <CardDescription>
+              Miss W-Mean delta highlights execution drift between releases.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {error && (
+              <Badge variant="destructive" className="px-3 py-1 text-xs">
+                {error}
+              </Badge>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleExportCSV}
+              disabled={!hasPairs || loading}
+            >
+              <Download className="h-4 w-4" />
+              Export
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!loading && !hasPairs ? (
+            <Card className="border-border/60 bg-muted/30 text-muted-foreground">
+              <CardContent className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+                <p className="text-sm font-semibold">No Orders Found</p>
+                <p className="text-xs">Try adjusting the date range or filters.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Table className="table-auto">
+              <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
+                <TableRow className="border-border/60">
+                  <TableHead>
+                    <SortableHeader
+                      label="Pair"
+                      sortKey="sortPair"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                    />
+                  </TableHead>
                   {isCompareMode && (
-                    <td className="px-4 py-4">
-                      <span
-                        className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${status.tone}`}
-                      >
-                        {status.icon}
-                        {status.label}
-                      </span>
-                    </td>
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      Status
+                    </TableHead>
                   )}
-                  <td className="px-4 py-4 text-fog-200" title={ordersTitle}>
-                    <div className="flex flex-col">
-                      <span>{formatNumber(current.total_orders)}</span>
-                      {hasSplit && (
-                        <span className="text-xs text-fog-400">
-                          {formatNumber(marketOrders)} M / {formatNumber(limitOrders)} L
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 text-fog-200">
-                    {formatCurrency(current.volume_usd)}
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className={netProfitClass}>
-                      {formatCurrency(current.net_profit_usd)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-fog-200">
-                    {formatPercent(current.neg_rate)}
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex flex-col">
-                      <span
-                        className={
-                          displayP90 == null
-                            ? 'text-fog-200'
-                            : displayP90 > 0
-                              ? 'text-emerald-400'
-                              : 'text-rose-400'
-                        }
+                  <TableHead>
+                    <SortableHeader
+                      label="Orders"
+                      sortKey="sortOrders"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Vol ($)"
+                      sortKey="sortVolume"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="Volume USD = SUM(orders.filled_value_usd)."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Net Profit ($)"
+                      sortKey="sortProfit"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Neg Rate"
+                      sortKey="sortNegRate"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="Share of orders where (Exec - Est) / Est < -0.0001."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Miss P90"
+                      sortKey="sortP90"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="P90 of (Exec_Out - Target_Est) / Target_Est."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Miss W-Mean"
+                      sortKey="sortWMean"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="SUM(Volume_usd * (Target_Est - Exec_Out) / Target_Est) / Total_Volume."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="P90 Latency"
+                      sortKey="sortLatency"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="P90 latency = closed_at - created_at (ms)."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Rec. Fee"
+                      sortKey="sortRecFee"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                    />
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading
+                  ? Array.from({ length: 6 }).map((_, index) => (
+                    <TableRow key={`skeleton-${index}`} className="border-border/60">
+                      <TableCell colSpan={isCompareMode ? 10 : 9}>
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-8 w-8 rounded-full" />
+                          <Skeleton className="h-4 w-[200px]" />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                  : safePairs.map((pair, index) => {
+                    const current = pair?.current ?? pair?.period_a ?? {}
+                    const displayWMean = pair?.displayWMean
+                    const displayWMeanDelta = pair?.displayWMeanDelta
+                    const displayP90 = pair?.displayP90
+                    const displayP90Delta = pair?.displayP90Delta
+                    const base = pair?.period_b ?? pair?.base
+                    const status = statusForDelta(displayWMeanDelta, current, base)
+                    const assetIn = pair?.asset_in ?? '—'
+                    const assetOut = pair?.asset_out ?? '—'
+                    const slug =
+                      pair?.asset_in && pair?.asset_out
+                        ? `${pair.asset_in}-${pair.asset_out}`
+                        : null
+                    const marketOrders = Number(current?.market_orders ?? 0)
+                    const limitOrders = Number(current?.limit_orders ?? 0)
+                    const hasSplit =
+                      !Number.isNaN(marketOrders) &&
+                      !Number.isNaN(limitOrders) &&
+                      (marketOrders > 0 || limitOrders > 0)
+                    const ordersTitle = hasSplit
+                      ? `Market: ${formatNumber(marketOrders)} | Limit: ${formatNumber(
+                        limitOrders
+                      )}`
+                      : undefined
+                    const netProfitValue = current?.net_profit_usd
+                    const netProfitNumber = Number(netProfitValue)
+                    const hasNetProfit =
+                      netProfitValue !== null &&
+                      netProfitValue !== undefined &&
+                      !Number.isNaN(netProfitNumber)
+                    const netProfitTone = hasNetProfit
+                      ? netProfitNumber < 0
+                        ? 'border-destructive/40 bg-destructive/15 text-destructive'
+                        : netProfitNumber > 0
+                          ? 'border-success/40 bg-success/15 text-success'
+                          : 'border-secondary/40 bg-secondary/10 text-secondary'
+                      : 'border-border/60 bg-muted/30 text-muted-foreground'
+                    const latencyValue = current?.p90_latency
+                    const latencyNumber = Number(latencyValue)
+                    const latencyClass =
+                      latencyValue === null ||
+                        latencyValue === undefined ||
+                        Number.isNaN(latencyNumber)
+                        ? 'text-muted-foreground'
+                        : latencyNumber > 15000
+                          ? 'text-destructive font-semibold'
+                          : 'text-foreground'
+                    const rowKey =
+                      pair?.pair_key ?? `${assetIn}-${assetOut}-${pair?.group_order_id ?? index}`
+                    return (
+                      <TableRow
+                        key={rowKey}
+                        className="border-border/60 hover:bg-muted/40"
                       >
-                        {formatPercent(displayP90)}
-                      </span>
-                      {isCompareMode && (
-                        <span
-                          className={`text-xs ${
-                            displayP90Delta == null
-                              ? 'text-fog-400'
-                              : displayP90Delta > 0
-                                ? 'text-emerald-400'
-                                : 'text-rose-400'
-                          }`}
-                        >
-                          {displayP90Delta == null
-                            ? '(—)'
-                            : `(${formatPercent(displayP90Delta)})`}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex flex-col">
-                      <span
-                        className={
-                          displayWMean == null
-                            ? 'text-fog-100'
-                            : displayWMean > 0
-                              ? 'text-emerald-400'
-                              : 'text-rose-400'
-                        }
-                      >
-                        {formatPercent(displayWMean)}
-                      </span>
-                      {isCompareMode && (
-                        <span
-                          className={`text-xs ${
-                            displayWMeanDelta == null
-                              ? 'text-fog-400'
-                              : displayWMeanDelta > 0
-                                ? 'text-emerald-400'
-                                : 'text-rose-400'
-                          }`}
-                        >
-                          {displayWMeanDelta == null
-                            ? '(—)'
-                            : `(${formatPercent(displayWMeanDelta)})`}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className={`px-4 py-4 ${latencyClass}`}>
-                    {formatLatencyMs(current.p90_latency)}
-                  </td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={
-                        pair.recommended_fee != null
-                          ? pair.recommended_fee > 0.005
-                            ? 'text-amber-300'
-                            : 'text-fog-100'
-                          : 'text-fog-400'
-                      }
-                    >
-                      {formatPercent(pair.recommended_fee)}
-                    </span>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                        <TableCell className="py-4">
+                          <div className="flex items-center gap-3">
+                            {slug ? (
+                              <Link
+                                to={`/pair/${slug}`}
+                                className="text-sm font-semibold text-foreground transition hover:text-primary"
+                              >
+                                {assetIn} / {assetOut}
+                              </Link>
+                            ) : (
+                              <span className="text-sm font-semibold text-foreground">
+                                {assetIn} / {assetOut}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        {isCompareMode && (
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={cn('gap-2 px-3 py-1 text-xs', status.tone)}
+                            >
+                              {status.icon}
+                              {status.label}
+                            </Badge>
+                          </TableCell>
+                        )}
+                        <TableCell title={ordersTitle}>
+                          <div className="flex flex-col">
+                            <span className="text-sm text-foreground">
+                              {formatNumber(current?.total_orders)}
+                            </span>
+                            {hasSplit && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatNumber(marketOrders)} M / {formatNumber(limitOrders)} L
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          {formatCurrency(current?.volume_usd)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
+                            {formatCurrency(current?.net_profit_usd)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          {formatPercent(current?.neg_rate)}
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          <div className="flex flex-col">
+                            <span className={signedTone(displayP90)}>
+                              {formatPercent(displayP90)}
+                            </span>
+                            {isCompareMode && (
+                              <span className={cn('text-xs', signedTone(displayP90Delta))}>
+                                {displayP90Delta == null
+                                  ? '(—)'
+                                  : `(${formatPercent(displayP90Delta)})`}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          <div className="flex flex-col">
+                            <span className={signedTone(displayWMean)}>
+                              {formatPercent(displayWMean)}
+                            </span>
+                            {isCompareMode && (
+                              <span className={cn('text-xs', signedTone(displayWMeanDelta))}>
+                                {displayWMeanDelta == null
+                                  ? '(—)'
+                                  : `(${formatPercent(displayWMeanDelta)})`}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className={cn('text-sm', latencyClass)}>
+                          {formatLatencyMs(current?.p90_latency)}
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          {formatPercent(pair?.recommended_fee)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </TooltipProvider>
   )
 }

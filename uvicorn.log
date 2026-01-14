@@ -521,3 +521,7 @@ INFO:     127.0.0.1:54618 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00
 INFO:     127.0.0.1:54621 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK
 INFO:     127.0.0.1:54788 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z&period_b_start=2026-01-08T00%3A00%3A00.000Z&period_b_end=2026-01-11T00%3A00%3A00.000Z HTTP/1.1" 200 OK
 INFO:     127.0.0.1:54797 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54932 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54934 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60554 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60566 - "GET /api/v4/pairs?period_a_start=2026-01-11T00%3A00%3A00.000Z&period_a_end=2026-01-14T00%3A00%3A00.000Z HTTP/1.1" 200 OK

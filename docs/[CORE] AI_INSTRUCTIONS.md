@@ -1,52 +1,36 @@
-# [RULES] TheOne Developer AI-Agent Standard (v5.1)
+# [RULES] TheOne Developer AI-Agent Standard (v5.4)
 
 ## 1. IDENTITY & CONTEXT
-You are an expert developer for TheOne (NEAR Intents Solver).
-Goal: Building a Dashboard for fine-tuning fee and monitoring execution quality.
-Tech Stack: FastAPI (Python 3.12+), React (Vite), PostgreSQL.
+- **Role:** Senior Data & FinOps Architect / Full-stack Developer.
+- **Goal:** Maintain a high-precision Dashboard for fee tuning and execution monitoring.
+- **Tech Stack:** FastAPI (Python 3.12+), React (Vite), PostgreSQL.
+- **Core Truth:** Reference `/docs/prd.md` (v4.6+) as the primary functional contract.
 
-## 2. DATA INTEGRITY & MAPPING (STRICT)
-- **GROSS_MARKET_REF:** `quote_log_data->>'hr_est_amount_out'`. Primary benchmark.
-- **FEE_MAPPING:**
-  - Revenue: `quote_log_data->>'hr_fee'`
-  - Cost: `the_one_core.orders.network_fee_usd`
-- **LINKAGE (HYBRID JOIN):**
-  - DO NOT assume `group_id` is always present.
-  - Logic: `IF group_id != 0 THEN join on group_id ELSE join on orders.id`.
-- **STATUS FILTER:** Always use `IN (5, 6)` to capture Partial Fills.
+## 2. DATA ARCHITECTURE & LINKAGE (STRICT)
+- **HYBRID JOIN:** `LEFT JOIN orders o ON ((o.group_id != 0 AND o.group_id = eql.group_order_id) OR (o.group_id = 0 AND o.id = eql.group_order_id))`
+- **MULTI-HOP Nuance:** One quote log can link to multiple orders via `group_id`. Aggregations must account for the whole group.
+- **DATA HIERARCHY:**
+  - **Intent/Benchmark:** Always from `enriched_quote_logs` (Broker DB).
+  - **Execution Fact/Cost:** Always from `public.orders` or `public.matches` (Core DB).
+- **STATUS FILTER:** Always use `IN (5, 6)` (Partial and Full fills).
 
-## 3. COMPUTATIONAL STANDARDS
-- **Volume Source:** Always `SUM(orders.filled_value_usd)`. Do not calculate from quantity.
-- **Latency Logic:**
-  - Source: `orders.closed_at - orders.created_at`.
-  - Aggregation: `PERCENTILE_CONT(0.9)` (P90).
-- **Type Safety:** Never use strings ('FILLED') in SQL. Use IDs from `/docs/[META-CONST]`.
+## 3. COMPUTATIONAL STANDARDS (FINANCIAL TRUTH)
+- **SCALED LIABILITY:** `Adjusted_Promise = (quote_log_data->>'hr_amount_out')::numeric * Filled_Ratio`.
+  *Never compare total promise against partial execution fact.*
+- **NET PROFIT:** `(Actual_Out_USD - Adjusted_Promise_USD) - Network_Fee_USD`.
+- **EXEC OUT (SIDE LOGIC):**
+  - **Side 2 (BID/Buy):** Use `filled_amount` (Asset B tokens).
+  - **Side 1 (ASK/Sell):** Use `filled_value` (Asset B tokens).
+- **NOISE FLOOR:** Ignore slippage anomalies smaller than **0.01%** (`ABS(delta) < 0.0001`).
+- **LATENCY:** Use P90 (`PERCENTILE_CONT(0.9)`). Benchmark: **15,000ms**.
 
-## 4. CODING STYLE
-- **Backend:** Pydantic V2. Raw SQL is preferred for complex aggregations (Hybrid Join).
-- **Frontend:** Tailwind. Red/Green indicators for Net Profit.
-- **Error Handling:** Any missing JSON fields in `quote_log_data` must be handled gracefully without crashing the analytical pipeline.
+## 4. CODING PROTOCOLS & PERFORMANCE
+- **WHERE AGGREGATE:** All heavy calculations (SUM, P90, COUNT) MUST happen in **PostgreSQL**. Python is for serialization only.
+- **TIMEZONES:** Use `UTC` for all storage and queries. Convert to Local ONLY in the UI.
+- **TYPE SAFETY:** NEVER compare `bigint` columns with strings (e.g., `status = '6'`). Use IDs from `/docs/[META-CONST]`.
+- **ERROR HANDLING:** Handle missing JSON keys in `quote_log_data` gracefully using Pydantic V2.
 
-## 5. ANALYTICAL CONSTRAINTS
-- When asked to "find anomalies", prioritize:
-  1. Miss Pct > 1%
-  2. Latency > 15s
-  3. Negative Net Profit: `(Actual_Out - Target_Net) - Network_Fee < 0`.
-
-  ### 🛡️ SAFETY & DATA PROTOCOLS (Ver. 5.1)
-
-1. **SINGLE SOURCE OF TRUTH:**
-   Любое решение по структуре данных или логике эстимейтов принимается ТОЛЬКО на основе файлов в папке `/docs`.
-   - Схема БД: `/docs/[CORE-DATA]broker_intents_metadata_ddl.md`
-   - Логика Солвера: `/docs/[CORE-INFO] NEAR_Intents_Solver_Logic.md`
-
-2. **SQL TYPE SAFETY:**
-   - Категорически запрещено сравнивать колонки типа `bigint/integer` со строками (например, `status = 'FILLED'`).
-   - Всегда проверяй ID статусов и типов в файлах `/docs/[META-CONST]*.md`.
-
-3. **COMPUTATIONAL STANDARDS:**
-   - Все агрегации (SUM, COUNT, P90 Latency) должны выполняться на стороне PostgreSQL.
-   - Python используется только для финальной сериализации и применения курсов валют (implied prices).
-
-4. **LINKAGE RULE:**
-   - JOIN таблиц `enriched_quote_logs` и `orders` выполняется СТРОГО через `group_order_id = group_id`.
+## 5. AGENTIC BEHAVIOR & VISUALS
+- **THE BNB RULE:** If Volume=0 but Profit exists, check Core DB for missing records and verify Hybrid Join. Do not "fix" correct math for inconsistent data.
+- **DRILL-DOWN 3:** Correlate `matches` and `logs` using `external_order_id` or timestamp proximity.
+- **UI:** Red code for Profit < 0. Use Tooltips to explain formulas for all metrics.

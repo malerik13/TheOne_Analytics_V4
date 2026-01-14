@@ -111,8 +111,7 @@ export function OrderDetailsPage() {
   ]
 
   return (
-    <div className="min-h-screen px-6 py-10 text-white">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
         {loading && (
           <div className="rounded-xl border border-slate-700/60 bg-ink-900/60 px-4 py-3 text-sm text-fog-200">
             Loading order data...
@@ -243,7 +242,6 @@ export function OrderDetailsPage() {
             </pre>
           </details>
         </div>
-      </div>
     </div>
   )
 }

@@ -1,0 +1,93 @@
+# Developer Journal
+
+## Multi-Agent Sync Protocol
+We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google DeepMind) and Codex (ChatGPT 5.2).
+
+### Protocol
+1.  **Read First**: Before starting a task, check the latest entry in this journal.
+2.  **Log Changes**: After completing a task, append a new entry with the standard format.
+3.  **Conflict Resolution**: If the journal shows work in progress by another agent, pause and ask the user for clarification.
+
+---
+
+## 2026-01-14 [Codex] [SWAPP UI + API Bridge Stabilization]
+**Goal**: Restore frontend-backend connectivity, align UI with SWAPP/Shadcn, and reduce UI flicker.
+- **Changes**:
+    - `client/vite.config.js`: Added Vite alias support, Node path resolution, and proxy config (`/api` -> `localhost:8002` with changeOrigin and rewrite).
+    - `client/jsconfig.json`: Added `@/*` alias mapping to `src`.
+    - `client/components.json`: Set Shadcn style to `default` and base color to `slate`.
+    - `client/tailwind.config.js`: Replaced legacy palette with SWAPP tokens, added `success` and `violet` aliases, updated font stack to Inter.
+    - `client/src/index.css`: Overwrote with SWAPP CSS variables, Inter import, updated background utilities.
+    - `client/src/components/ui/*`: Installed Shadcn components (table, card, badge, tooltip, skeleton, tabs, etc.).
+    - `client/src/components/DashboardLayout.jsx`: Added layout with tabs and route-aware navigation.
+    - `client/src/components/KpiHeader.jsx`: Added KPI header using Shadcn Card + Tooltip, profit color logic.
+    - `client/src/components/PairsGrid.jsx`: Rebuilt with Shadcn Table, added safe data guards and stable row keys.
+    - `client/src/pages/OverviewPage.jsx`: Refactored KPIs to `KpiHeader`, optimized fetch dependencies to reduce flicker.
+    - `client/src/pages/Orders.jsx` and `client/src/pages/Settings.jsx`: Added stub pages.
+    - `client/src/App.jsx`: Wrapped routes with `DashboardLayout` and added `/orders` and `/settings`.
+    - `client/src/pages/PairDetailsPage.jsx` and `client/src/pages/OrderDetailsPage.jsx`: Removed internal layout wrappers (handled in App).
+- **Impact**: Frontend now uses SWAPP/Shadcn components, proxying is stable, and data mapping is guarded against undefined payloads.
+
+## 2026-01-14 [Codex] [PairsGrid Column Sizing]
+**Goal**: Reduce excessive column width in the Pairs table.
+- **Changes**:
+    - `client/src/components/PairsGrid.jsx`: Removed `min-w-*` constraints from table headers and switched the table to `table-auto` layout for content-sized columns.
+- **Impact**: Columns now size to content and avoid oversized spacing.
+
+## 2026-01-14 [Codex] [PairsGrid Signed Metric Colors]
+**Goal**: Make negative Miss P90/W-Mean values visually obvious.
+- **Changes**:
+    - `client/src/components/PairsGrid.jsx`: Added signed color styling for Miss P90 and Miss W-Mean (negative = red, positive = green), including deltas in compare mode.
+- **Impact**: Minus values are clearly visible via red tint, plus values in green.
+
+## 2026-01-14 [Codex] [Frontend Stabilization]
+**Goal**: Stabilize API flow and reduce flicker.
+- **Changes**:
+    - `vite.config.js`: Updated proxy to correctly forward `/api` to `localhost:8002`.
+    - `OverviewPage.jsx`: Optimized `fetchData` dependency array to use primitive date strings.
+    - `PairsGrid.jsx`: Added specific null checks (`pair?.current ?? pair?.period_a`) to prevent crashes on empty data.
+- **Impact**: Reduced unnecessary re-renders and fixed potential proxy issues.
+
+## 2026-01-14 [Antigravity] [UI Refactor Planning]
+**Goal**: Align UI with SWAPP design system and Shadcn components.
+- **Analysis**:
+    - Backend JSON structure verified against frontend requirements (perfect match).
+    - `tailwind.config.js` and `index.css` verified as up-to-date.
+- **Next Steps**:
+    1.  Implement Stub Pages (`OrdersPage`, `SettingsPage`).
+    2.  Wire `DashboardLayout` in `App.jsx`.
+    3.  Refactor `OverviewPage` KPI cards to use Shadcn `Card` + `Tooltip`.
+
+## 2026-01-14 [Antigravity] [Environment Fix]
+**Goal**: Resolve "Failed to load analytics data" error.
+- **Root Cause**: `client/.env.local` was pointing to port `5182`, but backend runs on `8002`.
+- **Fix**: Updated `VITE_API_BASE` to `http://localhost:8002`.
+- **Status**: Dashboard fully functional.
+
+## 2026-01-14 [Antigravity] [UI Refinement - Sidebar]
+**Goal**: Allow collapsing the sidebar to save screen space.
+- **Changes**:
+    - `DashboardLayout.jsx`: Added `isCollapsed` state, dynamic width (64 -> 16), and Chevron toggle button. Hidden text content when collapsed.
+    - `DashboardLayout.jsx` (Optimization): Reduced collapsed width to `w-4` (16px) and button size to `h-6 w-6`.
+    - `DashboardLayout.jsx` (Default): Set sidebar to **collapsed** by default.
+- **Status**: Implemented.
+
+## 2026-01-14 [Antigravity] [UI Refinement - Date Pickers]
+**Goal**: Compact the date picker layout to reduce whitespace.
+- **Changes**:
+    - `OverviewPage.jsx`: Changed date picker containers to `w-fit` (fit content) and aligned inputs in a single horizontal row (`flex-row`). Added animation for Period B.
+- **Status**: Implemented.
+
+## 2026-01-14 [Antigravity] [Period A/B Chronological Logic Swap]
+**Goal**: Align Period selection with human chronological reasoning (Past → Present).
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Swapped Period A and Period B roles. Period A is now **Baseline (Past)**, Period B is now **Current (Present)**. Updated default date ranges accordingly (A = older dates, B = newer dates). Delta calculation remains `current - base` (B - A). KPI summary now reads from Period B. Updated UI labels to reflect new semantics.
+    - `client/src/components/PairsGrid.jsx`: Renamed status badge for dropped pairs from `'No Data (A)'` to `'Dropped'` with destructive tone (red) to reflect that the pair existed in Baseline (A) but is missing in Current (B).
+- **Impact**: Users can now set up "Before Fix (A)" vs "After Fix (B)" comparisons intuitively. Positive deltas mean improvement in the current period.
+
+## 2026-01-14 [Antigravity] [Fix: Single Mode Empty Display]
+**Goal**: Resolve bug where Single mode displayed empty data (all dashes) after Period A/B swap.
+- **Root Cause**: After swapping Period A/B logic, the code unconditionally read from `period_b` for current data. However, in Single mode (when `isCompareMode` is false), the API only returns data in `period_a`.
+- **Fix**:
+    - `client/src/pages/OverviewPage.jsx`: Made current data selection conditional: `isCompareMode ? pair.period_b : pair.period_a`. Applied to both KPI summary (line 111) and enrichedPairs calculation (line 169).
+- **Impact**: Single mode now correctly displays pair data. Compare mode continues to use period_b as current.

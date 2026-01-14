@@ -1,24 +1,49 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
-  background-color: #0a1114;
-  font-family: 'Space Grotesk', 'IBM Plex Sans', sans-serif;
-}
+@layer base {
+  :root {
+    color-scheme: dark;
+    --background: 240 20% 4%;
+    --foreground: 240 8% 92%;
+    --card: 240 17% 8%;
+    --card-foreground: 240 8% 92%;
+    --popover: 240 17% 8%;
+    --popover-foreground: 240 8% 92%;
+    --primary: 266 100% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 213 94% 68%;
+    --secondary-foreground: 240 20% 4%;
+    --muted: 240 14% 12%;
+    --muted-foreground: 240 6% 65%;
+    --accent: 240 17% 8%;
+    --accent-foreground: 240 8% 92%;
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 19% 15%;
+    --input: 240 19% 15%;
+    --ring: 266 100% 66%;
+    --success: 160 84% 39%;
+    --chart-1: 266 100% 66%;
+    --chart-2: 213 94% 68%;
+    --chart-3: 160 84% 39%;
+    --chart-4: 350 89% 60%;
+    --chart-5: 240 19% 15%;
+    --radius: 0.75rem;
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  color: #e2e8f0;
-  background-image:
-    radial-gradient(circle at 15% 20%, rgba(20, 184, 166, 0.18), transparent 55%),
-    radial-gradient(circle at 80% 10%, rgba(251, 146, 60, 0.16), transparent 50%),
-    linear-gradient(160deg, #0a1114 0%, #0f1a1e 45%, #101820 100%);
-  background-attachment: fixed;
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+  }
 }
 
 #root {
@@ -26,18 +51,18 @@ body {
 }
 
 .glass-panel {
-  background: rgba(15, 23, 30, 0.75);
-  border: 1px solid rgba(148, 163, 184, 0.15);
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.5);
+  background: hsl(var(--card) / 0.85);
+  border: 1px solid hsl(var(--border) / 0.7);
+  box-shadow: 0 20px 60px hsl(var(--background) / 0.6);
   backdrop-filter: blur(18px);
 }
 
 .grid-veil {
   background-image: linear-gradient(
-      rgba(148, 163, 184, 0.08) 1px,
+      hsl(var(--border) / 0.4) 1px,
       transparent 1px
     ),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    linear-gradient(90deg, hsl(var(--border) / 0.4) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
