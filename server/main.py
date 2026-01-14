@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
+from server.services.analytics import get_order_detail, get_order_detail_v2, get_pair_orders, get_pairs_metrics
 from server.schemas import OrdersResponse
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
@@ -106,6 +106,22 @@ def get_orders(
 
     orders = get_pair_orders(asset_in, asset_out, start, end)
     return {"orders": orders}
+
+
+@router_v4.get("/orders/{order_id}")
+def get_single_order_detail(order_id: int) -> Dict[str, Any]:
+    """
+    Get detailed forensic analysis for a single order.
+    Uses hybrid join to link Intent (enriched_quote_logs) with Execution (orders).
+    Returns financial metrics including net_profit_usd and venue-mapped matches.
+    """
+    detail = get_order_detail_v2(order_id)
+    if not detail or ("error" in detail):
+        return {
+            "error": detail.get("error", f"Order {order_id} not found in enriched_quote_logs"),
+            "fallback": detail.get("fallback_info")
+        }
+    return detail
 
 
 @router_v4.get("/order/{order_id}")

@@ -10,6 +10,23 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 
 ---
 
+## 2026-01-14 [Antigravity] [Order Detail Endpoint with Hybrid Join]
+**Goal**: Implement missing `GET /api/v4/orders/{order_id}` endpoint for forensic order analysis.
+- **Changes**:
+    - `server/services/analytics.py`: Added `_SQL_ORDER_DETAIL_V2` query with Hybrid Join pattern `((o.group_id != 0 AND o.group_id = eql.group_order_id) OR (o.group_id = 0 AND o.id = eql.group_order_id))` to link `enriched_quote_logs` (broker_intents) with `orders` (the_one_core).
+    - `server/services/analytics.py`: Added `_SQL_MATCHES` query to retrieve execution details from `matches` table.
+    - `server/services/analytics.py`: Implemented `get_order_detail_v2` function with:
+        - User net promise calculation from `hr_est_amount_out`
+        - Target promise prorated by `filled_ratio`
+        - Net profit formula: `exec_out_usd - (target_promise * price_ratio) - network_fee_usd`
+        - Venue ID to name mapping (5→BINANCE, 6→BYBIT, 7→GATE, 8→MEXC, 1→UNI_V3)
+        - Fallback logic for orders missing in enriched_quote_logs
+    - `server/main.py`: Added `/api/v4/orders/{order_id}` endpoint route.
+    - `server/main.py`: Updated imports to include `get_order_detail_v2`.
+- **Impact**: Frontend can now request detailed order forensics at `/api/v4/orders/{order_id}` with complete financial breakdown and venue-mapped matches.
+- **Status**: **Implementation complete. Server restart required to activate new endpoint.**
+
+
 ## 2026-01-14 [Codex] [SWAPP UI + API Bridge Stabilization]
 **Goal**: Restore frontend-backend connectivity, align UI with SWAPP/Shadcn, and reduce UI flicker.
 - **Changes**:
@@ -120,3 +137,11 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **Fix**:
     - `client/src/pages/OverviewPage.jsx`: Made current data selection conditional: `isCompareMode ? pair.period_b : pair.period_a`. Applied to both KPI summary (line 111) and enrichedPairs calculation (line 169).
 - **Impact**: Single mode now correctly displays pair data. Compare mode continues to use period_b as current.
+
+## 2026-01-14 [Antigravity] [Backend Split-Merge Fix]
+**Goal**: Eliminate cross-database join crashes and stabilize order list/detail queries.
+- **Changes**:
+    - `server/services/analytics.py`: Removed cross-DB join from `_SQL_ORDER_DRILLDOWN`; now broker-only metrics are fetched first, then merged with core DB data in Python.
+    - `server/services/analytics.py`: `get_pair_orders` now queries core orders separately (id/group_id), aggregates status/fees/exec_out_usd/latency, derives venue from matches, and computes `miss_pct` + `net_profit_usd` in application merge.
+    - `server/services/analytics.py`: `get_order_detail_v2` now uses the same split-merge flow (intent -> core orders -> matches), avoiding cross-DB joins and aggregating core stats across multi-hop groups.
+- **Status**: Implemented.
