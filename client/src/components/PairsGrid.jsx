@@ -13,7 +13,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatDisplayValue, formatMetric, getStatus } from '@/metrics/metricsConfig'
+import {
+  formatDeltaDisplay,
+  formatDisplayValue,
+  formatMetric,
+  getDeltaTone,
+  getStatus,
+} from '@/metrics/metricsConfig'
 import { cn } from '@/lib/utils'
 
 const statusForDelta = (metricKey, current, base) => {
@@ -129,26 +135,6 @@ export function PairsGrid({
     return 'text-foreground'
   }
 
-  const latencyDeltaTone = (value) => {
-    if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return 'text-muted-foreground'
-    }
-    const num = Number(value)
-    if (num < 0) return 'text-success'
-    if (num > 0) return 'text-destructive'
-    return 'text-foreground'
-  }
-
-  const formatLatencyDelta = (value) => {
-    if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return '(—)'
-    }
-    const num = Number(value)
-    const rounded = Math.round(num)
-    const sign = rounded > 0 ? '+' : ''
-    return `(${sign}${rounded} ms)`
-  }
-
   const handleExportCSV = () => {
     if (visiblePairs.length === 0) return
     const headers = [
@@ -162,14 +148,19 @@ export function PairsGrid({
       'P90 LATENCY',
       'REC. FEE',
     ]
+    if (isCompareMode) {
+      headers.splice(headers.indexOf('P90 LATENCY') + 1, 0, 'P90 LATENCY Δ')
+    }
     const rows = visiblePairs.map((pair) => {
       const current = pair?.current ?? pair?.period_a ?? {}
+      const base = pair?.base ?? pair?.period_a ?? {}
       const assetIn = pair?.asset_in ?? '—'
       const assetOut = pair?.asset_out ?? '—'
       const pairLabel = `${assetIn} -> ${assetOut}`
       const displayP90 = pair?.displayP90
       const displayWMean = pair?.displayWMean
-      return [
+      const latencyValue = formatMetric('p90_latency', current?.p90_latency)
+      const row = [
         pairLabel,
         formatNumber(current?.total_orders),
         formatMetric('volume_usd', current?.volume_usd),
@@ -177,9 +168,13 @@ export function PairsGrid({
         formatMetric('neg_rate', current?.neg_rate),
         formatDisplayValue('miss_p90', displayP90),
         formatDisplayValue('miss_w_mean', displayWMean),
-        formatMetric('p90_latency', current?.p90_latency),
-        formatPercent(pair?.recommended_fee),
+        latencyValue,
       ]
+      if (isCompareMode) {
+        row.push(formatDeltaDisplay('p90_latency', base?.p90_latency, current?.p90_latency))
+      }
+      row.push(formatPercent(pair?.recommended_fee))
+      return row
     })
     const csvContent = [headers, ...rows].map((row) => row.map(csvEscape).join(',')).join('\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -343,8 +338,6 @@ export function PairsGrid({
                     const displayWMeanDelta = pair?.displayWMeanDelta
                     const displayP90 = pair?.displayP90
                     const displayP90Delta = pair?.displayP90Delta
-                    const displayLatency = pair?.displayLatency
-                    const displayLatencyDelta = pair?.displayLatencyDelta
                     const base = pair?.base ?? pair?.period_a ?? {}
                     const status = statusForDelta('miss_w_mean', current, base)
                     const assetIn = pair?.asset_in ?? '—'
@@ -498,10 +491,19 @@ export function PairsGrid({
                         </TableCell>
                         <TableCell className={cn('text-sm', latencyClass)}>
                           <div className="flex flex-col">
-                            <span>{formatDisplayValue('p90_latency', displayLatency)}</span>
+                            <span>{formatMetric('p90_latency', current?.p90_latency)}</span>
                             {isCompareMode && (
-                              <span className={cn('text-xs', latencyDeltaTone(displayLatencyDelta))}>
-                                {formatLatencyDelta(displayLatencyDelta)}
+                              <span
+                                className={cn(
+                                  'text-xs',
+                                  getDeltaTone('p90_latency', base?.p90_latency, current?.p90_latency)
+                                )}
+                              >
+                                {formatDeltaDisplay(
+                                  'p90_latency',
+                                  base?.p90_latency,
+                                  current?.p90_latency
+                                )}
                               </span>
                             )}
                           </div>

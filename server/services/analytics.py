@@ -1,6 +1,6 @@
 import math
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from psycopg2.extras import RealDictCursor
 
@@ -596,7 +596,8 @@ def get_pair_venues(
     asset_out: str,
     start: datetime,
     end: datetime,
-) -> List[Dict[str, Any]]:
+    debug: bool = False,
+) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     pools = get_pools()
     broker_pool = pools["broker_intents"]
     core_pool = pools["the_one_core"]
@@ -616,8 +617,16 @@ def get_pair_venues(
                 )
                 order_rows = [dict(row) for row in cursor.fetchall()]
 
+            debug_meta = None
+            if debug:
+                debug_meta = {
+                    "liquidity_source_counts": [],
+                    "null_liquidity_source_count": 0,
+                    "undefined_count": 0,
+                    "unknown_due_to_unmapped_count": 0,
+                }
             if not order_rows:
-                return []
+                return [], debug_meta
 
             group_ids = {row["order_id"] for row in order_rows if row.get("order_id")}
             order_ids: List[Any] = []
@@ -660,6 +669,52 @@ def get_pair_venues(
             venue_stats: Dict[str, Dict[str, Any]] = {}
             if order_ids:
                 order_id_set = set(order_ids)
+                if debug:
+                    with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                        cursor.execute(
+                            """
+                            SELECT
+                                'seller' AS side,
+                                seller_liquidity_source AS venue_id,
+                                COUNT(*) AS count
+                            FROM public.matches
+                            WHERE sell_order_id = ANY(%(order_ids)s)
+                            GROUP BY seller_liquidity_source
+                            UNION ALL
+                            SELECT
+                                'buyer' AS side,
+                                buyer_liquidity_source AS venue_id,
+                                COUNT(*) AS count
+                            FROM public.matches
+                            WHERE buy_order_id = ANY(%(order_ids)s)
+                            GROUP BY buyer_liquidity_source;
+                            """,
+                            {"order_ids": list(order_id_set)},
+                        )
+                        debug_rows = [dict(row) for row in cursor.fetchall()]
+                    null_count = 0
+                    undefined_count = 0
+                    unmapped_count = 0
+                    for row in debug_rows:
+                        venue_id = row.get("venue_id")
+                        count = int(row.get("count") or 0)
+                        if venue_id is None:
+                            null_count += count
+                        elif venue_id == 0:
+                            undefined_count += count
+                        else:
+                            venue_name = VENUE_MAP.get(venue_id)
+                            if venue_name is None or venue_name == "UNDEFINED":
+                                unmapped_count += count
+                    top_counts = sorted(
+                        debug_rows, key=lambda row: row.get("count") or 0, reverse=True
+                    )[:20]
+                    debug_meta = {
+                        "liquidity_source_counts": top_counts,
+                        "null_liquidity_source_count": null_count,
+                        "undefined_count": undefined_count,
+                        "unknown_due_to_unmapped_count": unmapped_count,
+                    }
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
                         """
@@ -678,20 +733,23 @@ def get_pair_venues(
                     for row in cursor.fetchall():
                         if row.get("sell_order_id") in order_id_set:
                             order_id = row.get("sell_order_id")
-                            venue_id = row.get("seller_liquidity_source")
                         elif row.get("buy_order_id") in order_id_set:
                             order_id = row.get("buy_order_id")
-                            venue_id = row.get("buyer_liquidity_source")
                         else:
                             continue
-                        # Venue picked from seller_liquidity_source when order_id == sell_order_id, else buyer_liquidity_source.
-                        venue_name = (
-                            VENUE_MAP.get(venue_id, "UNKNOWN")
-                            if venue_id is not None
-                            else "UNKNOWN"
+                        seller_source = row.get("seller_liquidity_source")
+                        buyer_source = row.get("buyer_liquidity_source")
+                        venue_id = (
+                            seller_source if seller_source not in (None, 0) else None
                         )
-                        if venue_name == "UNDEFINED":
+                        if venue_id is None:
+                            venue_id = buyer_source if buyer_source not in (None, 0) else 0
+                        if venue_id == 0:
                             venue_name = "UNKNOWN"
+                        else:
+                            venue_name = VENUE_MAP.get(venue_id, "UNKNOWN")
+                            if venue_name == "UNDEFINED":
+                                venue_name = "UNKNOWN"
                         stats = venue_stats.setdefault(
                             venue_name,
                             {
@@ -738,7 +796,7 @@ def get_pair_venues(
 
             # TODO: Order-level miss cannot be reliably allocated to venues without per-leg exec_out attribution.
             results.sort(key=lambda row: row.get("volume_usd") or 0, reverse=True)
-            return results
+            return results, debug_meta
         except Exception:
             import traceback
 

@@ -107,3 +107,4 @@ class PairVenuesResponse(BaseModel):
 
     pair_key: Optional[str] = None
     venues: List[PairVenueMetrics]
+    meta: Optional[Dict[str, Any]] = None

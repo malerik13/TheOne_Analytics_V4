@@ -114,7 +114,7 @@ def get_pairs(
         "p90_latency": {
             "unit": "ms",
             "better": "lower",
-            "description": "Computed in analytics.get_pairs_metrics (raw).",
+            "description": "P90 latency v0 (orders.created_at -> orders.closed_at) in ms.",
         },
         "net_profit_usd": {
             "unit": "usd",
@@ -132,6 +132,10 @@ def get_pairs(
             "transform": "negate",
             "better": "higher",
             "description": "Weighted mean of (Exec_Fact - Gross_Est_Adj) / Gross_Est_Adj.",
+        },
+        "p90_latency": {
+            "unit": "ms",
+            "description": "Display latency in ms (rounded).",
         },
     }
     anomaly_thresholds = {
@@ -194,6 +198,7 @@ def get_pair_venue_breakdown(
     pair_key: str,
     period_start: datetime = Query(...),
     period_end: datetime = Query(...),
+    debug: bool = Query(False),
 ) -> Dict[str, Any]:
     if "->" in pair_key:
         asset_in, asset_out = pair_key.split("->", 1)
@@ -203,8 +208,11 @@ def get_pair_venue_breakdown(
         except ValueError:
             return {"pair_key": pair_key, "venues": []}
 
-    venues = get_pair_venues(asset_in, asset_out, period_start, period_end)
-    return {"pair_key": f"{asset_in}->{asset_out}", "venues": venues}
+    venues, meta = get_pair_venues(asset_in, asset_out, period_start, period_end, debug)
+    response = {"pair_key": f"{asset_in}->{asset_out}", "venues": venues}
+    if debug and meta is not None:
+        response["meta"] = meta
+    return response
 
 
 @router_v4.get("/orders", response_model=OrdersResponse)

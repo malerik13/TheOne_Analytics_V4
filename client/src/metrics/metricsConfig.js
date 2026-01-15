@@ -118,6 +118,30 @@ export const getDeltaDisplay = (metricKey, rawA, rawB) => {
   return current - base
 }
 
+export const formatDeltaDisplay = (metricKey, rawA, rawB) => {
+  const delta = getDeltaDisplay(metricKey, rawA, rawB)
+  if (delta === null) {
+    return '(—)'
+  }
+  const sign = delta > 0 ? '+' : delta < 0 ? '-' : ''
+  const formatted = formatDisplayValue(metricKey, Math.abs(delta))
+  return `(${sign}${formatted})`
+}
+
+export const getDeltaTone = (metricKey, rawA, rawB) => {
+  const delta = getDeltaDisplay(metricKey, rawA, rawB)
+  if (delta === null) {
+    return 'text-muted-foreground'
+  }
+  if (delta === 0) {
+    return 'text-foreground'
+  }
+  const metric = getMetricConfig(metricKey)
+  const betterDisplay = metric?.betterDisplay ?? 'higher'
+  const improved = betterDisplay === 'lower' ? delta < 0 : delta > 0
+  return improved ? 'text-success' : 'text-destructive'
+}
+
 export const formatMetric = (metricKey, rawValue) => {
   const metric = getMetricConfig(metricKey)
   if (!metric) {

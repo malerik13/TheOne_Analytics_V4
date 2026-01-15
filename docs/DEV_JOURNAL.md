@@ -263,3 +263,24 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `/api/v4/pairs/BNB-ETH/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.
     - No `UNDEFINED` labels in venue list.
 - **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Debug Meta]
+**Goal**: Explain UNKNOWN venues via debug meta on venues endpoint.
+- **Changes**:
+    - `server/services/analytics.py`: Added debug counts (null vs unmapped) for liquidity sources.
+    - `server/main.py` + `server/schemas.py`: Added debug query flag and optional meta in response.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Zero-Side Fix]
+**Goal**: Avoid UNKNOWN when one side liquidity_source is 0 but the other side has a real venue id.
+- **Changes**:
+    - `server/services/analytics.py`: Picked venue_id via COALESCE(NULLIF(seller,0), NULLIF(buyer,0), 0); added undefined_count to debug meta.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Latency Compare Semantics]
+**Goal**: Centralize latency formatting/status/export and clarify latency semantics in meta.
+- **Changes**:
+    - `server/main.py`: Clarified p90_latency meta semantics and display expectations.
+    - `client/src/metrics/metricsConfig.js`: Added delta formatting/tone helpers for latency.
+    - `client/src/components/PairsGrid.jsx`: Used metricsConfig helpers for latency delta render and CSV export.
+- **Status**: Implemented.
