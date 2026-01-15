@@ -10,6 +10,26 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 
 ---
 
+## 2026-01-15 [Codex] [Venues Summary Overview]
+**Goal**: Add venues summary endpoints and Overview table with compare latency delta.
+- **Changes**:
+    - `server/services/analytics.py`: Added core-only venues summary/compare aggregation for match volume and latency.
+    - `server/main.py`: Added `/api/v4/venues` and `/api/v4/venues/compare` endpoints with baseline/latency meta.
+    - `server/schemas.py`: Added venues summary/compare response models.
+    - `client/src/pages/OverviewPage.jsx`: Added Venues Summary table with sorting and latency delta in compare mode.
+- **Smoke**:
+    - `/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.
+    - Compare mode renders P90 latency delta line (Period B - Period A).
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venues Guardrails]
+**Goal**: Add top-N limiting, safe volume share, and latency cap for wide ranges.
+- **Changes**:
+    - `server/main.py`: Added `limit` query param (clamped 1..100) for venues endpoints.
+    - `server/services/analytics.py`: Added MAX_ORDER_IDS guardrail for latency, and applied top-N slicing after volume_share calc.
+    - `client/src/pages/OverviewPage.jsx` + `client/src/pages/PairDetailsPage.jsx`: Added “Top 20 by volume” hints and pass limit.
+- **Status**: Implemented.
+
 ## 2026-01-14 [Antigravity] [Order Detail Endpoint with Hybrid Join]
 **Goal**: Implement missing `GET /api/v4/orders/{order_id}` endpoint for forensic order analysis.
 - **Changes**:

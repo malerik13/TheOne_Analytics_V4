@@ -14,8 +14,16 @@ from server.services.analytics import (
     get_pair_orders,
     get_pair_venues,
     get_pairs_metrics,
+    get_venues_compare,
+    get_venues_summary,
 )
-from server.schemas import OrdersResponse, PairVenuesResponse, PairsResponse
+from server.schemas import (
+    OrdersResponse,
+    PairVenuesResponse,
+    PairsResponse,
+    VenuesCompareResponse,
+    VenuesResponse,
+)
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
 
@@ -36,6 +44,14 @@ def _index_by_pair(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
         key = f"{row['asset_in']}->{row['asset_out']}"
         indexed[key] = row
     return indexed
+
+
+def _clamp_limit(limit: int) -> int:
+    if limit < 1:
+        return 1
+    if limit > 100:
+        return 100
+    return limit
 
 
 def _merge_pair_metrics(
@@ -199,7 +215,9 @@ def get_pair_venue_breakdown(
     period_start: datetime = Query(...),
     period_end: datetime = Query(...),
     debug: bool = Query(False),
+    limit: int = Query(20),
 ) -> Dict[str, Any]:
+    limit = _clamp_limit(limit)
     if "->" in pair_key:
         asset_in, asset_out = pair_key.split("->", 1)
     else:
@@ -208,11 +226,60 @@ def get_pair_venue_breakdown(
         except ValueError:
             return {"pair_key": pair_key, "venues": []}
 
-    venues, meta = get_pair_venues(asset_in, asset_out, period_start, period_end, debug)
+    venues, meta = get_pair_venues(
+        asset_in, asset_out, period_start, period_end, debug, limit
+    )
     response = {"pair_key": f"{asset_in}->{asset_out}", "venues": venues}
     if debug and meta is not None:
         response["meta"] = meta
     return response
+
+
+@router_v4.get("/venues", response_model=VenuesResponse)
+def get_venues_summary_endpoint(
+    period_start: datetime = Query(...),
+    period_end: datetime = Query(...),
+    limit: int = Query(20),
+) -> Dict[str, Any]:
+    limit = _clamp_limit(limit)
+    venues = get_venues_summary(period_start, period_end, limit)
+    return {"period": {"start": period_start, "end": period_end}, "venues": venues}
+
+
+@router_v4.get("/venues/compare", response_model=VenuesCompareResponse)
+def get_venues_compare_endpoint(
+    period_a_start: datetime = Query(...),
+    period_a_end: datetime = Query(...),
+    period_b_start: datetime = Query(...),
+    period_b_end: datetime = Query(...),
+    limit: int = Query(20),
+) -> Dict[str, Any]:
+    limit = _clamp_limit(limit)
+    venues = get_venues_compare(
+        period_a_start, period_a_end, period_b_start, period_b_end, limit
+    )
+    baseline_contract = {
+        "compare_delta": "Period B - Period A",
+        "period_a": "Baseline",
+        "period_b": "Current",
+    }
+    latency_definition = {
+        "id": "latency_v0",
+        "start": "the_one_core.orders.created_at",
+        "end": "the_one_core.orders.closed_at",
+        "fallback_end": "updated_at (temporary UI fallback only if closed_at missing in payload)",
+        "unit": "ms",
+        "note": "This is temporary v0. Will be replaced with execution markers later.",
+    }
+    return {
+        "period_a": {"start": period_a_start, "end": period_a_end},
+        "period_b": {"start": period_b_start, "end": period_b_end},
+        "venues": venues,
+        "meta": {
+            "baseline_contract": baseline_contract,
+            "latency_definition": latency_definition,
+        },
+    }
 
 
 @router_v4.get("/orders", response_model=OrdersResponse)

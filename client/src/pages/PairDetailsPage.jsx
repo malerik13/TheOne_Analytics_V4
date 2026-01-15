@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { formatMetric } from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
+const VENUE_LIMIT = 20
 
 const defaultRange = () => {
   const today = new Date()
@@ -210,6 +211,7 @@ export function PairDetailsPage() {
     const params = new URLSearchParams({
       period_start: toStart(activeRange.start).toISOString(),
       period_end: toEndExclusive(activeRange.end).toISOString(),
+      limit: String(VENUE_LIMIT),
     })
     const fetchVenues = async () => {
       setVenueLoading(true)
@@ -399,7 +401,7 @@ export function PairDetailsPage() {
           <CardHeader>
             <CardTitle className="text-lg">By Venue</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Venue breakdown uses match volume (USD). Miss is shown at order-level only (not allocated to venues).
+              Venue breakdown uses match volume (USD). Miss is shown at order-level only (not allocated to venues). Top {VENUE_LIMIT} by volume.
             </p>
           </CardHeader>
           <CardContent>

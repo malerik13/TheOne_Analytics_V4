@@ -26,6 +26,8 @@ VENUE_MAP = {
     10: "PANCAKESWAP V3",
 }
 
+MAX_ORDER_IDS = 5000
+
 ORDER_VENUE_MAP = {
     5: "Binance",
     6: "Bybit",
@@ -597,6 +599,7 @@ def get_pair_venues(
     start: datetime,
     end: datetime,
     debug: bool = False,
+    limit: Optional[int] = None,
 ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     pools = get_pools()
     broker_pool = pools["broker_intents"]
@@ -624,6 +627,8 @@ def get_pair_venues(
                     "null_liquidity_source_count": 0,
                     "undefined_count": 0,
                     "unknown_due_to_unmapped_count": 0,
+                    "latency_capped": False,
+                    "latency_orders_used": 0,
                 }
             if not order_rows:
                 return [], debug_meta
@@ -631,6 +636,8 @@ def get_pair_venues(
             group_ids = {row["order_id"] for row in order_rows if row.get("order_id")}
             order_ids: List[Any] = []
             latency_by_order: Dict[Any, float] = {}
+            latency_capped = False
+            latency_orders_used = 0
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -659,12 +666,18 @@ def get_pair_venues(
                     if order_id is None:
                         continue
                     order_ids.append(order_id)
+                    if len(latency_by_order) >= MAX_ORDER_IDS:
+                        latency_capped = True
+                        continue
                     created_at = row.get("created_at")
                     closed_at = row.get("closed_at")
                     if created_at and closed_at:
                         latency_by_order[order_id] = (
                             (closed_at - created_at).total_seconds() * 1000
                         )
+            if len(order_ids) > MAX_ORDER_IDS:
+                latency_capped = True
+            latency_orders_used = len(latency_by_order)
 
             venue_stats: Dict[str, Dict[str, Any]] = {}
             if order_ids:
@@ -714,6 +727,8 @@ def get_pair_venues(
                         "null_liquidity_source_count": null_count,
                         "undefined_count": undefined_count,
                         "unknown_due_to_unmapped_count": unmapped_count,
+                        "latency_capped": latency_capped,
+                        "latency_orders_used": latency_orders_used,
                     }
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
@@ -796,6 +811,8 @@ def get_pair_venues(
 
             # TODO: Order-level miss cannot be reliably allocated to venues without per-leg exec_out attribution.
             results.sort(key=lambda row: row.get("volume_usd") or 0, reverse=True)
+            if limit is not None:
+                results = results[:limit]
             return results, debug_meta
         except Exception:
             import traceback
@@ -805,6 +822,203 @@ def get_pair_venues(
     finally:
         broker_pool.putconn(broker_conn)
         core_pool.putconn(core_conn)
+
+
+def get_venues_summary(
+    start: datetime,
+    end: datetime,
+    limit: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    pools = get_pools()
+    core_pool = pools["the_one_core"]
+    core_conn = core_pool.getconn()
+    try:
+        try:
+            with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT
+                        sell_order_id,
+                        buy_order_id,
+                        seller_liquidity_source,
+                        buyer_liquidity_source,
+                        filled_value_usd
+                    FROM public.matches
+                    WHERE date >= %(start)s
+                      AND date < %(end)s;
+                    """,
+                    {"start": start, "end": end},
+                )
+                match_rows = [dict(row) for row in cursor.fetchall()]
+
+            if not match_rows:
+                return []
+
+            venue_stats: Dict[str, Dict[str, Any]] = {}
+            order_ids: set[Any] = set()
+            for row in match_rows:
+                seller_id = row.get("sell_order_id")
+                buyer_id = row.get("buy_order_id")
+                if seller_id is not None:
+                    order_ids.add(seller_id)
+                if buyer_id is not None:
+                    order_ids.add(buyer_id)
+                seller_source = row.get("seller_liquidity_source")
+                buyer_source = row.get("buyer_liquidity_source")
+                venue_id = seller_source if seller_source not in (None, 0) else None
+                if venue_id is None:
+                    venue_id = buyer_source if buyer_source not in (None, 0) else 0
+                if venue_id == 0:
+                    venue_name = "UNKNOWN"
+                else:
+                    venue_name = VENUE_MAP.get(venue_id, "UNKNOWN")
+                    if venue_name == "UNDEFINED":
+                        venue_name = "UNKNOWN"
+                stats = venue_stats.setdefault(
+                    venue_name,
+                    {
+                        "venue": venue_name,
+                        "total_orders": 0,
+                        "match_count": 0,
+                        "volume_usd": 0.0,
+                        "order_ids": set(),
+                    },
+                )
+                stats["volume_usd"] += float(row.get("filled_value_usd") or 0)
+                stats["match_count"] += 1
+                if seller_id is not None:
+                    stats["order_ids"].add(seller_id)
+                if buyer_id is not None:
+                    stats["order_ids"].add(buyer_id)
+
+            latency_by_order: Dict[Any, float] = {}
+            eligible_orders: set[Any] = set()
+            if order_ids:
+                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        """
+                        SELECT id, status_id, created_at, closed_at
+                        FROM public.orders
+                        WHERE id = ANY(%(order_ids)s)
+                          AND status_id IN (5, 6);
+                        """,
+                        {"order_ids": list(order_ids)},
+                    )
+                    for row in cursor.fetchall():
+                        order_id = row.get("id")
+                        if order_id is None:
+                            continue
+                        eligible_orders.add(order_id)
+                        if len(latency_by_order) >= MAX_ORDER_IDS:
+                            continue
+                        created_at = row.get("created_at")
+                        closed_at = row.get("closed_at")
+                        if created_at and closed_at:
+                            latency_by_order[order_id] = (
+                                (closed_at - created_at).total_seconds() * 1000
+                            )
+
+            results = []
+            for stats in venue_stats.values():
+                order_id_set = stats["order_ids"] & eligible_orders
+                total_orders = len(order_id_set)
+                latencies = [
+                    latency_by_order[order_id]
+                    for order_id in order_id_set
+                    if order_id in latency_by_order
+                ]
+                results.append(
+                    {
+                        "venue": stats["venue"],
+                        "total_orders": total_orders,
+                        "match_count": stats["match_count"],
+                        "volume_usd": stats["volume_usd"],
+                        "volume_share": None,
+                        "miss_p90": None,
+                        "miss_w_mean": None,
+                        "neg_rate": None,
+                        "net_profit_usd": None,
+                        "p90_latency": _percentile_cont(latencies, 0.9),
+                    }
+                )
+
+            total_volume_usd = sum(row.get("volume_usd") or 0 for row in results)
+            if total_volume_usd > 0:
+                for row in results:
+                    row["volume_share"] = (row.get("volume_usd") or 0) / total_volume_usd
+
+            results.sort(key=lambda row: row.get("volume_usd") or 0, reverse=True)
+            if limit is not None:
+                results = results[:limit]
+            return results
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+            raise
+    finally:
+        core_pool.putconn(core_conn)
+
+
+def get_venues_compare(
+    period_a_start: datetime,
+    period_a_end: datetime,
+    period_b_start: datetime,
+    period_b_end: datetime,
+    limit: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    period_a = get_venues_summary(period_a_start, period_a_end)
+    period_b = get_venues_summary(period_b_start, period_b_end)
+    map_a = {row.get("venue"): row for row in period_a}
+    map_b = {row.get("venue"): row for row in period_b}
+    venues = sorted(set(map_a.keys()) | set(map_b.keys()))
+
+    def delta(a: Any, b: Any) -> Any:
+        if a is None or b is None:
+            return None
+        return b - a
+
+    results = []
+    for venue in venues:
+        row_a = map_a.get(venue)
+        row_b = map_b.get(venue)
+        results.append(
+            {
+                "venue": venue,
+                "period_a": row_a,
+                "period_b": row_b,
+                "delta": {
+                    "p90_latency": delta(
+                        row_a.get("p90_latency") if row_a else None,
+                        row_b.get("p90_latency") if row_b else None,
+                    ),
+                    "volume_usd": delta(
+                        row_a.get("volume_usd") if row_a else None,
+                        row_b.get("volume_usd") if row_b else None,
+                    ),
+                    "volume_share": delta(
+                        row_a.get("volume_share") if row_a else None,
+                        row_b.get("volume_share") if row_b else None,
+                    ),
+                    "total_orders": delta(
+                        row_a.get("total_orders") if row_a else None,
+                        row_b.get("total_orders") if row_b else None,
+                    ),
+                    "match_count": delta(
+                        row_a.get("match_count") if row_a else None,
+                        row_b.get("match_count") if row_b else None,
+                    ),
+                },
+            }
+        )
+
+    results.sort(
+        key=lambda row: (row.get("period_b") or {}).get("volume_usd") or 0,
+        reverse=True,
+    )
+    if limit is not None:
+        results = results[:limit]
+    return results
 
 
 def get_pair_orders(

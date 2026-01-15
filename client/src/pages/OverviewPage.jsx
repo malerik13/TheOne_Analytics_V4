@@ -4,9 +4,26 @@ import { addDays, format, subDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { KpiHeader } from '../components/KpiHeader'
 import { PairsGrid } from '../components/PairsGrid'
-import { applyServerSemantics, getDeltaDisplay, getDisplay } from '@/metrics/metricsConfig'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  applyServerSemantics,
+  formatDeltaDisplay,
+  formatMetric,
+  getDeltaDisplay,
+  getDeltaTone,
+  getDisplay,
+} from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
+const VENUE_LIMIT = 20
 const currencyFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -91,6 +108,13 @@ export function OverviewPage() {
   const [error, setError] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
   const [showAnomaliesOnly, setShowAnomaliesOnly] = useState(false)
+  const [venuesData, setVenuesData] = useState(null)
+  const [venuesLoading, setVenuesLoading] = useState(false)
+  const [venuesError, setVenuesError] = useState(null)
+  const [venueSort, setVenueSort] = useState({
+    key: 'volume_usd',
+    direction: 'desc',
+  })
 
   useEffect(() => {
     setPeriodA((prev) =>
@@ -161,6 +185,42 @@ export function OverviewPage() {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  const fetchVenues = useCallback(async () => {
+    setVenuesLoading(true)
+    setVenuesError(null)
+    try {
+      const params = new URLSearchParams()
+      let endpoint = ''
+      if (isCompareMode) {
+        params.set('period_a_start', toStart(periodA.start).toISOString())
+        params.set('period_a_end', toEndExclusive(periodA.end).toISOString())
+        params.set('period_b_start', toStart(periodB.start).toISOString())
+        params.set('period_b_end', toEndExclusive(periodB.end).toISOString())
+        params.set('limit', String(VENUE_LIMIT))
+        endpoint = `${API_BASE}/api/v4/venues/compare?${params.toString()}`
+      } else {
+        params.set('period_start', toStart(periodA.start).toISOString())
+        params.set('period_end', toEndExclusive(periodA.end).toISOString())
+        params.set('limit', String(VENUE_LIMIT))
+        endpoint = `${API_BASE}/api/v4/venues?${params.toString()}`
+      }
+      const response = await fetch(endpoint)
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+      const payload = await response.json()
+      setVenuesData(payload)
+    } catch {
+      setVenuesError('Failed to load venues summary.')
+    } finally {
+      setVenuesLoading(false)
+    }
+  }, [periodA.start, periodA.end, periodB.start, periodB.end, isCompareMode])
+
+  useEffect(() => {
+    fetchVenues()
+  }, [fetchVenues])
 
   const pairs = useMemo(() => data?.pairs ?? [], [data])
 
@@ -320,6 +380,28 @@ export function OverviewPage() {
     return applySort(items)
   }, [pairs, isCompareMode, applySort])
 
+  const venueRows = useMemo(() => {
+    const rows = Array.isArray(venuesData?.venues) ? [...venuesData.venues] : []
+    if (!venueSort.key || !venueSort.direction) {
+      return rows
+    }
+    const dir = venueSort.direction === 'asc' ? 1 : -1
+    rows.sort((a, b) => {
+      const currentA = isCompareMode ? a?.period_b : a
+      const currentB = isCompareMode ? b?.period_b : b
+      const av = venueSort.key === 'venue' ? a?.venue : currentA?.[venueSort.key]
+      const bv = venueSort.key === 'venue' ? b?.venue : currentB?.[venueSort.key]
+      if (av == null && bv == null) return 0
+      if (av == null) return 1
+      if (bv == null) return -1
+      if (typeof av === 'string' || typeof bv === 'string') {
+        return String(av).localeCompare(String(bv)) * dir
+      }
+      return (Number(av) - Number(bv)) * dir
+    })
+    return rows
+  }, [venuesData, venueSort, isCompareMode])
+
   const pairLinkParams = useMemo(() => {
     const params = new URLSearchParams()
     params.set('a_start', periodA.start)
@@ -341,9 +423,25 @@ export function OverviewPage() {
     })
   }
 
+  const handleVenueSort = (key) => {
+    setVenueSort((prev) => {
+      if (prev.key !== key) {
+        return { key, direction: key === 'venue' ? 'asc' : 'desc' }
+      }
+      if (prev.direction === 'asc') return { key, direction: 'desc' }
+      if (prev.direction === 'desc') return { key: null, direction: null }
+      return { key, direction: 'asc' }
+    })
+  }
+
   const sortIcon = (key) => {
     if (sortConfig.key !== key || !sortConfig.direction) return ''
     return sortConfig.direction === 'asc' ? '↑' : '↓'
+  }
+
+  const venueSortIcon = (key) => {
+    if (venueSort.key !== key || !venueSort.direction) return ''
+    return venueSort.direction === 'asc' ? '↑' : '↓'
   }
 
   const handleAnomaliesClick = () => {
@@ -485,6 +583,153 @@ export function OverviewPage() {
         showAnomaliesOnly={showAnomaliesOnly}
         pairLinkParams={pairLinkParams}
       />
+      <Card className="border-border/60 bg-card/90 shadow-sm">
+        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <CardTitle className="text-xl">Venues Summary</CardTitle>
+            <CardDescription>Top {VENUE_LIMIT} venues by match volume.</CardDescription>
+          </div>
+          {venuesError && (
+            <p className="text-xs font-semibold text-destructive">{venuesError}</p>
+          )}
+        </CardHeader>
+        <CardContent>
+          {venuesLoading && venueRows.length === 0 ? (
+            <div className="rounded-2xl border border-border/60 bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              Loading venues summary...
+            </div>
+          ) : venueRows.length === 0 ? (
+            <div className="rounded-2xl border border-border/60 bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              No venues found for this period.
+            </div>
+          ) : (
+            <Table className="table-auto">
+              <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
+                <TableRow className="border-border/60">
+                  <TableHead>
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('venue')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Venue</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('venue')}
+                      </span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('total_orders')}
+                      className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Orders</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('total_orders')}
+                      </span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('match_count')}
+                      className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Matches</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('match_count')}
+                      </span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('volume_usd')}
+                      className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Volume</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('volume_usd')}
+                      </span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('volume_share')}
+                      className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Share</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('volume_share')}
+                      </span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleVenueSort('p90_latency')}
+                      className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>P90 Latency</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {venueSortIcon('p90_latency')}
+                      </span>
+                    </button>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {venueRows.map((row) => {
+                  const current = isCompareMode ? row?.period_b : row
+                  const base = isCompareMode ? row?.period_a : null
+                  const venueLabel = row?.venue ?? 'UNKNOWN'
+                  return (
+                    <TableRow key={venueLabel} className="border-border/60">
+                      <TableCell className="text-sm font-semibold text-foreground">
+                        {venueLabel}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatNumber(current?.total_orders)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatNumber(current?.match_count)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatMetric('volume_usd', current?.volume_usd)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatPercent(current?.volume_share)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        <div className="flex flex-col items-end">
+                          <span>{formatMetric('p90_latency', current?.p90_latency)}</span>
+                          {isCompareMode && (
+                            <span
+                              className={`text-xs ${getDeltaTone(
+                                'p90_latency',
+                                base?.p90_latency,
+                                current?.p90_latency
+                              )}`}
+                            >
+                              {formatDeltaDisplay(
+                                'p90_latency',
+                                base?.p90_latency,
+                                current?.p90_latency
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

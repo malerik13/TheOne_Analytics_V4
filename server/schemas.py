@@ -108,3 +108,45 @@ class PairVenuesResponse(BaseModel):
     pair_key: Optional[str] = None
     venues: List[PairVenueMetrics]
     meta: Optional[Dict[str, Any]] = None
+
+
+class PeriodWindow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    start: datetime
+    end: datetime
+
+
+class VenueDelta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    p90_latency: Optional[float] = None
+    volume_usd: Optional[Decimal] = None
+    volume_share: Optional[Decimal] = None
+    total_orders: Optional[int] = None
+    match_count: Optional[int] = None
+
+
+class VenueCompareRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    venue: Optional[str] = None
+    period_a: Optional[PairVenueMetrics] = None
+    period_b: Optional[PairVenueMetrics] = None
+    delta: Optional[VenueDelta] = None
+
+
+class VenuesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    period: PeriodWindow
+    venues: List[PairVenueMetrics]
+
+
+class VenuesCompareResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    period_a: PeriodWindow
+    period_b: PeriodWindow
+    venues: List[VenueCompareRecord]
+    meta: Optional[Dict[str, Any]] = None
