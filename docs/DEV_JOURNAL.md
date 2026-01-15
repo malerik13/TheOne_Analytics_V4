@@ -153,3 +153,31 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: Removed unused SQL constants tied to legacy detail queries.
     - `server/main.py`: Updated imports and both order detail routes to call the new `get_order_detail`.
 - **Status**: Implemented.
+
+## 2026-01-14 [Codex] [Order List Venue + UX Polish]
+**Goal**: Fix undefined venue/fee/exec_out data in the Orders list and improve Pair Details UX.
+- **Changes**:
+    - `server/services/analytics.py`: Updated `get_pair_orders` to fetch `matches.liquidity_source`, map venues to user-friendly names (including multi-venue joins), and compute `exec_out` from core orders using side-aware filled amounts/values; ensured `fee` comes from `orders.network_fee_usd` with defaults.
+    - `server/schemas.py`: Added `venue` and `fee` fields to `OrderListItem` while keeping existing fields for compatibility.
+    - `client/src/pages/PairDetailsPage.jsx`: Added sortable headers, tooltip explanations for KPI cards, order-id copy button, and stricter execution formatting.
+- **Status**: Implemented.
+
+## 2026-01-14 [Codex] [Order List Exec Out Rollback]
+**Goal**: Fix inflated slippage/Fact values caused by overriding broker exec_out with core aggregates.
+- **Changes**:
+    - `server/services/analytics.py`: Kept exec_out from broker order drilldown for Pair Details display and removed core exec_out aggregation to avoid unit mismatches.
+- **Status**: Implemented.
+
+## 2026-01-14 [Codex] [Pair Details Sorting + Tooltips Parity]
+**Goal**: Match Overview sorting behavior and tooltip UX on Pair Details.
+- **Changes**:
+    - `client/src/pages/PairDetailsPage.jsx`: Swapped KPI tooltips to card-level hover, switched sort headers to Overview-style arrows (only active column), and aligned sort toggling to asc/desc/none.
+- **Status**: Implemented.
+
+## 2026-01-14 [Antigravity] [API Stabilization & Verification]
+**Goal**: Verify `/api/v4/orders` returns venue/fee and stabilize backend logic.
+- **Changes**:
+    - `server/services/analytics.py`: Fixed `psycopg2.errors.UndefinedColumn` by replacing invalid `liquidity_source` with `COALESCE(buyer_liquidity_source, seller_liquidity_source)` in `get_pair_orders` and `get_order_detail`.
+    - `server/services/analytics.py`: Fixed `IndentationError` in `get_order_detail` matches query.
+    - **Verification**: Restarted server and verified via `curl` that `/api/v4/orders` returns `order_id`, `venue`, and `fee`.
+- **Status**: **Verified and fully functional.**

@@ -19,10 +19,12 @@ class OrderListItem(BaseModel):
     gap: Optional[Decimal] = None
     miss_pct: Optional[Decimal] = None
     latency_ms: Optional[float] = None
+    venue: Optional[str] = None
     venue_id: Optional[str] = None
     status: Optional[int] = None
     network_fee_usd: Optional[Decimal] = None
     net_profit_usd: Optional[Decimal] = None
+    fee: Optional[Decimal] = None
     fee_usd: Optional[Decimal] = None
 
 

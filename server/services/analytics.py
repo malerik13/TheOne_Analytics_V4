@@ -19,6 +19,13 @@ VENUE_MAP = {
     10: "PANCAKESWAP V3",
 }
 
+ORDER_VENUE_MAP = {
+    5: "Binance",
+    6: "Bybit",
+    7: "Gate",
+    8: "Mexc",
+}
+
 
 _MARKET_ORDER_TYPE_ID = OrderType.MARKET.value
 _LIMIT_ORDER_TYPE_ID = OrderType.LIMIT.value
@@ -550,14 +557,15 @@ def get_pair_orders(
                     with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                         cursor.execute(
                             """
-                            SELECT sell_order_id, buy_order_id, buyer_liquidity_source
+                            SELECT sell_order_id, buy_order_id, 
+                                   COALESCE(buyer_liquidity_source, seller_liquidity_source) AS liquidity_source
                             FROM public.matches
                             WHERE sell_order_id = ANY(%(order_ids)s)
                                OR buy_order_id = ANY(%(order_ids)s);
                             """,
                             {"order_ids": list(order_to_match.keys())},
                         )
-                        venue_counts: Dict[Any, Dict[Any, int]] = {}
+                        venue_names: Dict[Any, List[str]] = {}
                         for row in cursor.fetchall():
                             order_id = (
                                 row["sell_order_id"]
@@ -567,27 +575,28 @@ def get_pair_orders(
                             match_id = order_to_match.get(order_id)
                             if match_id is None:
                                 continue
-                            venue_id = row.get("buyer_liquidity_source")
-                            if venue_id is None:
-                                continue
-                            venue_counts.setdefault(match_id, {})
-                            venue_counts[match_id][venue_id] = (
-                                venue_counts[match_id].get(venue_id, 0) + 1
+                            venue_id = row.get("liquidity_source")
+                            venue_name = ORDER_VENUE_MAP.get(venue_id, "Unknown")
+                            names = venue_names.setdefault(match_id, [])
+                            if venue_name not in names:
+                                names.append(venue_name)
+                        venue_by_order = {}
+                        for match_id, names in venue_names.items():
+                            known_names = [name for name in names if name != "Unknown"]
+                            venue_by_order[match_id] = (
+                                " + ".join(known_names) if known_names else "Unknown"
                             )
-                        venue_by_order = {
-                            match_id: max(counts.items(), key=lambda item: item[1])[0]
-                            for match_id, counts in venue_counts.items()
-                            if counts
-                        }
 
             for row in orders:
                 match_id = row.get("order_id")
                 core_row = execution_map.get(match_id, {})
                 row["status"] = core_row.get("status_id") or row.get("status")
                 row["network_fee_usd"] = core_row.get("network_fee_usd", 0.0)
+                row["fee"] = row["network_fee_usd"]
                 row["exec_out_usd"] = core_row.get("exec_out_usd")
                 row["fee_usd"] = row.get("network_fee_usd", 0.0)
-                row["venue_id"] = VENUE_MAP.get(venue_by_order.get(match_id), "Unknown")
+                row["venue"] = venue_by_order.get(match_id) or "Unknown"
+                row["venue_id"] = row["venue"]
 
                 created_at = core_row.get("created_at")
                 closed_at = core_row.get("closed_at")
@@ -756,7 +765,7 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                         """
                         SELECT
                             m.date AS created_at,
-                            m.buyer_liquidity_source AS liquidity_source,
+                            COALESCE(m.buyer_liquidity_source, m.seller_liquidity_source) AS liquidity_source,
                             m.price AS filled_price,
                             m.amount AS filled_amount,
                             CASE
