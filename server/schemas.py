@@ -92,8 +92,10 @@ class PairVenueMetrics(BaseModel):
 
     venue: Optional[str] = None
     total_orders: Optional[int] = None
+    match_count: Optional[int] = None
     volume_usd: Optional[Decimal] = None
     net_profit_usd: Optional[Decimal] = None
+    volume_share: Optional[Decimal] = None
     miss_p90: Optional[Decimal] = None
     miss_w_mean: Optional[Decimal] = None
     neg_rate: Optional[Decimal] = None

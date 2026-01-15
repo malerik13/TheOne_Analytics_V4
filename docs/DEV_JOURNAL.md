@@ -226,3 +226,40 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Open `/docs` or `/openapi.json` to confirm `/api/v4/pairs/{pair_key}/venues` exists.
     - Call `/api/v4/debug/routes` and grep for `/api/v4/pairs/{pair_key}/venues`.
 - **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Label Cleanup]
+**Goal**: Remove UNDEFINED labels and avoid synthetic multi-venue strings.
+- **Changes**:
+    - `server/services/analytics.py`: Normalized venue mapping to UNKNOWN and chose one venue per match.
+    - `client/src/pages/PairDetailsPage.jsx`: Defaulted missing venue display to UNKNOWN.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Attribution Precision]
+**Goal**: Remove COALESCE ambiguity and attribute venues by side-specific liquidity source.
+- **Changes**:
+    - `server/services/analytics.py`: Picked venue from seller/buyer liquidity source based on matched order side.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Breakdown v1.1]
+**Goal**: Use matches for venue volume attribution and avoid mis-allocating miss to venues.
+- **Changes**:
+    - `server/services/analytics.py`: Aggregated venue volume from matches and returned miss metrics as NULL with a TODO note.
+    - `client/src/pages/PairDetailsPage.jsx`: Added a note that miss is order-level only.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venue Breakdown v1.2]
+**Goal**: Restore group_id=0 fallback and add match count + volume share.
+- **Changes**:
+    - `server/services/analytics.py`: Restored safe order selection and added match_count + volume_share.
+    - `server/schemas.py`: Added match_count and volume_share to venue schema.
+    - `client/src/pages/PairDetailsPage.jsx`: Added Matches and Share columns.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venues 500 Fix]
+**Goal**: Fix /api/v4/pairs/{pair_key}/venues 500 error and harden group_id typing.
+- **Changes**:
+    - `server/services/analytics.py`: Removed invalid matches.created_at selection and cast group_order_id to bigint with numeric guard (text regex).
+- **Smoke**:
+    - `/api/v4/pairs/BNB-ETH/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.
+    - No `UNDEFINED` labels in venue list.
+- **Status**: Implemented.

@@ -295,7 +295,7 @@ LIMIT 50;
 _SQL_PAIR_VENUE_BASE = """
 WITH base AS (
     SELECT
-        e.group_order_id,
+        (e.group_order_id)::bigint AS group_order_id,
         e.asset_in,
         e.asset_out,
         e.status,
@@ -309,7 +309,7 @@ WITH base AS (
       AND e.status IN (5, 6)
       AND e.asset_in = %(asset_in)s
       AND e.asset_out = %(asset_out)s
-      AND e.group_order_id IS NOT NULL
+      AND e.group_order_id::text ~ '^[0-9]+$'
 ),
 expanded AS (
     SELECT
@@ -620,8 +620,8 @@ def get_pair_venues(
                 return []
 
             group_ids = {row["order_id"] for row in order_rows if row.get("order_id")}
-            execution_map: Dict[Any, Dict[str, Any]] = {}
-            order_to_match: Dict[Any, Any] = {}
+            order_ids: List[Any] = []
+            latency_by_order: Dict[Any, float] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -631,7 +631,6 @@ def get_pair_venues(
                             id,
                             group_id,
                             status_id,
-                            network_fee_usd,
                             filled_value_usd,
                             created_at,
                             closed_at
@@ -647,140 +646,97 @@ def get_pair_venues(
                     core_rows = [dict(row) for row in cursor.fetchall()]
 
                 for row in core_rows:
-                    match_id = (
-                        row["group_id"]
-                        if row.get("group_id") not in (None, 0)
-                        else row.get("id")
-                    )
-                    if match_id is None:
+                    order_id = row.get("id")
+                    if order_id is None:
                         continue
-                    order_to_match[row["id"]] = match_id
-                    entry = execution_map.setdefault(
-                        match_id,
-                        {
-                            "volume_usd": 0.0,
-                            "total_fees": 0.0,
-                            "created_at": None,
-                            "closed_at": None,
-                        },
-                    )
-                    entry["volume_usd"] += float(row.get("filled_value_usd") or 0)
-                    entry["total_fees"] += float(row.get("network_fee_usd") or 0)
+                    order_ids.append(order_id)
                     created_at = row.get("created_at")
                     closed_at = row.get("closed_at")
-                    if created_at and (
-                        entry["created_at"] is None or created_at < entry["created_at"]
-                    ):
-                        entry["created_at"] = created_at
-                    if closed_at and (
-                        entry["closed_at"] is None or closed_at > entry["closed_at"]
-                    ):
-                        entry["closed_at"] = closed_at
-
-                for entry in execution_map.values():
-                    created_at = entry.get("created_at")
-                    closed_at = entry.get("closed_at")
                     if created_at and closed_at:
-                        entry["latency_ms"] = (
+                        latency_by_order[order_id] = (
                             (closed_at - created_at).total_seconds() * 1000
                         )
-                    else:
-                        entry["latency_ms"] = None
 
-            venue_by_order: Dict[Any, str] = {}
-            if order_to_match:
+            venue_stats: Dict[str, Dict[str, Any]] = {}
+            if order_ids:
+                order_id_set = set(order_ids)
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
                         """
                         SELECT
                             sell_order_id,
                             buy_order_id,
-                            COALESCE(buyer_liquidity_source, seller_liquidity_source) AS liquidity_source
+                            seller_liquidity_source,
+                            buyer_liquidity_source,
+                            filled_value_usd
                         FROM public.matches
                         WHERE sell_order_id = ANY(%(order_ids)s)
                            OR buy_order_id = ANY(%(order_ids)s);
                         """,
-                        {"order_ids": list(order_to_match.keys())},
+                        {"order_ids": list(order_id_set)},
                     )
-                    venue_names: Dict[Any, List[str]] = {}
                     for row in cursor.fetchall():
-                        order_id = (
-                            row["sell_order_id"]
-                            if row["sell_order_id"] in order_to_match
-                            else row["buy_order_id"]
-                        )
-                        match_id = order_to_match.get(order_id)
-                        if match_id is None:
+                        if row.get("sell_order_id") in order_id_set:
+                            order_id = row.get("sell_order_id")
+                            venue_id = row.get("seller_liquidity_source")
+                        elif row.get("buy_order_id") in order_id_set:
+                            order_id = row.get("buy_order_id")
+                            venue_id = row.get("buyer_liquidity_source")
+                        else:
                             continue
-                        venue_id = row.get("liquidity_source")
-                        venue_name = VENUE_MAP.get(venue_id, "UNKNOWN")
-                        names = venue_names.setdefault(match_id, [])
-                        if venue_name not in names:
-                            names.append(venue_name)
-                    for match_id, names in venue_names.items():
-                        known_names = [name for name in names if name != "UNKNOWN"]
-                        venue_by_order[match_id] = (
-                            " + ".join(known_names) if known_names else "UNKNOWN"
+                        # Venue picked from seller_liquidity_source when order_id == sell_order_id, else buyer_liquidity_source.
+                        venue_name = (
+                            VENUE_MAP.get(venue_id, "UNKNOWN")
+                            if venue_id is not None
+                            else "UNKNOWN"
                         )
-
-            venue_stats: Dict[str, Dict[str, Any]] = {}
-            for row in order_rows:
-                match_id = row.get("order_id")
-                venue = venue_by_order.get(match_id, "UNKNOWN")
-                stats = venue_stats.setdefault(
-                    venue,
-                    {
-                        "venue": venue,
-                        "total_orders": 0,
-                        "volume_usd": 0.0,
-                        "net_profit_usd": None,
-                        "miss_values": [],
-                        "miss_sum": 0.0,
-                        "miss_denom": 0.0,
-                        "neg_count": 0,
-                        "latencies": [],
-                    },
-                )
-                stats["total_orders"] += 1
-                target_est = row.get("target_est")
-                exec_out = row.get("exec_out")
-                miss_pct = row.get("miss_pct")
-                if target_est is not None and exec_out is not None:
-                    diff = float(target_est) - float(exec_out)
-                    stats["miss_sum"] += diff
-                    stats["miss_denom"] += float(target_est)
-                    if diff > 0:
-                        stats["neg_count"] += 1
-                    if miss_pct is not None:
-                        stats["miss_values"].append(float(miss_pct))
-                core_row = execution_map.get(match_id, {})
-                stats["volume_usd"] += float(core_row.get("volume_usd") or 0)
-                latency_ms = core_row.get("latency_ms")
-                if latency_ms is not None:
-                    stats["latencies"].append(float(latency_ms))
+                        if venue_name == "UNDEFINED":
+                            venue_name = "UNKNOWN"
+                        stats = venue_stats.setdefault(
+                            venue_name,
+                            {
+                                "venue": venue_name,
+                                "total_orders": 0,
+                                "volume_usd": 0.0,
+                                "net_profit_usd": None,
+                                "match_count": 0,
+                                "order_ids": set(),
+                            },
+                        )
+                        stats["volume_usd"] += float(row.get("filled_value_usd") or 0)
+                        stats["match_count"] += 1
+                        stats["order_ids"].add(order_id)
 
             results = []
             for stats in venue_stats.values():
-                miss_denom = stats["miss_denom"]
-                total_orders = stats["total_orders"]
+                order_id_set = stats["order_ids"]
+                total_orders = len(order_id_set)
+                latencies = [
+                    latency_by_order[order_id]
+                    for order_id in order_id_set
+                    if order_id in latency_by_order
+                ]
                 results.append(
                     {
                         "venue": stats["venue"],
                         "total_orders": total_orders,
+                        "match_count": stats["match_count"],
                         "volume_usd": stats["volume_usd"],
                         "net_profit_usd": stats["net_profit_usd"],
-                        "miss_p90": _percentile_cont(stats["miss_values"], 0.9),
-                        "miss_w_mean": stats["miss_sum"] / miss_denom
-                        if miss_denom
-                        else None,
-                        "neg_rate": (stats["neg_count"] / total_orders)
-                        if total_orders
-                        else None,
-                        "p90_latency": _percentile_cont(stats["latencies"], 0.9),
+                        "volume_share": None,
+                        "miss_p90": None,
+                        "miss_w_mean": None,
+                        "neg_rate": None,
+                        "p90_latency": _percentile_cont(latencies, 0.9),
                     }
                 )
 
-            # TODO: compute net_profit_usd per venue once target_net + fees are available.
+            total_volume_usd = sum(row.get("volume_usd") or 0 for row in results)
+            if total_volume_usd > 0:
+                for row in results:
+                    row["volume_share"] = (row.get("volume_usd") or 0) / total_volume_usd
+
+            # TODO: Order-level miss cannot be reliably allocated to venues without per-leg exec_out attribution.
             results.sort(key=lambda row: row.get("volume_usd") or 0, reverse=True)
             return results
         except Exception:

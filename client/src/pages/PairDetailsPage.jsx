@@ -398,6 +398,9 @@ export function PairDetailsPage() {
         <Card className="border-border/60 bg-card/90">
           <CardHeader>
             <CardTitle className="text-lg">By Venue</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Venue breakdown uses match volume (USD). Miss is shown at order-level only (not allocated to venues).
+            </p>
           </CardHeader>
           <CardContent>
             {venueLoading && (
@@ -416,7 +419,9 @@ export function PairDetailsPage() {
                   <TableRow className="border-border/60">
                     <TableHead>Venue</TableHead>
                     <TableHead>Orders</TableHead>
+                    <TableHead>Matches</TableHead>
                     <TableHead>Volume</TableHead>
+                    <TableHead>Share</TableHead>
                     <TableHead>Miss W-Mean</TableHead>
                     <TableHead>Miss P90</TableHead>
                     <TableHead>P90 Latency</TableHead>
@@ -427,13 +432,19 @@ export function PairDetailsPage() {
                   {venueRows.map((venue) => (
                     <TableRow key={venue.venue} className="border-border/60">
                       <TableCell className="text-sm text-foreground">
-                        {venue.venue || 'Unknown'}
+                        {venue.venue || 'UNKNOWN'}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
                         {formatAmount(venue.total_orders, 0)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
+                        {formatAmount(venue.match_count, 0)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
                         {formatMetric('volume_usd', venue.volume_usd)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatPercent(venue.volume_share)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
                         {formatMetric('miss_w_mean', venue.miss_w_mean)}
@@ -451,7 +462,7 @@ export function PairDetailsPage() {
                   ))}
                   {venueRows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-sm text-muted-foreground">
+                      <TableCell colSpan={9} className="text-sm text-muted-foreground">
                         No venue data for this period.
                       </TableCell>
                     </TableRow>
