@@ -174,16 +174,6 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/pages/PairDetailsPage.jsx`: Swapped KPI tooltips to card-level hover, switched sort headers to Overview-style arrows (only active column), and aligned sort toggling to asc/desc/none.
 - **Status**: Implemented.
 
-## 2026-01-14 [Codex] [Anomalies Unification + Terminology Hardening]
-**Goal**: Unify anomaly detection between backend/frontend and rename Slippage labels to Miss %.
-- **Changes**:
-    - `server/constants.py`: Added anomaly threshold constants and the negative-profit toggle.
-    - `server/services/analytics.py`: Added `is_anomaly` and `anomaly_reasons` to pair metrics using shared thresholds; aligned SQL anomaly count thresholds.
-    - `server/schemas.py` + `server/main.py`: Added pair response schemas and applied `response_model` for `/api/v4/pairs`.
-    - `client/src/pages/OverviewPage.jsx` and `client/src/components/PairsGrid.jsx`: Consume backend anomaly flags, filter by `is_anomaly`, and show tooltip indicators for anomaly reasons.
-    - `client/src/pages/PairDetailsPage.jsx` + `client/src/pages/OrderDetailsPage.jsx`: Renamed Slippage labels to Miss %.
-- **Status**: Implemented.
-
 ## 2026-01-14 [Antigravity] [API Stabilization & Verification]
 **Goal**: Verify `/api/v4/orders` returns venue/fee and stabilize backend logic.
 - **Changes**:
@@ -191,3 +181,10 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: Fixed `IndentationError` in `get_order_detail` matches query.
     - **Verification**: Restarted server and verified via `curl` that `/api/v4/orders` returns `order_id`, `venue`, and `fee`.
 - **Status**: **Verified and fully functional.**
+
+## 2026-01-15 [PRD] [Terminology Contract: Gross vs Promise]
+**Goal**: Remove ambiguity: Execution Quality uses Gross_Est_Adj vs Exec_Fact; Promise-based comparisons stay in Profit/Liability.
+- **Changes**:
+    - `docs/prd.md`: Added Terminology Contract + split metric families + compatibility notes + compare table.
+    - `docs/[RULES] AI_Agent_Master_Prompt.md`: Updated rules so Miss metrics use Gross_Est_Adj; Promise kept for profit.
+- **Status**: Implemented.

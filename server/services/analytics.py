@@ -265,9 +265,9 @@ calc AS (
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
         CASE
-            WHEN i.promise IS NULL THEN NULL
-            WHEN (i.spend - i.unfilled) IS NULL OR i.spend IS NULL OR i.spend = 0 THEN i.promise
-            ELSE i.promise * ((i.spend - i.unfilled) / NULLIF(i.spend, 0))
+            WHEN i.raw_est IS NULL THEN NULL
+            WHEN (i.spend - i.unfilled) IS NULL OR i.spend IS NULL OR i.spend = 0 THEN i.raw_est
+            ELSE i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0))
         END AS target_est
     FROM input_leg i
     JOIN output_leg o
@@ -824,13 +824,29 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 if order_dict.get("target_promise")
                 else 0
             )
+            filled_ratio_value = (
+                float(order_dict["filled_ratio"])
+                if order_dict.get("filled_ratio") is not None
+                else None
+            )
+            gross_est_amount = (
+                float(order_dict["user_net_promise"])
+                if order_dict.get("user_net_promise") is not None
+                else None
+            )
+            if gross_est_amount is None:
+                gross_est_adj = None
+            elif filled_ratio_value is None:
+                gross_est_adj = gross_est_amount
+            else:
+                gross_est_adj = gross_est_amount * filled_ratio_value
             exec_out_usd = float(core_stats.get("exec_out_usd") or 0)
             network_fee_usd = float(core_stats.get("network_fee_usd") or 0)
             
             # Calculate miss_pct and net_profit_usd
             miss_pct = None
-            if target_promise and target_promise != 0:
-                miss_pct = (target_promise - exec_out) / target_promise
+            if gross_est_adj and gross_est_adj != 0:
+                miss_pct = (gross_est_adj - exec_out) / gross_est_adj
             
             net_profit_usd = None
             if exec_out_usd and target_promise and exec_out and exec_out != 0:

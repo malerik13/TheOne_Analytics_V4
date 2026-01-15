@@ -13,11 +13,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatDisplayValue, formatMetric, getStatus } from '@/metrics/metricsConfig'
 import { cn } from '@/lib/utils'
 
-const statusForDelta = (delta, current, base) => {
-  // If no delta but we have both periods, it's because metrics are null
-  if (delta === null || delta === undefined || Number.isNaN(delta)) {
+const statusForDelta = (metricKey, current, base) => {
+  const status = getStatus(metricKey, base?.[metricKey], current?.[metricKey])
+  if (!status) {
     // Check if pair exists in A but not B
     if (current && !base) {
       return {
@@ -41,14 +42,14 @@ const statusForDelta = (delta, current, base) => {
       icon: <Minus className="h-4 w-4" />,
     }
   }
-  if (delta > 0.05) {
+  if (status === 'Improved') {
     return {
       label: 'Improved',
       tone: 'border-success/40 bg-success/15 text-success',
       icon: <ArrowDownRight className="h-4 w-4" />,
     }
   }
-  if (delta < -0.05) {
+  if (status === 'Worsened') {
     return {
       label: 'Worsened',
       tone: 'border-destructive/40 bg-destructive/15 text-destructive',
@@ -107,7 +108,6 @@ export function PairsGrid({
   sortIcon,
   onSort,
   formatNumber,
-  formatCurrency,
   formatPercent,
   error,
   loading,
@@ -127,13 +127,6 @@ export function PairsGrid({
     if (num > 0) return 'text-success'
     if (num < 0) return 'text-destructive'
     return 'text-foreground'
-  }
-
-  const formatLatencyMs = (value) => {
-    if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return '—'
-    }
-    return `${Number(value).toFixed(0)} ms`
   }
 
   const handleExportCSV = () => {
@@ -159,12 +152,12 @@ export function PairsGrid({
       return [
         pairLabel,
         formatNumber(current?.total_orders),
-        formatCurrency(current?.volume_usd),
-        formatCurrency(current?.net_profit_usd),
-        formatPercent(current?.neg_rate),
-        formatPercent(displayP90),
-        formatPercent(displayWMean),
-        formatLatencyMs(current?.p90_latency),
+        formatMetric('volume_usd', current?.volume_usd),
+        formatMetric('net_profit_usd', current?.net_profit_usd),
+        formatMetric('neg_rate', current?.neg_rate),
+        formatDisplayValue('miss_p90', displayP90),
+        formatDisplayValue('miss_w_mean', displayWMean),
+        formatMetric('p90_latency', current?.p90_latency),
         formatPercent(pair?.recommended_fee),
       ]
     })
@@ -281,7 +274,7 @@ export function PairsGrid({
                       sortKey="sortP90"
                       onSort={onSort}
                       sortIcon={sortIcon}
-                      tooltip="P90 of (Exec_Out - Target_Est) / Target_Est."
+                      tooltip="P90 of (Exec_Fact - Gross_Est_Adj (TheOne Rough Estimate adjusted by filled ratio)) / Gross_Est_Adj (TheOne Rough Estimate adjusted by filled ratio)."
                     />
                   </TableHead>
                   <TableHead>
@@ -290,7 +283,7 @@ export function PairsGrid({
                       sortKey="sortWMean"
                       onSort={onSort}
                       sortIcon={sortIcon}
-                      tooltip="SUM(Volume_usd * (Target_Est - Exec_Out) / Target_Est) / Total_Volume."
+                      tooltip="SUM(Volume_usd * (Exec_Fact - Gross_Est_Adj (TheOne Rough Estimate adjusted by filled ratio)) / Gross_Est_Adj (TheOne Rough Estimate adjusted by filled ratio)) / Total_Volume."
                     />
                   </TableHead>
                   <TableHead>
@@ -330,8 +323,8 @@ export function PairsGrid({
                     const displayWMeanDelta = pair?.displayWMeanDelta
                     const displayP90 = pair?.displayP90
                     const displayP90Delta = pair?.displayP90Delta
-                    const base = pair?.period_b ?? pair?.base
-                    const status = statusForDelta(displayWMeanDelta, current, base)
+                    const base = pair?.base ?? pair?.period_a ?? {}
+                    const status = statusForDelta('miss_w_mean', current, base)
                     const assetIn = pair?.asset_in ?? '—'
                     const assetOut = pair?.asset_out ?? '—'
                     const slug =
@@ -443,26 +436,26 @@ export function PairsGrid({
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
-                          {formatCurrency(current?.volume_usd)}
+                          {formatMetric('volume_usd', current?.volume_usd)}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
-                            {formatCurrency(current?.net_profit_usd)}
+                            {formatMetric('net_profit_usd', current?.net_profit_usd)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
-                          {formatPercent(current?.neg_rate)}
+                          {formatMetric('neg_rate', current?.neg_rate)}
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
                           <div className="flex flex-col">
                             <span className={signedTone(displayP90)}>
-                              {formatPercent(displayP90)}
+                              {formatDisplayValue('miss_p90', displayP90)}
                             </span>
                             {isCompareMode && (
                               <span className={cn('text-xs', signedTone(displayP90Delta))}>
                                 {displayP90Delta == null
                                   ? '(—)'
-                                  : `(${formatPercent(displayP90Delta)})`}
+                                  : `(${formatDisplayValue('miss_p90', displayP90Delta)})`}
                               </span>
                             )}
                           </div>
@@ -470,19 +463,19 @@ export function PairsGrid({
                         <TableCell className="text-sm text-foreground">
                           <div className="flex flex-col">
                             <span className={signedTone(displayWMean)}>
-                              {formatPercent(displayWMean)}
+                              {formatDisplayValue('miss_w_mean', displayWMean)}
                             </span>
                             {isCompareMode && (
                               <span className={cn('text-xs', signedTone(displayWMeanDelta))}>
                                 {displayWMeanDelta == null
                                   ? '(—)'
-                                  : `(${formatPercent(displayWMeanDelta)})`}
+                                  : `(${formatDisplayValue('miss_w_mean', displayWMeanDelta)})`}
                               </span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell className={cn('text-sm', latencyClass)}>
-                          {formatLatencyMs(current?.p90_latency)}
+                          {formatMetric('p90_latency', current?.p90_latency)}
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
                           {formatPercent(pair?.recommended_fee)}

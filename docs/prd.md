@@ -21,7 +21,7 @@
 
 2. **Forensic Investigation (Execution Quality):**
 * Поиск "Тёмной материи": почему ордер есть в интентах, но пропал в матчере?
-* Анализ Slippage: где мы теряем деньги — на медленном роутере или на плохом CEX-адаптере?
+* Анализ slippage (net/promise, legacy): где мы теряем деньги — на медленном роутере или на плохом CEX-адаптере?
 
 
 
@@ -83,7 +83,66 @@
 
 Все финансовые метрики рассчитываются **после** объединения данных (в Python или на финальной проекции).
 
-### 4.1 Profit & Loss Formulas
+### 4.0 Terminology Contract (Source of Truth)
+
+This PRD uses **one unambiguous glossary**. If another doc uses different wording, map it to these terms.
+
+- **Raw_Est (Gross Estimate)** = `hr_est_amount_out` (gross/market estimate from solver quote_log_data)
+- **Promise (User Commit / Net)** = `hr_amount_out` (what we commit to the user; used for **profit/liability** context only)
+- **Filled_Ratio** = executed share of the order, computed from execution data (see **Filled Ratio definition** below)
+- **Gross_Est_Adj** = `Raw_Est * Filled_Ratio` (gross estimate adjusted by executed share)
+- **Target_Net_Adj** = `Promise * Filled_Ratio` (net promise adjusted by executed share; **profit/liability** only)
+- **Exec_Fact** = factual execution OUT for the order (from `orders_data` / `matches`, per Master System Definition)
+
+**Filled Ratio definition (must be consistent):**
+- Preferred (execution truth, per Core definition): `Filled_Ratio = (Spend - UnfilledAmount) / Spend` for the relevant leg(s).
+- Alternative representations are allowed only if they are **mathematically equivalent** and clearly documented.
+
+> IMPORTANT: **Execution Quality (Miss / Accuracy) uses Gross_Est_Adj vs Exec_Fact.**  
+> Promise-based comparisons are **NOT** used for Miss P90/W-Mean quality KPIs.
+
+
+### 4.1 Execution Quality (Routing Accuracy) — Gross Estimate vs Fact
+
+These metrics answer: **“How accurate was TheOne gross estimate vs factual execution, adjusted for the executed (filled) share?”**
+
+- **miss_pct_gross** = `(Gross_Est_Adj - Exec_Fact) / Gross_Est_Adj`
+- **miss_p90_gross** = `P90(miss_pct_gross)`
+- **miss_wmean_gross** = `SUM(Volume_usd * miss_pct_gross) / SUM(Volume_usd)`
+
+**Rules:**
+- Miss metrics (**p90/wmean/percent**) MUST be computed from **Gross_Est_Adj vs Exec_Fact**.
+- **Unfilled** must be exposed as its own metric/field (do not mix with miss/slippage (net/promise, legacy)).
+
+
+### 4.2 Profit / Liability (Promise Economics) — Net Promise vs Fact (For Info/Profit)
+
+These metrics answer: **“Did we subsidize / earn vs what we committed to the user?”**  
+They are **NOT** the KPI family for execution-quality Miss P90/W-Mean.
+
+
+### 4.4 Legacy / Compatibility Notes (Do NOT delete legacy info)
+
+Historically, the PRD and UI used “slippage (net/promise, legacy) / Miss %” wording in a **Promise** context. To avoid ambiguity:
+
+- **Miss (Gross)** = execution-quality family (Gross_Est_Adj ↔ Exec_Fact) — the primary KPI for solver accuracy.
+- **Miss (Net/Promise)** = promise-liability family (Target_Net_Adj ↔ Exec_Fact) — keep only for profit/liability explanations.
+
+If you see “Target Promise” in legacy text, it maps to **Promise / Target_Net_Adj** and belongs to Profit/Liability, not Execution Quality.
+
+
+### 4.5 What compares to what (Single Source Table)
+
+| Family | Left (Target) | Right (Fact) | Purpose |
+|---|---|---|---|
+| Execution Quality | **Gross_Est_Adj** | **Exec_Fact** | Accuracy / Miss P90 / Miss W-Mean |
+| Profit / Liability | **Target_Net_Adj** | **Exec_Fact** | Subsidy / Margin / Net Profit |
+| Fees | `network_fee` | — | Separate, do not mix into miss |
+| Unfilled | `UnfilledAmount` (or derived) | — | Separate, do not mix into miss |
+
+### 4.3 Profit & Loss Formulas (Net Promise / Liability)
+
+> NOTE: This section is **Profit/Liability**. Execution-quality Miss P90/W-Mean lives in **4.1 Execution Quality (Gross)**.
 
 * **Net Profit:** `(Exec_Fact_USD - Target_Promise_USD) - Network_Fee_USD`
 * *Важно:* Если `Fee` is NULL -> считать как 0 (COALESCE).
@@ -93,9 +152,9 @@
 * *Правило:* Никогда не сравнивать полное обещание с частичным исполнением.
 
 
-* **Slippage (Miss %):** `(Target_Promise - Exec_Fact) / Target_Promise`
+* **slippage (net/promise, legacy) (Miss %):** `(Target_Promise - Exec_Fact) / Target_Promise`
 
-### 4.2 Data Enrichment Rules
+### 4.6 Data Enrichment Rules
 
 * **Venue Mapping:** ID площадок из БД (`5, 6, 7`) должны быть преобразованы в строки (`BINANCE, BYBIT, GATE`) перед отправкой на фронт.
 * **Status Mapping:**
@@ -105,7 +164,7 @@
 
 
 
-### 4.3 SLA Metrics
+### 4.7 SLA Metrics
 
 * **Latency:** `updated_at - created_at`.
 * *Benchmark:* > 15,000 ms = Critical Anomaly.
@@ -129,7 +188,7 @@
 ### 5.2 Page: Overview (Strategic View)
 
 * **Controls:** Date Range Picker (A/B Compare Mode).
-* **KPI Cards:** Volume, Net Profit, Avg Slippage, Win Rate.
+* **KPI Cards:** Volume, Net Profit, Avg slippage (net/promise, legacy), Win Rate.
 * **Pairs Grid:** Таблица пар с Sparklines (мини-графиками) и дельтой изменений.
 
 ### 5.3 Page: Pair Details (Tactical View)
@@ -140,7 +199,7 @@
 
 ### 5.4 Page: Order Details (Forensic View)
 
-* **Financial Card:** Сетка 4-х метрик (Promise vs Fact, Slippage, Net Profit). Самая важная часть экрана.
+* **Financial Card:** Сетка 4-х метрик (Promise vs Fact, slippage (net/promise, legacy), Net Profit). Самая важная часть экрана.
 * **Route Visualizer:** Граф пути токена: `Token A -> [Venue Icon] -> Token B`.
 * **Timeline:** Вертикальный список событий с таймстемпами.
 * **Matches Table:** Детализация каждого "лега" исполнения (Price, Fee, Venue).
@@ -159,7 +218,7 @@
 * **Metrics:**
 * **Volume Share:** % of total flow routed to this venue.
 * **Fill Rate:** % of orders successfully filled vs requested.
-* **Avg Slippage:** Realized deviation per venue.
+* **Avg slippage (net/promise, legacy):** Realized deviation per venue.
 * **Reject Rate:** Technical failure rate. *Logic: If Gate.io > 20% rejects -> Auto-downgrade in Router.*
 
 
@@ -205,7 +264,7 @@ Consecutive Failures > 5 (подряд идущие ошибки).
 Balance Low (на CEX кончились USDT для хеджа).
 
 📊 Volume & Profit Distribution (Гистограммы)
-Средние значения (Avg Slippage, Avg Profit) лгут.
+Средние значения (Avg slippage (net/promise, legacy), Avg Profit) лгут.
 
 Пример: У нас 100 сделок с профитом $1 и одна с убытком -$100. Средний профит около нуля, но по факту — катастрофа.
 

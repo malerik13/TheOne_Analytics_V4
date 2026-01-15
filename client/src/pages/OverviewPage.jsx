@@ -4,6 +4,7 @@ import { addDays, format, subDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { KpiHeader } from '../components/KpiHeader'
 import { PairsGrid } from '../components/PairsGrid'
+import { applyServerSemantics, getDeltaDisplay, getDisplay } from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const currencyFormatter = new Intl.NumberFormat('en-US', {
@@ -149,6 +150,7 @@ export function OverviewPage() {
       }
       const payload = await response.json()
       setData(payload)
+      applyServerSemantics(payload?.meta)
     } catch {
       setError('Failed to load analytics data.')
     } finally {
@@ -262,34 +264,21 @@ export function OverviewPage() {
       const current = isCompareMode ? (pair.period_b || {}) : (pair.period_a || {})
       const base = pair.period_a || {}
       const displayWMean =
-        current.miss_w_mean !== undefined && current.miss_w_mean !== null
-          ? current.miss_w_mean * -1
-          : null
-      const displayWMeanBase =
-        isCompareMode &&
-          base.miss_w_mean !== undefined &&
-          base.miss_w_mean !== null
-          ? base.miss_w_mean * -1
-          : null
-      const displayWMeanDelta =
-        isCompareMode && displayWMean != null && displayWMeanBase != null
-          ? displayWMean - displayWMeanBase
-          : null
+        getDisplay('miss_w_mean', current.miss_w_mean)
+      const displayWMeanBase = isCompareMode
+        ? getDisplay('miss_w_mean', base.miss_w_mean)
+        : null
+      const displayWMeanDelta = isCompareMode
+        ? getDeltaDisplay('miss_w_mean', base.miss_w_mean, current.miss_w_mean)
+        : null
 
-      const displayP90 =
-        current.miss_p90 !== undefined && current.miss_p90 !== null
-          ? current.miss_p90 * -1
-          : null
-      const displayP90Base =
-        isCompareMode &&
-          base.miss_p90 !== undefined &&
-          base.miss_p90 !== null
-          ? base.miss_p90 * -1
-          : null
-      const displayP90Delta =
-        isCompareMode && displayP90 != null && displayP90Base != null
-          ? displayP90 - displayP90Base
-          : null
+      const displayP90 = getDisplay('miss_p90', current.miss_p90)
+      const displayP90Base = isCompareMode
+        ? getDisplay('miss_p90', base.miss_p90)
+        : null
+      const displayP90Delta = isCompareMode
+        ? getDeltaDisplay('miss_p90', base.miss_p90, current.miss_p90)
+        : null
 
       const isAnomaly = Boolean(current?.is_anomaly)
       const anomalyReasons = Array.isArray(current?.anomaly_reasons)
@@ -483,7 +472,6 @@ export function OverviewPage() {
         sortIcon={sortIcon}
         onSort={handleSort}
         formatNumber={formatNumber}
-        formatCurrency={formatCurrency}
         formatPercent={formatPercent}
         formatLatency={formatLatency}
         error={error}

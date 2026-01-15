@@ -63,7 +63,20 @@
     *(Note: Use COALESCE(fee, 0). Missing fee = 0).*
 
 -   **SLIPPAGE (Miss %):**
-    `Miss_Pct = (Target_Net - Exec_Fact) / Target_Net`
+    `
+
+### Execution Quality (Gross Estimate vs Fact) — PRIMARY KPI FAMILY
+
+- **Raw_Est (Gross Estimate)** = `hr_est_amount_out`
+- **Gross_Est_Adj** = `Raw_Est * Filled_Ratio`
+- **Exec_Fact** = factual execution OUT
+- **Miss_Pct_Gross** = `(Gross_Est_Adj - Exec_Fact) / Gross_Est_Adj`
+- **Miss_P90_Gross / Miss_WMean_Gross** are computed ONLY from **Miss_Pct_Gross**.
+
+> Hard rule: **Miss metrics (percent/p90/w-mean/accuracy) compare Gross_Est_Adj vs Exec_Fact.**  
+> Promise-based comparisons belong to profit/liability only.
+
+Miss_Pct = (Target_Net - Exec_Fact) / Target_Net`
 
 -   **EXEC OUT (Side Logic):**
     -   **Side 2 (BID/Buy):** Use `filled_amount` (Target Token Quantity).
@@ -106,3 +119,8 @@
 2.  **CHECK CONSTRAINTS:** Verify your plan against Section 2.1 (Split & Merge).
 3.  **IMPLEMENT:** Write production-ready code (no placeholders).
 4.  **LOG:** Update `DEV_JOURNAL.md` with your changes immediately.
+
+### Profit / Liability (Promise Economics) — Secondary
+
+- **Target_Net_Adj** = `hr_amount_out * Filled_Ratio`
+- Use for subsidy/margin/profit only. Do NOT use for Miss P90/W-Mean quality.

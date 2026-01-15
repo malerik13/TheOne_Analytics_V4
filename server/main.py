@@ -4,6 +4,11 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from server.constants import (
+    ANOMALY_LATENCY_MS_THRESHOLD,
+    ANOMALY_MISS_ABS_THRESHOLD,
+    ANOMALY_NEGATIVE_PROFIT_ENABLED,
+)
 from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
 from server.schemas import OrdersResponse, PairsResponse
 
@@ -29,23 +34,24 @@ def _index_by_pair(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
 
 
 def _merge_pair_metrics(
-    current: List[Dict[str, Any]],
-    baseline: List[Dict[str, Any]],
+    period_a: List[Dict[str, Any]],
+    period_b: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    current_map = _index_by_pair(current)
-    baseline_map = _index_by_pair(baseline)
-    keys = sorted(set(current_map.keys()) | set(baseline_map.keys()))
+    period_a_map = _index_by_pair(period_a)
+    period_b_map = _index_by_pair(period_b)
+    keys = sorted(set(period_a_map.keys()) | set(period_b_map.keys()))
     merged: List[Dict[str, Any]] = []
     for key in keys:
-        cur = current_map.get(key)
-        base = baseline_map.get(key)
+        base = period_a_map.get(key)
+        cur = period_b_map.get(key)
         merged.append(
             {
                 "pair_key": key,
                 "asset_in": cur["asset_in"] if cur else base["asset_in"],
                 "asset_out": cur["asset_out"] if cur else base["asset_out"],
-                "period_a": cur,
-                "period_b": base,
+                "period_a": base,
+                "period_b": cur,
+                # Compare delta is Period B - Period A.
                 "delta": {
                     "neg_rate": (cur["neg_rate"] - base["neg_rate"])
                     if cur and base
@@ -57,7 +63,10 @@ def _merge_pair_metrics(
                     if cur and base
                     else None,
                     "p90_latency": (cur["p90_latency"] - base["p90_latency"])
-                    if cur and base and cur["p90_latency"] is not None and base["p90_latency"] is not None
+                    if cur
+                    and base
+                    and cur["p90_latency"] is not None
+                    and base["p90_latency"] is not None
                     else None,
                     "total_orders": (cur["total_orders"] - base["total_orders"])
                     if cur and base
@@ -81,10 +90,59 @@ def get_pairs(
         if period_b_start and period_b_end
         else []
     )
+    metric_semantics = {
+        "miss_p90": {
+            "unit": "ratio",
+            "better": "lower",
+            "description": "P90 of (Gross_Est_Adj - Exec_Fact) / Gross_Est_Adj.",
+        },
+        "miss_w_mean": {
+            "unit": "ratio",
+            "better": "lower",
+            "description": "Weighted mean of (Gross_Est_Adj - Exec_Fact) / Gross_Est_Adj.",
+        },
+        "neg_rate": {
+            "unit": "ratio",
+            "better": "lower",
+            "description": "Computed in analytics.get_pairs_metrics (raw).",
+        },
+        "p90_latency": {
+            "unit": "ms",
+            "better": "lower",
+            "description": "Computed in analytics.get_pairs_metrics (raw).",
+        },
+        "net_profit_usd": {
+            "unit": "usd",
+            "better": "higher",
+            "description": "(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD.",
+        },
+    }
+    display_semantics = {
+        "miss_p90": {
+            "transform": "negate",
+            "better": "higher",
+            "description": "P90 of (Exec_Fact - Gross_Est_Adj) / Gross_Est_Adj.",
+        },
+        "miss_w_mean": {
+            "transform": "negate",
+            "better": "higher",
+            "description": "Weighted mean of (Exec_Fact - Gross_Est_Adj) / Gross_Est_Adj.",
+        },
+    }
+    anomaly_thresholds = {
+        "miss_abs_threshold": ANOMALY_MISS_ABS_THRESHOLD,
+        "latency_ms_threshold": ANOMALY_LATENCY_MS_THRESHOLD,
+        "negative_profit_enabled": ANOMALY_NEGATIVE_PROFIT_ENABLED,
+    }
     return {
         "period_a": period_a,
         "period_b": period_b,
         "pairs": _merge_pair_metrics(period_a, period_b),
+        "meta": {
+            "metric_semantics": metric_semantics,
+            "display_semantics": display_semantics,
+            "anomaly_thresholds": anomaly_thresholds,
+        },
     }
 
 
