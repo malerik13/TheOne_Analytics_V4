@@ -191,13 +191,8 @@ export function OverviewPage() {
         latencySum += latency
         latencyCount += 1
       }
-
-      // Count anomalies: latency > 15s OR |miss| > 1% OR profit < 0
-      const hasLatencyAnomaly = latency > 15000
-      const missWMean = Number(current.miss_w_mean)
-      const hasMissAnomaly = !Number.isNaN(missWMean) && Math.abs(missWMean) > 0.01
-      const hasProfitAnomaly = !Number.isNaN(netProfit) && netProfit < 0
-      if (hasLatencyAnomaly || hasMissAnomaly || hasProfitAnomaly) {
+      const isAnomaly = Boolean(current?.is_anomaly)
+      if (isAnomaly) {
         anomalyCount += 1
       }
 
@@ -296,14 +291,10 @@ export function OverviewPage() {
           ? displayP90 - displayP90Base
           : null
 
-      // Check if this pair is an anomaly
-      const latency = Number(current.p90_latency)
-      const netProfit = Number(current.net_profit_usd)
-      const missWMean = Number(current.miss_w_mean)
-      const hasLatencyAnomaly = !Number.isNaN(latency) && latency > 15000
-      const hasMissAnomaly = !Number.isNaN(missWMean) && Math.abs(missWMean) > 0.01
-      const hasProfitAnomaly = !Number.isNaN(netProfit) && netProfit < 0
-      const isAnomaly = hasLatencyAnomaly || hasMissAnomaly || hasProfitAnomaly
+      const isAnomaly = Boolean(current?.is_anomaly)
+      const anomalyReasons = Array.isArray(current?.anomaly_reasons)
+        ? current.anomaly_reasons
+        : []
 
       return {
         ...pair,
@@ -316,7 +307,8 @@ export function OverviewPage() {
         displayP90Base,
         displayP90Delta,
         recommended_fee: current.recommended_fee ?? null,
-        isAnomaly,
+        is_anomaly: isAnomaly,
+        anomaly_reasons: anomalyReasons,
         sortPair: pair.pair_key,
         sortOrders: current.total_orders ?? null,
         sortVolume: current.volume_usd ?? null,
@@ -330,13 +322,8 @@ export function OverviewPage() {
       }
     })
 
-    // Apply anomaly filter if active
-    if (showAnomaliesOnly) {
-      items = items.filter((pair) => pair.isAnomaly)
-    }
-
     return applySort(items)
-  }, [pairs, isCompareMode, showAnomaliesOnly, applySort])
+  }, [pairs, isCompareMode, applySort])
 
   const pairLinkParams = useMemo(() => {
     const params = new URLSearchParams()

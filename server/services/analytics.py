@@ -3,7 +3,13 @@ from typing import Any, Dict, List
 
 from psycopg2.extras import RealDictCursor
 
-from server.constants import OrderStatus, OrderType
+from server.constants import (
+    ANOMALY_LATENCY_MS_THRESHOLD,
+    ANOMALY_MISS_ABS_THRESHOLD,
+    ANOMALY_NEGATIVE_PROFIT_ENABLED,
+    OrderStatus,
+    OrderType,
+)
 from server.database import get_pools
 
 VENUE_MAP = {
@@ -122,7 +128,8 @@ SELECT
     0 AS limit_orders,
     SUM(
         CASE
-            WHEN (ABS(COALESCE(c.miss_pct, 0)) > 0.01) OR (COALESCE(c.latency_ms, 0) > 15000) THEN 1
+            WHEN (ABS(COALESCE(c.miss_pct, 0)) > {ANOMALY_MISS_ABS_THRESHOLD})
+              OR (COALESCE(c.latency_ms, 0) > {ANOMALY_LATENCY_MS_THRESHOLD}) THEN 1
             ELSE 0
         END
     ) AS anomaly_count
@@ -449,6 +456,22 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                     row["recommended_fee"] = max(rec, 0.0005)
                 else:
                     row["recommended_fee"] = None
+
+                anomaly_reasons = []
+                miss_value = row.get("miss_w_mean")
+                if miss_value is not None and abs(float(miss_value)) > ANOMALY_MISS_ABS_THRESHOLD:
+                    anomaly_reasons.append("HIGH_MISS")
+                latency_value = row.get("p90_latency")
+                if latency_value is not None and float(latency_value) > ANOMALY_LATENCY_MS_THRESHOLD:
+                    anomaly_reasons.append("HIGH_LATENCY")
+                if ANOMALY_NEGATIVE_PROFIT_ENABLED:
+                    net_profit_value = row.get("net_profit_usd")
+                    if net_profit_value is not None and float(net_profit_value) < 0:
+                        anomaly_reasons.append("NEGATIVE_PROFIT")
+
+                row["anomaly_reasons"] = anomaly_reasons
+                row["is_anomaly"] = bool(anomaly_reasons)
+                assert row["is_anomaly"] == bool(row["anomaly_reasons"])
 
             return metrics_rows
         except Exception:

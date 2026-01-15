@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Download, Minus } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Download, Minus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -115,6 +115,9 @@ export function PairsGrid({
   pairLinkParams,
 }) {
   const safePairs = Array.isArray(pairs) ? pairs : []
+  const visiblePairs = showAnomaliesOnly
+    ? safePairs.filter((pair) => pair?.is_anomaly)
+    : safePairs
 
   const signedTone = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -134,7 +137,7 @@ export function PairsGrid({
   }
 
   const handleExportCSV = () => {
-    if (safePairs.length === 0) return
+    if (visiblePairs.length === 0) return
     const headers = [
       'PAIR',
       'ORDERS',
@@ -146,7 +149,7 @@ export function PairsGrid({
       'P90 LATENCY',
       'REC. FEE',
     ]
-    const rows = safePairs.map((pair) => {
+    const rows = visiblePairs.map((pair) => {
       const current = pair?.current ?? pair?.period_a ?? {}
       const assetIn = pair?.asset_in ?? '—'
       const assetOut = pair?.asset_out ?? '—'
@@ -177,7 +180,7 @@ export function PairsGrid({
     URL.revokeObjectURL(url)
   }
 
-  const hasPairs = safePairs.length > 0
+  const hasPairs = visiblePairs.length > 0
 
   return (
     <TooltipProvider delayDuration={120}>
@@ -321,7 +324,7 @@ export function PairsGrid({
                       </TableCell>
                     </TableRow>
                   ))
-                  : safePairs.map((pair, index) => {
+                  : visiblePairs.map((pair, index) => {
                     const current = pair?.current ?? pair?.period_a ?? {}
                     const displayWMean = pair?.displayWMean
                     const displayWMeanDelta = pair?.displayWMeanDelta
@@ -369,6 +372,12 @@ export function PairsGrid({
                         : latencyNumber > 15000
                           ? 'text-destructive font-semibold'
                           : 'text-foreground'
+                    const isAnomaly = Boolean(pair?.is_anomaly)
+                    const anomalyReasons = Array.isArray(pair?.anomaly_reasons)
+                      ? pair.anomaly_reasons
+                      : []
+                    const anomalyLabel =
+                      anomalyReasons.length > 0 ? anomalyReasons.join(', ') : 'Anomaly'
                     const rowKey =
                       pair?.pair_key ?? `${assetIn}-${assetOut}-${pair?.group_order_id ?? index}`
                     const pairHref =
@@ -384,6 +393,18 @@ export function PairsGrid({
                       >
                         <TableCell className="py-4">
                           <div className="flex items-center gap-3">
+                            {isAnomaly && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-warning/40 bg-warning/10 text-warning">
+                                    <AlertTriangle className="h-3.5 w-3.5" />
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                  {anomalyLabel}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
                             {pairHref ? (
                               <Link
                                 to={pairHref}

@@ -76,3 +76,8 @@ class MotionType(IntEnum):
     ORDER_FEE_REFUNDED = 23  # Synced with /docs/[META-CONST]motion_types.md
     SWAP_FEE_REFUNDED = 24  # Synced with /docs/[META-CONST]motion_types.md
     NETWORK_FEE_CHARGED = 25  # Synced with /docs/[META-CONST]motion_types.md
+
+
+ANOMALY_MISS_ABS_THRESHOLD = 0.01
+ANOMALY_LATENCY_MS_THRESHOLD = 15000
+ANOMALY_NEGATIVE_PROFIT_ENABLED = True

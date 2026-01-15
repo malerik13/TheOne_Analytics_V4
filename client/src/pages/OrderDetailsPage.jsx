@@ -213,7 +213,7 @@ export function OrderDetailsPage() {
             <Card className="border-border/60 bg-card/90">
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-                  Slippage
+                  Miss %
                 </CardTitle>
               </CardHeader>
               <CardContent>

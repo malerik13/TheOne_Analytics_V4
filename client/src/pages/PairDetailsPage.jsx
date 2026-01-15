@@ -355,7 +355,7 @@ export function PairDetailsPage() {
             tooltip="Total Filled Value (USD)"
           />
           <KpiCard
-            title="Avg Slippage"
+            title="Avg Miss %"
             value={formatPercent(summary.avgSlippage)}
             tooltip="(Target - Fact) / Target"
           />

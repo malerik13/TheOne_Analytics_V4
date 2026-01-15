@@ -32,3 +32,55 @@ class OrdersResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     orders: List[OrderListItem]
+
+
+class PairMetrics(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    asset_in: Optional[str] = None
+    asset_out: Optional[str] = None
+    total_orders: Optional[int] = None
+    neg_rate: Optional[Decimal] = None
+    miss_p90: Optional[Decimal] = None
+    miss_w_mean: Optional[Decimal] = None
+    p90_latency: Optional[float] = None
+    total_exec_amount: Optional[Decimal] = None
+    total_target_net: Optional[Decimal] = None
+    market_orders: Optional[int] = None
+    limit_orders: Optional[int] = None
+    anomaly_count: Optional[int] = None
+    volume_usd: Optional[Decimal] = None
+    total_fees: Optional[Decimal] = None
+    net_profit_usd: Optional[Decimal] = None
+    recommended_fee: Optional[Decimal] = None
+    is_anomaly: Optional[bool] = None
+    anomaly_reasons: Optional[List[str]] = None
+
+
+class PairDelta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    neg_rate: Optional[Decimal] = None
+    miss_p90: Optional[Decimal] = None
+    miss_w_mean: Optional[Decimal] = None
+    p90_latency: Optional[float] = None
+    total_orders: Optional[int] = None
+
+
+class PairRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    pair_key: Optional[str] = None
+    asset_in: Optional[str] = None
+    asset_out: Optional[str] = None
+    period_a: Optional[PairMetrics] = None
+    period_b: Optional[PairMetrics] = None
+    delta: Optional[PairDelta] = None
+
+
+class PairsResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    period_a: List[PairMetrics]
+    period_b: List[PairMetrics]
+    pairs: List[PairRecord]

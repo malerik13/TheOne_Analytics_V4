@@ -5,7 +5,7 @@ from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
-from server.schemas import OrdersResponse
+from server.schemas import OrdersResponse, PairsResponse
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
 
@@ -68,7 +68,7 @@ def _merge_pair_metrics(
     return merged
 
 
-@router_v4.get("/pairs")
+@router_v4.get("/pairs", response_model=PairsResponse)
 def get_pairs(
     period_a_start: datetime = Query(...),
     period_a_end: datetime = Query(...),
