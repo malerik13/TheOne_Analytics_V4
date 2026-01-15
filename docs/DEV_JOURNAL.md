@@ -188,3 +188,19 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `docs/prd.md`: Added Terminology Contract + split metric families + compatibility notes + compare table.
     - `docs/[RULES] AI_Agent_Master_Prompt.md`: Updated rules so Miss metrics use Gross_Est_Adj; Promise kept for profit.
 - **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Latency Delta Compare + Meta Contract]
+**Goal**: Show P90 latency deltas in compare mode and document compare contract in metadata.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Added display latency values and deltas in enriched pairs.
+    - `client/src/components/PairsGrid.jsx`: Rendered P90 latency delta line with better-is-lower coloring.
+    - `server/main.py`: Added baseline contract and filled ratio definition metadata to `/api/v4/pairs`.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Order Latency v0 + Cleanup]
+**Goal**: Show order latency (created→closed) and clean up compare latency delta display.
+- **Changes**:
+    - `client/src/pages/OrderDetailsPage.jsx`: Added Created At/Closed At display and latency v0 based on created_at → closed_at (fallback to updated_at).
+    - `client/src/components/PairsGrid.jsx`: Simplified latency delta formatting to signed ms.
+    - `client/src/pages/OverviewPage.jsx`: Removed unused displayLatencyBase.
+- **Status**: Implemented.

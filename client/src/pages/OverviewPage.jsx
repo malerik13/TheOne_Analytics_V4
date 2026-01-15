@@ -279,6 +279,10 @@ export function OverviewPage() {
       const displayP90Delta = isCompareMode
         ? getDeltaDisplay('miss_p90', base.miss_p90, current.miss_p90)
         : null
+      const displayLatency = getDisplay('p90_latency', current.p90_latency)
+      const displayLatencyDelta = isCompareMode
+        ? getDeltaDisplay('p90_latency', base.p90_latency, current.p90_latency)
+        : null
 
       const isAnomaly = Boolean(current?.is_anomaly)
       const anomalyReasons = Array.isArray(current?.anomaly_reasons)
@@ -295,6 +299,8 @@ export function OverviewPage() {
         displayP90,
         displayP90Base,
         displayP90Delta,
+        displayLatency,
+        displayLatencyDelta,
         recommended_fee: current.recommended_fee ?? null,
         is_anomaly: isAnomaly,
         anomaly_reasons: anomalyReasons,
@@ -304,7 +310,7 @@ export function OverviewPage() {
         sortNegRate: current.neg_rate ?? null,
         sortP90: displayP90,
         sortWMean: displayWMean,
-        sortLatency: current.p90_latency ?? null,
+        sortLatency: displayLatency ?? null,
         sortProfit: current.net_profit_usd ?? null,
         sortStatusDelta: displayWMeanDelta,
         sortRecFee: current.recommended_fee ?? null,

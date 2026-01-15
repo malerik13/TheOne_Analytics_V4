@@ -129,6 +129,26 @@ export function PairsGrid({
     return 'text-foreground'
   }
 
+  const latencyDeltaTone = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return 'text-muted-foreground'
+    }
+    const num = Number(value)
+    if (num < 0) return 'text-success'
+    if (num > 0) return 'text-destructive'
+    return 'text-foreground'
+  }
+
+  const formatLatencyDelta = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return '(—)'
+    }
+    const num = Number(value)
+    const rounded = Math.round(num)
+    const sign = rounded > 0 ? '+' : ''
+    return `(${sign}${rounded} ms)`
+  }
+
   const handleExportCSV = () => {
     if (visiblePairs.length === 0) return
     const headers = [
@@ -323,6 +343,8 @@ export function PairsGrid({
                     const displayWMeanDelta = pair?.displayWMeanDelta
                     const displayP90 = pair?.displayP90
                     const displayP90Delta = pair?.displayP90Delta
+                    const displayLatency = pair?.displayLatency
+                    const displayLatencyDelta = pair?.displayLatencyDelta
                     const base = pair?.base ?? pair?.period_a ?? {}
                     const status = statusForDelta('miss_w_mean', current, base)
                     const assetIn = pair?.asset_in ?? '—'
@@ -475,7 +497,14 @@ export function PairsGrid({
                           </div>
                         </TableCell>
                         <TableCell className={cn('text-sm', latencyClass)}>
-                          {formatMetric('p90_latency', current?.p90_latency)}
+                          <div className="flex flex-col">
+                            <span>{formatDisplayValue('p90_latency', displayLatency)}</span>
+                            {isCompareMode && (
+                              <span className={cn('text-xs', latencyDeltaTone(displayLatencyDelta))}>
+                                {formatLatencyDelta(displayLatencyDelta)}
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
                           {formatPercent(pair?.recommended_fee)}

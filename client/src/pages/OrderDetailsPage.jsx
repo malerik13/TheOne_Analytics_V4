@@ -26,6 +26,18 @@ const formatDateTime = (iso) => {
   return format(date, 'yyyy-MM-dd HH:mm:ss')
 }
 
+const formatLatencyMs = (start, end) => {
+  if (!start || !end) return '—'
+  const startDate = new Date(start)
+  const endDate = new Date(end)
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return '—'
+  }
+  const delta = endDate.getTime() - startDate.getTime()
+  if (!Number.isFinite(delta)) return '—'
+  return `${Math.round(delta)} ms`
+}
+
 const formatNumber = (value, digits = 4) => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return new Intl.NumberFormat('en-US', {
@@ -91,6 +103,8 @@ export function OrderDetailsPage() {
   const pairSlug = order.pair || ''
   const [assetIn, assetOut] = pairSlug.includes('-') ? pairSlug.split('-') : ['', '']
   const status = statusMeta(order.status)
+  const closedAt = order.closed_at || order.updated_at
+  const latencyV0 = formatLatencyMs(order.created_at, closedAt)
 
   const paramsString = useMemo(() => searchParams.toString(), [searchParams])
 
@@ -153,7 +167,7 @@ export function OrderDetailsPage() {
             <div>
               <CardTitle className="text-2xl">Order #{order.id || orderId}</CardTitle>
               <p className="text-sm text-muted-foreground mt-2">
-                {formatDateTime(order.created_at)} → {formatDateTime(order.updated_at)}
+                {formatDateTime(order.created_at)} → {formatDateTime(closedAt)}
               </p>
             </div>
             <Badge variant="outline" className={cn('px-3 py-1 text-xs', status.tone)}>
@@ -254,7 +268,7 @@ export function OrderDetailsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <p className="text-sm font-semibold text-foreground">Created</p>
+                <p className="text-sm font-semibold text-foreground">Created At</p>
                 <p className="text-xs text-muted-foreground">
                   {formatDateTime(order.created_at)}
                 </p>
@@ -276,10 +290,17 @@ export function OrderDetailsPage() {
               )}
               <Separator />
               <div>
-                <p className="text-sm font-semibold text-foreground">Finalized</p>
+                <p className="text-sm font-semibold text-foreground">Closed At</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(order.updated_at)}
+                  {formatDateTime(closedAt)}
                 </p>
+              </div>
+              <Separator />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Latency (v0: created→closed)
+                </p>
+                <p className="text-xs text-muted-foreground">{latencyV0}</p>
               </div>
             </CardContent>
           </Card>

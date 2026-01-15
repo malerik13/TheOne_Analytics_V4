@@ -134,6 +134,24 @@ def get_pairs(
         "latency_ms_threshold": ANOMALY_LATENCY_MS_THRESHOLD,
         "negative_profit_enabled": ANOMALY_NEGATIVE_PROFIT_ENABLED,
     }
+    baseline_contract = {
+        "compare_delta": "Period B - Period A",
+        "period_a": "Baseline",
+        "period_b": "Current",
+        "note": (
+            "All raw metrics are computed by analytics.get_pairs_metrics; "
+            "UI may apply display_semantics transforms."
+        ),
+    }
+    filled_ratio_definition = {
+        "id": "filled_ratio_v1",
+        "formula": "(Spend - UnfilledAmount) / Spend",
+        "source": "broker_intents.enriched_quote_logs.orders_data (execution legs)",
+        "note": (
+            "Used to adjust gross estimate to filled portion: "
+            "gross_est_adj = hr_est_amount_out * filled_ratio"
+        ),
+    }
     return {
         "period_a": period_a,
         "period_b": period_b,
@@ -142,6 +160,8 @@ def get_pairs(
             "metric_semantics": metric_semantics,
             "display_semantics": display_semantics,
             "anomaly_thresholds": anomaly_thresholds,
+            "baseline_contract": baseline_contract,
+            "filled_ratio_definition": filled_ratio_definition,
         },
     }
 
