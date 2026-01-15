@@ -312,7 +312,7 @@ export function PairsGrid({
                       sortKey="sortLatency"
                       onSort={onSort}
                       sortIcon={sortIcon}
-                      tooltip="P90 latency = closed_at - created_at (ms)."
+                      tooltip="Latency v0: P90 of (closed_at - created_at) in ms."
                     />
                   </TableHead>
                   <TableHead>

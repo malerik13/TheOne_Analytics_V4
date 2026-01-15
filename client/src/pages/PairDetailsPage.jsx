@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { formatMetric } from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
@@ -127,6 +128,9 @@ export function PairDetailsPage() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [venueRows, setVenueRows] = useState([])
+  const [venueLoading, setVenueLoading] = useState(false)
+  const [venueError, setVenueError] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
 
   const { assetIn, assetOut } = useMemo(() => {
@@ -199,6 +203,31 @@ export function PairDetailsPage() {
       }
     }
     fetchOrders()
+  }, [assetIn, assetOut, activeRange.start, activeRange.end])
+
+  useEffect(() => {
+    if (!assetIn || !assetOut) return
+    const params = new URLSearchParams({
+      period_start: toStart(activeRange.start).toISOString(),
+      period_end: toEndExclusive(activeRange.end).toISOString(),
+    })
+    const fetchVenues = async () => {
+      setVenueLoading(true)
+      setVenueError(null)
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/v4/pairs/${assetIn}-${assetOut}/venues?${params.toString()}`
+        )
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const payload = await res.json()
+        setVenueRows(payload.venues || [])
+      } catch {
+        setVenueError('Failed to load venues')
+      } finally {
+        setVenueLoading(false)
+      }
+    }
+    fetchVenues()
   }, [assetIn, assetOut, activeRange.start, activeRange.end])
 
   const filteredOrders = useMemo(() => {
@@ -365,6 +394,73 @@ export function PairDetailsPage() {
             tooltip="Network Fee paid to CEX/Chain"
           />
         </div>
+
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader>
+            <CardTitle className="text-lg">By Venue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {venueLoading && (
+              <div className="rounded-md border border-border/60 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+                Loading...
+              </div>
+            )}
+            {venueError && (
+              <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {venueError}
+              </div>
+            )}
+            {!venueLoading && !venueError && (
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-border/60">
+                    <TableHead>Venue</TableHead>
+                    <TableHead>Orders</TableHead>
+                    <TableHead>Volume</TableHead>
+                    <TableHead>Miss W-Mean</TableHead>
+                    <TableHead>Miss P90</TableHead>
+                    <TableHead>P90 Latency</TableHead>
+                    <TableHead>Net Profit</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {venueRows.map((venue) => (
+                    <TableRow key={venue.venue} className="border-border/60">
+                      <TableCell className="text-sm text-foreground">
+                        {venue.venue || 'Unknown'}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatAmount(venue.total_orders, 0)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatMetric('volume_usd', venue.volume_usd)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatMetric('miss_w_mean', venue.miss_w_mean)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatMetric('miss_p90', venue.miss_p90)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatMetric('p90_latency', venue.p90_latency)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {formatMetric('net_profit_usd', venue.net_profit_usd)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {venueRows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-sm text-muted-foreground">
+                        No venue data for this period.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
 
         <Card className="border-border/60 bg-card/90">
           <CardHeader>

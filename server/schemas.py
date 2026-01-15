@@ -85,3 +85,23 @@ class PairsResponse(BaseModel):
     period_b: List[PairMetrics]
     pairs: List[PairRecord]
     meta: Optional[Dict[str, Any]] = None
+
+
+class PairVenueMetrics(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    venue: Optional[str] = None
+    total_orders: Optional[int] = None
+    volume_usd: Optional[Decimal] = None
+    net_profit_usd: Optional[Decimal] = None
+    miss_p90: Optional[Decimal] = None
+    miss_w_mean: Optional[Decimal] = None
+    neg_rate: Optional[Decimal] = None
+    p90_latency: Optional[float] = None
+
+
+class PairVenuesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    pair_key: Optional[str] = None
+    venues: List[PairVenueMetrics]

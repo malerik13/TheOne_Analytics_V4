@@ -9,8 +9,13 @@ from server.constants import (
     ANOMALY_MISS_ABS_THRESHOLD,
     ANOMALY_NEGATIVE_PROFIT_ENABLED,
 )
-from server.services.analytics import get_order_detail, get_pair_orders, get_pairs_metrics
-from server.schemas import OrdersResponse, PairsResponse
+from server.services.analytics import (
+    get_order_detail,
+    get_pair_orders,
+    get_pair_venues,
+    get_pairs_metrics,
+)
+from server.schemas import OrdersResponse, PairVenuesResponse, PairsResponse
 
 app = FastAPI(title="TheOne Solver Analytics Suite API")
 
@@ -152,6 +157,14 @@ def get_pairs(
             "gross_est_adj = hr_est_amount_out * filled_ratio"
         ),
     }
+    latency_definition = {
+        "id": "latency_v0",
+        "start": "the_one_core.orders.created_at",
+        "end": "the_one_core.orders.closed_at",
+        "fallback_end": "updated_at (temporary UI fallback only if closed_at missing in payload)",
+        "unit": "ms",
+        "note": "This is temporary v0. Will be replaced with execution markers later.",
+    }
     return {
         "period_a": period_a,
         "period_b": period_b,
@@ -162,8 +175,36 @@ def get_pairs(
             "anomaly_thresholds": anomaly_thresholds,
             "baseline_contract": baseline_contract,
             "filled_ratio_definition": filled_ratio_definition,
+            "latency_definition": latency_definition,
         },
     }
+
+
+@router_v4.get("/debug/routes")
+def debug_routes() -> List[Dict[str, Any]]:
+    routes: List[Dict[str, Any]] = []
+    for route in app.routes:
+        methods = sorted(route.methods) if getattr(route, "methods", None) else []
+        routes.append({"path": route.path, "name": route.name, "methods": methods})
+    return routes
+
+
+@router_v4.get("/pairs/{pair_key}/venues", response_model=PairVenuesResponse)
+def get_pair_venue_breakdown(
+    pair_key: str,
+    period_start: datetime = Query(...),
+    period_end: datetime = Query(...),
+) -> Dict[str, Any]:
+    if "->" in pair_key:
+        asset_in, asset_out = pair_key.split("->", 1)
+    else:
+        try:
+            asset_in, asset_out = pair_key.split("-", 1)
+        except ValueError:
+            return {"pair_key": pair_key, "venues": []}
+
+    venues = get_pair_venues(asset_in, asset_out, period_start, period_end)
+    return {"pair_key": f"{asset_in}->{asset_out}", "venues": venues}
 
 
 @router_v4.get("/orders", response_model=OrdersResponse)

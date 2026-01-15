@@ -204,3 +204,25 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/components/PairsGrid.jsx`: Simplified latency delta formatting to signed ms.
     - `client/src/pages/OverviewPage.jsx`: Removed unused displayLatencyBase.
 - **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Pairs by Venue Drilldown]
+**Goal**: Add a venue breakdown endpoint and a Pair Details drilldown table.
+- **Changes**:
+    - `server/services/analytics.py`: Added split-merge venue aggregation for a single pair and period.
+    - `server/main.py` + `server/schemas.py`: Added `/api/v4/pairs/{pair_key}/venues` response contract.
+    - `client/src/pages/PairDetailsPage.jsx`: Added By Venue table with metricsConfig formatting.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Latency v0 Meta + Tooltip]
+**Goal**: Document latency v0 semantics in API meta and align UI tooltip.
+- **Changes**:
+    - `server/main.py`: Added `latency_definition` to `/api/v4/pairs` meta.
+    - `client/src/components/PairsGrid.jsx`: Updated P90 latency tooltip to v0 wording.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Debug Routes for Venues]
+**Goal**: Make it trivial to verify mounted routes for venues drilldown.
+- **How to verify**:
+    - Open `/docs` or `/openapi.json` to confirm `/api/v4/pairs/{pair_key}/venues` exists.
+    - Call `/api/v4/debug/routes` and grep for `/api/v4/pairs/{pair_key}/venues`.
+- **Status**: Implemented.
