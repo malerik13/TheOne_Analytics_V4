@@ -25,6 +25,52 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/main.py`: Added dominant_venue_definition and dominant_venue_share_definition to meta.
 - **Status**: Implemented.
 
+## 2026-01-15 [Codex] [Venue Miss Allocation v1]
+**Goal**: Allocate order-level miss to venues proportionally by match USD volume.
+- **Changes**:
+    - `server/services/analytics.py`: Added USD-proportional miss allocation in `get_pair_venues` (miss_w_mean/miss_p90/neg_rate).
+- **Caveat**: Uses implied USD price from match volume per solver order; values are approximate.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [By Venue Orders Semantics]
+**Goal**: Align By Venue "Orders" count with solver orders used for miss metrics.
+- **Changes**:
+    - `server/services/analytics.py`: Use solver-order count when miss allocation exists; fallback to core order count otherwise.
+    - `client/src/pages/PairDetailsPage.jsx`: Added tooltip clarifying solver-order semantics.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Orders Semantics Consistency]
+**Goal**: Ensure “Orders” consistently means solver orders (group_order_id) across the dashboard.
+- **Changes**:
+    - `server/services/analytics.py`: Set By Venue total_orders to solver-order count (core_orders kept for diagnostics).
+    - `client/src/components/PairsGrid.jsx`: Clarified Orders tooltip as solver-order count.
+    - `client/src/pages/PairDetailsPage.jsx`: Updated Orders tooltip to solver-order wording.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Pairs Orders Solver-Only]
+**Goal**: Ensure /api/v4/pairs total_orders strictly counts solver orders (group_order_id).
+- **Changes**:
+    - `server/services/analytics.py`: total_orders now uses COUNT(DISTINCT group_order_id) in pair metrics.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Overview Venues Orders Solver-Only]
+**Goal**: Ensure /api/v4/venues total_orders counts solver orders (group_order_id) only.
+- **Changes**:
+    - `server/services/analytics.py`: Venues summary uses solver-order mapping from enriched_quote_logs for total_orders.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Overview Venues Solver-Only Metrics]
+**Goal**: Ensure /api/v4/venues volume/matches/latency are solver-only.
+- **Changes**:
+    - `server/services/analytics.py`: Filtered venue stats to matches linked to solver core orders only.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venues Executed Matches Only]
+**Goal**: Count executed matches only (status 5/6) in venue metrics.
+- **Changes**:
+    - `server/services/analytics.py`: Filtered venue match queries to status IN (5, 6) for /venues and /pairs/{pair}/venues.
+- **Status**: Implemented.
+
 ## 2026-01-15 [Codex] [Venues Summary Overview]
 **Goal**: Add venues summary endpoints and Overview table with compare latency delta.
 - **Changes**:

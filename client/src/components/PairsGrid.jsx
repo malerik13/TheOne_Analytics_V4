@@ -301,6 +301,7 @@ export function PairsGrid({
                       sortKey="sortOrders"
                       onSort={onSort}
                       sortIcon={sortIcon}
+                      tooltip="Unique solver orders (group_order_id) for this pair in the selected period."
                     />
                   </TableHead>
                   <TableHead>

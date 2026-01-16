@@ -120,7 +120,7 @@ calc AS (
 SELECT
     c.asset_in,
     c.asset_out,
-    COUNT(*) AS total_orders,
+    COUNT(DISTINCT c.group_order_id) AS total_orders,
     SUM(CASE WHEN (c.target_est - c.exec_out) > 0 THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0) AS neg_rate,
     percentile_cont(0.9) WITHIN GROUP (ORDER BY (c.target_est - c.exec_out) / NULLIF(c.target_est, 0)) AS miss_p90,
     SUM(c.target_est - c.exec_out) / NULLIF(SUM(c.target_est), 0) AS miss_w_mean,
@@ -800,6 +800,7 @@ def get_pair_venues(
             latency_by_order: Dict[Any, float] = {}
             latency_capped = False
             latency_orders_used = 0
+            order_miss_by_solver: Dict[Any, Dict[str, float]] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -823,10 +824,30 @@ def get_pair_venues(
                     )
                     core_rows = [dict(row) for row in cursor.fetchall()]
 
+                for row in order_rows:
+                    solver_key = row.get("order_id")
+                    if solver_key is None:
+                        continue
+                    exec_out = row.get("exec_out")
+                    target_est = row.get("target_est")
+                    gap = row.get("gap")
+                    miss_pct = row.get("miss_pct")
+                    order_miss_by_solver[solver_key] = {
+                        "exec_out": float(exec_out) if exec_out is not None else None,
+                        "target_est": float(target_est) if target_est is not None else None,
+                        "gap": float(gap) if gap is not None else None,
+                        "miss_pct": float(miss_pct) if miss_pct is not None else None,
+                    }
+
+                core_order_to_solver: Dict[Any, Any] = {}
                 for row in core_rows:
                     order_id = row.get("id")
                     if order_id is None:
                         continue
+                    group_id = row.get("group_id")
+                    solver_key = group_id if group_id not in (None, 0) else order_id
+                    if solver_key in group_ids:
+                        core_order_to_solver[order_id] = solver_key
                     order_ids.append(order_id)
                     if len(latency_by_order) >= MAX_ORDER_IDS:
                         latency_capped = True
@@ -842,6 +863,8 @@ def get_pair_venues(
             latency_orders_used = len(latency_by_order)
 
             venue_stats: Dict[str, Dict[str, Any]] = {}
+            order_exec_usd: Dict[Any, float] = {}
+            order_venue_usd: Dict[Any, Dict[str, float]] = {}
             if order_ids:
                 order_id_set = set(order_ids)
                 if debug:
@@ -854,6 +877,7 @@ def get_pair_venues(
                                 COUNT(*) AS count
                             FROM public.matches
                             WHERE sell_order_id = ANY(%(order_ids)s)
+                              AND status IN (5, 6)
                             GROUP BY seller_liquidity_source
                             UNION ALL
                             SELECT
@@ -862,6 +886,7 @@ def get_pair_venues(
                                 COUNT(*) AS count
                             FROM public.matches
                             WHERE buy_order_id = ANY(%(order_ids)s)
+                              AND status IN (5, 6)
                             GROUP BY buyer_liquidity_source;
                             """,
                             {"order_ids": list(order_id_set)},
@@ -902,8 +927,9 @@ def get_pair_venues(
                             buyer_liquidity_source,
                             filled_value_usd
                         FROM public.matches
-                        WHERE sell_order_id = ANY(%(order_ids)s)
-                           OR buy_order_id = ANY(%(order_ids)s);
+                        WHERE (sell_order_id = ANY(%(order_ids)s)
+                           OR buy_order_id = ANY(%(order_ids)s))
+                          AND status IN (5, 6);
                         """,
                         {"order_ids": list(order_id_set)},
                     )
@@ -914,6 +940,7 @@ def get_pair_venues(
                             order_id = row.get("buy_order_id")
                         else:
                             continue
+                        solver_key = core_order_to_solver.get(order_id)
                         seller_source = row.get("seller_liquidity_source")
                         buyer_source = row.get("buyer_liquidity_source")
                         venue_id = (
@@ -941,6 +968,57 @@ def get_pair_venues(
                         stats["volume_usd"] += float(row.get("filled_value_usd") or 0)
                         stats["match_count"] += 1
                         stats["order_ids"].add(order_id)
+                        if solver_key is not None:
+                            match_usd = float(row.get("filled_value_usd") or 0)
+                            order_exec_usd[solver_key] = order_exec_usd.get(
+                                solver_key, 0.0
+                            ) + match_usd
+                            per_order = order_venue_usd.setdefault(solver_key, {})
+                            per_order[venue_name] = per_order.get(venue_name, 0.0) + match_usd
+
+            venue_alloc_target_usd: Dict[str, float] = {}
+            venue_alloc_gap_usd: Dict[str, float] = {}
+            venue_miss_values: Dict[str, List[float]] = {}
+            venue_orders: Dict[str, set] = {}
+            venue_neg_orders: Dict[str, set] = {}
+            for solver_key, venue_usd_map in order_venue_usd.items():
+                miss_data = order_miss_by_solver.get(solver_key)
+                if not miss_data:
+                    continue
+                exec_out = miss_data.get("exec_out")
+                target_est = miss_data.get("target_est")
+                gap = miss_data.get("gap")
+                miss_pct = miss_data.get("miss_pct")
+                if exec_out is None or exec_out == 0:
+                    continue
+                if target_est is None or target_est == 0:
+                    continue
+                if gap is None:
+                    continue
+                exec_usd_total = order_exec_usd.get(solver_key, 0.0)
+                if exec_usd_total <= 0:
+                    continue
+                if miss_pct is None:
+                    miss_pct = gap / target_est
+                implied_price = exec_usd_total / exec_out
+                target_est_usd = target_est * implied_price
+                gap_usd = gap * implied_price
+                for venue_name, venue_usd in venue_usd_map.items():
+                    if venue_usd <= 0:
+                        continue
+                    share = venue_usd / exec_usd_total
+                    alloc_target = target_est_usd * share
+                    alloc_gap = gap_usd * share
+                    venue_alloc_target_usd[venue_name] = (
+                        venue_alloc_target_usd.get(venue_name, 0.0) + alloc_target
+                    )
+                    venue_alloc_gap_usd[venue_name] = (
+                        venue_alloc_gap_usd.get(venue_name, 0.0) + alloc_gap
+                    )
+                    venue_miss_values.setdefault(venue_name, []).append(miss_pct)
+                    venue_orders.setdefault(venue_name, set()).add(solver_key)
+                    if gap > 0:
+                        venue_neg_orders.setdefault(venue_name, set()).add(solver_key)
 
             results = []
             for stats in venue_stats.values():
@@ -951,17 +1029,32 @@ def get_pair_venues(
                     for order_id in order_id_set
                     if order_id in latency_by_order
                 ]
+                venue_name = stats["venue"]
+                alloc_target = venue_alloc_target_usd.get(venue_name, 0.0)
+                alloc_gap = venue_alloc_gap_usd.get(venue_name, 0.0)
+                miss_values = venue_miss_values.get(venue_name, [])
+                orders_for_venue = venue_orders.get(venue_name, set())
+                neg_for_venue = venue_neg_orders.get(venue_name, set())
+                solver_order_count = len(orders_for_venue)
+                total_orders = solver_order_count
                 results.append(
                     {
                         "venue": stats["venue"],
                         "total_orders": total_orders,
                         "match_count": stats["match_count"],
                         "volume_usd": stats["volume_usd"],
+                        "core_orders": len(stats["order_ids"]),
                         "net_profit_usd": stats["net_profit_usd"],
                         "volume_share": None,
-                        "miss_p90": None,
-                        "miss_w_mean": None,
-                        "neg_rate": None,
+                        "miss_p90": _percentile_cont(miss_values, 0.9)
+                        if miss_values
+                        else None,
+                        "miss_w_mean": (alloc_gap / alloc_target)
+                        if alloc_target > 0
+                        else None,
+                        "neg_rate": (len(neg_for_venue) / len(orders_for_venue))
+                        if orders_for_venue
+                        else None,
                         "p90_latency": _percentile_cont(latencies, 0.9),
                     }
                 )
@@ -992,10 +1085,31 @@ def get_venues_summary(
     limit: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     pools = get_pools()
+    broker_pool = pools["broker_intents"]
     core_pool = pools["the_one_core"]
+    broker_conn = broker_pool.getconn()
     core_conn = core_pool.getconn()
     try:
         try:
+            solver_keys: set[Any] = set()
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT DISTINCT (group_order_id)::bigint AS solver_key
+                    FROM public.enriched_quote_logs
+                    WHERE created_at >= %(start)s
+                      AND created_at < %(end)s
+                      AND status IN (5, 6)
+                      AND group_order_id IS NOT NULL
+                      AND group_order_id::text ~ '^[0-9]+$';
+                    """,
+                    {"start": start, "end": end},
+                )
+                for row in cursor.fetchall():
+                    solver_key = row.get("solver_key")
+                    if solver_key is not None:
+                        solver_keys.add(solver_key)
+
             with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute(
                     """
@@ -1007,7 +1121,8 @@ def get_venues_summary(
                         filled_value_usd
                     FROM public.matches
                     WHERE date >= %(start)s
-                      AND date < %(end)s;
+                      AND date < %(end)s
+                      AND status IN (5, 6);
                     """,
                     {"start": start, "end": end},
                 )
@@ -1016,7 +1131,6 @@ def get_venues_summary(
             if not match_rows:
                 return []
 
-            venue_stats: Dict[str, Dict[str, Any]] = {}
             order_ids: set[Any] = set()
             for row in match_rows:
                 seller_id = row.get("sell_order_id")
@@ -1025,6 +1139,70 @@ def get_venues_summary(
                     order_ids.add(seller_id)
                 if buyer_id is not None:
                     order_ids.add(buyer_id)
+
+            core_order_to_solver: Dict[Any, Any] = {}
+            solver_core_order_ids: set[Any] = set()
+            latency_by_order: Dict[Any, float] = {}
+            eligible_orders: set[Any] = set()
+            if order_ids:
+                if solver_keys:
+                    with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                        cursor.execute(
+                            """
+                            SELECT id, group_id, status_id
+                            FROM public.orders
+                            WHERE id = ANY(%(order_ids)s)
+                              AND status_id IN (5, 6);
+                            """,
+                            {"order_ids": list(order_ids)},
+                        )
+                        for row in cursor.fetchall():
+                            order_id = row.get("id")
+                            if order_id is None:
+                                continue
+                            group_id = row.get("group_id")
+                            solver_key = (
+                                group_id if group_id not in (None, 0) else order_id
+                            )
+                            if solver_key in solver_keys:
+                                core_order_to_solver[order_id] = solver_key
+                                solver_core_order_ids.add(order_id)
+
+                if solver_core_order_ids:
+                    with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                        cursor.execute(
+                            """
+                            SELECT id, status_id, created_at, closed_at
+                            FROM public.orders
+                            WHERE id = ANY(%(order_ids)s)
+                              AND status_id IN (5, 6);
+                            """,
+                            {"order_ids": list(solver_core_order_ids)},
+                        )
+                        for row in cursor.fetchall():
+                            order_id = row.get("id")
+                            if order_id is None:
+                                continue
+                            eligible_orders.add(order_id)
+                            if len(latency_by_order) >= MAX_ORDER_IDS:
+                                continue
+                            created_at = row.get("created_at")
+                            closed_at = row.get("closed_at")
+                            if created_at and closed_at:
+                                latency_by_order[order_id] = (
+                                    (closed_at - created_at).total_seconds() * 1000
+                                )
+
+            venue_stats: Dict[str, Dict[str, Any]] = {}
+            for row in match_rows:
+                seller_id = row.get("sell_order_id")
+                buyer_id = row.get("buy_order_id")
+                seller_in_solver = (
+                    seller_id is not None and seller_id in solver_core_order_ids
+                )
+                buyer_in_solver = buyer_id is not None and buyer_id in solver_core_order_ids
+                if not seller_in_solver and not buyer_in_solver:
+                    continue
                 seller_source = row.get("seller_liquidity_source")
                 buyer_source = row.get("buyer_liquidity_source")
                 venue_id = seller_source if seller_source not in (None, 0) else None
@@ -1048,47 +1226,29 @@ def get_venues_summary(
                 )
                 stats["volume_usd"] += float(row.get("filled_value_usd") or 0)
                 stats["match_count"] += 1
-                if seller_id is not None:
+                if seller_in_solver:
                     stats["order_ids"].add(seller_id)
-                if buyer_id is not None:
+                if buyer_in_solver:
                     stats["order_ids"].add(buyer_id)
 
-            latency_by_order: Dict[Any, float] = {}
-            eligible_orders: set[Any] = set()
-            if order_ids:
-                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                    cursor.execute(
-                        """
-                        SELECT id, status_id, created_at, closed_at
-                        FROM public.orders
-                        WHERE id = ANY(%(order_ids)s)
-                          AND status_id IN (5, 6);
-                        """,
-                        {"order_ids": list(order_ids)},
-                    )
-                    for row in cursor.fetchall():
-                        order_id = row.get("id")
-                        if order_id is None:
-                            continue
-                        eligible_orders.add(order_id)
-                        if len(latency_by_order) >= MAX_ORDER_IDS:
-                            continue
-                        created_at = row.get("created_at")
-                        closed_at = row.get("closed_at")
-                        if created_at and closed_at:
-                            latency_by_order[order_id] = (
-                                (closed_at - created_at).total_seconds() * 1000
-                            )
+            venue_solver_orders: Dict[str, set] = {}
+            for stats in venue_stats.values():
+                venue_name = stats["venue"]
+                for order_id in stats["order_ids"]:
+                    solver_key = core_order_to_solver.get(order_id)
+                    if solver_key is None:
+                        continue
+                    venue_solver_orders.setdefault(venue_name, set()).add(solver_key)
 
             results = []
             for stats in venue_stats.values():
                 order_id_set = stats["order_ids"] & eligible_orders
-                total_orders = len(order_id_set)
                 latencies = [
                     latency_by_order[order_id]
                     for order_id in order_id_set
                     if order_id in latency_by_order
                 ]
+                total_orders = len(venue_solver_orders.get(stats["venue"], set()))
                 results.append(
                     {
                         "venue": stats["venue"],
@@ -1119,6 +1279,7 @@ def get_venues_summary(
             traceback.print_exc()
             raise
     finally:
+        broker_pool.putconn(broker_conn)
         core_pool.putconn(core_conn)
 
 

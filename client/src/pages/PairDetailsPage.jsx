@@ -420,7 +420,18 @@ export function PairDetailsPage() {
                 <TableHeader>
                   <TableRow className="border-border/60">
                     <TableHead>Venue</TableHead>
-                    <TableHead>Orders</TableHead>
+                    <TableHead>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                            Orders
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                          Unique solver orders (group_order_id) associated with this venue in the selected period.
+                        </TooltipContent>
+                      </Tooltip>
+                    </TableHead>
                     <TableHead>Matches</TableHead>
                     <TableHead>Volume</TableHead>
                     <TableHead>Share</TableHead>
