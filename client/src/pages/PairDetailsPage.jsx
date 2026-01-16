@@ -77,6 +77,48 @@ const formatAmountStrict = (value) => {
   return strictAmountFormatter.format(Number(value))
 }
 
+const normalizeDecimalString = (value) => {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      return trimmed
+    }
+  }
+  const num = Number(value)
+  if (Number.isNaN(num)) return null
+  const fixed = num.toFixed(18)
+  return fixed.replace(/\.?0+$/, '')
+}
+
+const formatUnfilledTrunc = (value) => {
+  const full =
+    value === null || value === undefined ? '—' : typeof value === 'string' ? value : String(value)
+  const normalized = normalizeDecimalString(value)
+  if (!normalized) {
+    return { display: '—', full }
+  }
+  const negative = normalized.startsWith('-')
+  const unsigned = negative ? normalized.slice(1) : normalized
+  const [whole, frac = ''] = unsigned.split('.')
+  if (!frac.length) {
+    return { display: negative ? `-${whole}` : whole, full }
+  }
+  const display = (() => {
+    if (whole !== '0') {
+      const trunc = frac.slice(0, 2)
+      return trunc ? `${whole}.${trunc}` : whole
+    }
+    const firstNonZero = frac.search(/[1-9]/)
+    if (firstNonZero === -1) {
+      return '0'
+    }
+    const end = Math.min(firstNonZero + 2, frac.length)
+    return `0.${frac.slice(0, end)}`
+  })()
+  return { display: negative ? `-${display}` : display, full }
+}
+
 const KpiCard = ({ title, value, tooltip }) => (
   <Tooltip>
     <TooltipTrigger asChild>
@@ -279,6 +321,8 @@ export function PairDetailsPage() {
           return order.venue || order.venue_id || null
         case 'exec_out':
           return toNumber(order.exec_out)
+        case 'unfilled':
+          return toNumber(order.unfilled)
         case 'miss_pct':
           return toNumber(order.miss_pct)
         case 'fee':
@@ -539,6 +583,14 @@ export function PairDetailsPage() {
                   </TableHead>
                   <TableHead>
                     <SortableHeader
+                      label="Unfilled"
+                      sortKey="unfilled"
+                      onSort={handleSort}
+                      sortIcon={sortIcon}
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
                       label="Miss %"
                       sortKey="miss_pct"
                       onSort={handleSort}
@@ -628,6 +680,19 @@ export function PairDetailsPage() {
                               Fact: {formatAmountStrict(order.exec_out)}
                             </span>
                           </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground font-mono">
+                          {(() => {
+                            const { display, full } = formatUnfilledTrunc(order.unfilled)
+                            return (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span>{display}</span>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-xs">{full}</TooltipContent>
+                              </Tooltip>
+                            )
+                          })()}
                         </TableCell>
                         <TableCell
                           className={cn(

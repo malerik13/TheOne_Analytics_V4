@@ -390,3 +390,70 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - **Logic**: All navigation links use `searchParams.toString()` to ensure date ranges and compare modes are preserved when moving between pages.
     - **Styling**: Integrated Shadcn `Button` and Lucide icons (`Home`, `ChevronRight`, `ChevronLeft`).
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Compare KPI Totals A+B]
+**Goal**: Fix compare mode KPIs showing only period B totals.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Sum total volume, net profit, and order counts across period A + period B in compare mode; averages/anomalies remain period B.
+- **How to verify**:
+    - Compare mode: Total Orders/Volume/Net Profit = A + B.
+    - Single-period mode unchanged.
+    - Pair deltas remain B − A.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Compare Anomalies Union]
+**Goal**: Prevent anomalies from disappearing in compare mode.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Compute anomaly flag as (period B OR period A) in compare mode and union anomaly reasons for display/filtering.
+- **How to verify**:
+    - Single period 2026-01-10..2026-01-12 → anomalies count matches list.
+    - Compare mode A=2026-01-10..2026-01-12, B=2026-01-10..2026-01-15 → anomalies reflect A OR B.
+    - "Anomalies only" filter matches KPI count in compare mode.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Net Profit Sorting Fix]
+**Goal**: Ensure Net Profit sorting is numeric and matches displayed values.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Normalized `sortProfit` to a numeric value (NaN -> null) using the current period value.
+- **How to verify**:
+    - Click Net Profit header in Overview Pairs Grid: negative values sort correctly.
+    - Missing/NaN net profit rows stay at the bottom.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [PairDetails Exec Fact Fix]
+**Goal**: Align Execution/Fact with the canonical exec_out definition (asset_out units).
+- **Changes**:
+    - `server/services/analytics.py`: In order drilldown + order detail broker SQL, compute exec_out from `FilledAmount` (asset_out), not `FilledValue`.
+- **How to verify**:
+    - Open Pair Details for a known pair; Est and Fact are now in the same units and no longer show USD-like magnitudes.
+    - Order Details "Fact" aligns with Pair Details order row.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Orders Venue Side Fix]
+**Goal**: Resolve venue correctly when our order is on the buy/sell side.
+- **Changes**:
+    - `server/services/analytics.py`: In `/api/v4/orders`, pick venue source from seller when order_id == buy_order_id, else from buyer when order_id == sell_order_id.
+- **How to verify**:
+    - `GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` → order `105091` returns `venue` not `Unknown`.
+    - If match side has `liquidity_source=0`, venue remains `Unknown` (expected).
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [ASK Exec Out Sanity]
+**Goal**: Validate exec_out units for ASK orders and fix regression if needed.
+- **Check**:
+    - Example (ASK): `group_order_id=9733`, asset_out=USDT, `FilledAmount=0.0024`, `FilledValue=2.1470`.
+    - With `To == asset_out`, `FilledValue` matches expected out magnitude; `FilledAmount` does not.
+- **Change**:
+    - `server/services/analytics.py`: Restored BID/ASK switch for exec_out in order drilldown + order detail.
+- **How to verify**:
+    - Pair Details and Order Details show Fact aligned with est/out units for ASK and BID.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [PairDetails Unfilled Column]
+**Goal**: Surface unfilled amounts in Pair Details with safe truncation.
+- **Changes**:
+    - `client/src/pages/PairDetailsPage.jsx`: Added Unfilled column with truncation rules and tooltip for full raw value.
+- **How to verify**:
+    - Pair Details Orders table shows Unfilled; hover reveals full raw value.
+    - Spot-check truncation: 0.000568739 -> 0.00056, 0.562342 -> 0.56, 0.056234 -> 0.056.
+- **Status**: Implemented.

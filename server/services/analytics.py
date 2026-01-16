@@ -1442,8 +1442,11 @@ def get_pair_orders(
                     with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                         cursor.execute(
                             """
-                            SELECT sell_order_id, buy_order_id, 
-                                   COALESCE(buyer_liquidity_source, seller_liquidity_source) AS liquidity_source
+                            SELECT
+                                sell_order_id,
+                                buy_order_id,
+                                seller_liquidity_source,
+                                buyer_liquidity_source
                             FROM public.matches
                             WHERE sell_order_id = ANY(%(order_ids)s)
                                OR buy_order_id = ANY(%(order_ids)s);
@@ -1452,16 +1455,25 @@ def get_pair_orders(
                         )
                         venue_names: Dict[Any, List[str]] = {}
                         for row in cursor.fetchall():
-                            order_id = (
-                                row["sell_order_id"]
-                                if row["sell_order_id"] in order_to_match
-                                else row["buy_order_id"]
-                            )
+                            sell_order_id = row.get("sell_order_id")
+                            buy_order_id = row.get("buy_order_id")
+                            if sell_order_id in order_to_match:
+                                order_id = sell_order_id
+                            elif buy_order_id in order_to_match:
+                                order_id = buy_order_id
+                            else:
+                                continue
                             match_id = order_to_match.get(order_id)
                             if match_id is None:
                                 continue
-                            venue_id = row.get("liquidity_source")
-                            venue_name = ORDER_VENUE_MAP.get(venue_id, "Unknown")
+                            if order_id == buy_order_id:
+                                venue_id = row.get("seller_liquidity_source")
+                            else:
+                                venue_id = row.get("buyer_liquidity_source")
+                            if venue_id in (None, 0):
+                                venue_name = "Unknown"
+                            else:
+                                venue_name = ORDER_VENUE_MAP.get(venue_id, "Unknown")
                             names = venue_names.setdefault(match_id, [])
                             if venue_name not in names:
                                 names.append(venue_name)

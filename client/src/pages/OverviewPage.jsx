@@ -236,40 +236,49 @@ export function OverviewPage() {
     let marketOrders = 0
     let limitOrders = 0
 
-    pairs.forEach((pair) => {
-      const current = isCompareMode ? (pair.period_b || {}) : (pair.period_a || {})
-      const volume = Number(current.volume_usd)
+    const addTotals = (row) => {
+      if (!row) return
+      const volume = Number(row.volume_usd)
       if (!Number.isNaN(volume)) {
         totalVol += volume
         volCount += 1
       }
-      const netProfit = Number(current.net_profit_usd)
+      const netProfit = Number(row.net_profit_usd)
       if (!Number.isNaN(netProfit)) {
         totalNetProfit += netProfit
         profitCount += 1
       }
+      const orders = Number(row.total_orders)
+      if (!Number.isNaN(orders)) {
+        totalOrders += orders
+      }
+      const market = Number(row.market_orders)
+      if (!Number.isNaN(market)) {
+        marketOrders += market
+      }
+      const limit = Number(row.limit_orders)
+      if (!Number.isNaN(limit)) {
+        limitOrders += limit
+      }
+    }
+
+    pairs.forEach((pair) => {
+      const current = isCompareMode ? (pair.period_b || {}) : (pair.period_a || {})
+      const base = isCompareMode ? (pair.period_a || {}) : null
+
+      addTotals(current)
+      if (isCompareMode) {
+        addTotals(base)
+      }
+
       const latency = Number(current.p90_latency)
       if (!Number.isNaN(latency)) {
         latencySum += latency
         latencyCount += 1
       }
-      const isAnomaly = Boolean(current?.is_anomaly)
+      const isAnomaly = Boolean(current?.is_anomaly) || Boolean(base?.is_anomaly)
       if (isAnomaly) {
         anomalyCount += 1
-      }
-
-      // Count orders
-      const orders = Number(current.total_orders)
-      if (!Number.isNaN(orders)) {
-        totalOrders += orders
-      }
-      const market = Number(current.market_orders)
-      if (!Number.isNaN(market)) {
-        marketOrders += market
-      }
-      const limit = Number(current.limit_orders)
-      if (!Number.isNaN(limit)) {
-        limitOrders += limit
       }
     })
 
@@ -343,11 +352,21 @@ export function OverviewPage() {
       const displayLatencyDelta = isCompareMode
         ? getDeltaDisplay('p90_latency', base.p90_latency, current.p90_latency)
         : null
+      const profitValue = Number(current.net_profit_usd)
+      const sortProfit = Number.isNaN(profitValue) ? null : profitValue
 
-      const isAnomaly = Boolean(current?.is_anomaly)
-      const anomalyReasons = Array.isArray(current?.anomaly_reasons)
+      const currentAnomaly = Boolean(current?.is_anomaly)
+      const baseAnomaly = isCompareMode ? Boolean(base?.is_anomaly) : false
+      const isAnomaly = currentAnomaly || baseAnomaly
+      const currentReasons = Array.isArray(current?.anomaly_reasons)
         ? current.anomaly_reasons
         : []
+      const baseReasons = isCompareMode && Array.isArray(base?.anomaly_reasons)
+        ? base.anomaly_reasons
+        : []
+      const anomalyReasons = isCompareMode
+        ? Array.from(new Set([...currentReasons, ...baseReasons]))
+        : currentReasons
 
       return {
         ...pair,
@@ -371,7 +390,7 @@ export function OverviewPage() {
         sortP90: displayP90,
         sortWMean: displayWMean,
         sortLatency: displayLatency ?? null,
-        sortProfit: current.net_profit_usd ?? null,
+        sortProfit,
         sortStatusDelta: displayWMeanDelta,
         sortRecFee: current.recommended_fee ?? null,
         sortDomVenue: current.dominant_venue ?? 'UNKNOWN',
