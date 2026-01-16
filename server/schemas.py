@@ -55,6 +55,10 @@ class PairMetrics(BaseModel):
     recommended_fee: Optional[Decimal] = None
     is_anomaly: Optional[bool] = None
     anomaly_reasons: Optional[List[str]] = None
+    dominant_venue: Optional[str] = None
+    dominant_venue_share: Optional[Decimal] = None
+    total_match_volume_usd: Optional[Decimal] = None
+    dominant_venue_volume_usd: Optional[Decimal] = None
 
 
 class PairDelta(BaseModel):
@@ -65,6 +69,7 @@ class PairDelta(BaseModel):
     miss_w_mean: Optional[Decimal] = None
     p90_latency: Optional[float] = None
     total_orders: Optional[int] = None
+    dominant_venue_share: Optional[Decimal] = None
 
 
 class PairRecord(BaseModel):

@@ -374,6 +374,8 @@ export function OverviewPage() {
         sortProfit: current.net_profit_usd ?? null,
         sortStatusDelta: displayWMeanDelta,
         sortRecFee: current.recommended_fee ?? null,
+        sortDomVenue: current.dominant_venue ?? 'UNKNOWN',
+        sortVenueShare: current.dominant_venue_share ?? null,
       }
     })
 

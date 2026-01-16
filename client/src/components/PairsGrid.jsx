@@ -125,6 +125,27 @@ export function PairsGrid({
     ? safePairs.filter((pair) => pair?.is_anomaly)
     : safePairs
 
+  const formatShare = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return '—'
+    }
+    return `${(Number(value) * 100).toFixed(1)}%`
+  }
+
+  const formatShareDelta = (baseValue, currentValue) => {
+    if (baseValue === null || baseValue === undefined || currentValue === null || currentValue === undefined) {
+      return '(—)'
+    }
+    const base = Number(baseValue)
+    const current = Number(currentValue)
+    if (Number.isNaN(base) || Number.isNaN(current)) {
+      return '(—)'
+    }
+    const delta = current - base
+    const sign = delta > 0 ? '+' : delta < 0 ? '-' : ''
+    return `(${sign}${formatShare(Math.abs(delta))})`
+  }
+
   const signedTone = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
       return 'text-muted-foreground'
@@ -139,6 +160,8 @@ export function PairsGrid({
     if (visiblePairs.length === 0) return
     const headers = [
       'PAIR',
+      'DOM VENUE',
+      'VENUE SHARE',
       'ORDERS',
       'VOL ($)',
       'NET PROFIT ($)',
@@ -150,6 +173,7 @@ export function PairsGrid({
     ]
     if (isCompareMode) {
       headers.splice(headers.indexOf('P90 LATENCY') + 1, 0, 'P90 LATENCY Δ')
+      headers.splice(headers.indexOf('REC. FEE'), 0, 'VENUE SHARE Δ')
     }
     const rows = visiblePairs.map((pair) => {
       const current = pair?.current ?? pair?.period_a ?? {}
@@ -157,11 +181,15 @@ export function PairsGrid({
       const assetIn = pair?.asset_in ?? '—'
       const assetOut = pair?.asset_out ?? '—'
       const pairLabel = `${assetIn} -> ${assetOut}`
+      const dominantVenue = current?.dominant_venue ?? 'UNKNOWN'
+      const venueShare = formatShare(current?.dominant_venue_share)
       const displayP90 = pair?.displayP90
       const displayWMean = pair?.displayWMean
       const latencyValue = formatMetric('p90_latency', current?.p90_latency)
       const row = [
         pairLabel,
+        dominantVenue,
+        venueShare,
         formatNumber(current?.total_orders),
         formatMetric('volume_usd', current?.volume_usd),
         formatMetric('net_profit_usd', current?.net_profit_usd),
@@ -172,6 +200,7 @@ export function PairsGrid({
       ]
       if (isCompareMode) {
         row.push(formatDeltaDisplay('p90_latency', base?.p90_latency, current?.p90_latency))
+        row.push(formatShareDelta(base?.dominant_venue_share, current?.dominant_venue_share))
       }
       row.push(formatPercent(pair?.recommended_fee))
       return row
@@ -250,6 +279,24 @@ export function PairsGrid({
                   )}
                   <TableHead>
                     <SortableHeader
+                      label="Dom Venue"
+                      sortKey="sortDomVenue"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="Venue with the highest match volume (USD) for this pair in the selected period. Computed from the_one_core.matches.filled_value_usd; venue derived from liquidity_source (0/NULL → UNKNOWN)."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
+                      label="Share"
+                      sortKey="sortVenueShare"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="Share of total match volume (USD) contributed by the dominant venue: dominant_volume_usd / total_volume_usd. In Compare: Δ = Period B − Period A."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
                       label="Orders"
                       sortKey="sortOrders"
                       onSort={onSort}
@@ -324,7 +371,7 @@ export function PairsGrid({
                 {loading
                   ? Array.from({ length: 6 }).map((_, index) => (
                     <TableRow key={`skeleton-${index}`} className="border-border/60">
-                      <TableCell colSpan={isCompareMode ? 10 : 9}>
+                      <TableCell colSpan={isCompareMode ? 12 : 11}>
                         <div className="flex items-center gap-3">
                           <Skeleton className="h-8 w-8 rounded-full" />
                           <Skeleton className="h-4 w-[200px]" />
@@ -438,6 +485,22 @@ export function PairsGrid({
                             </Badge>
                           </TableCell>
                         )}
+                        <TableCell className="text-sm text-foreground">
+                          {current?.dominant_venue ?? 'UNKNOWN'}
+                        </TableCell>
+                        <TableCell className="text-sm text-foreground">
+                          <div className="flex flex-col">
+                            <span>{formatShare(current?.dominant_venue_share)}</span>
+                            {isCompareMode && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatShareDelta(
+                                  base?.dominant_venue_share,
+                                  current?.dominant_venue_share
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell title={ordersTitle}>
                           <div className="flex flex-col">
                             <span className="text-sm text-foreground">

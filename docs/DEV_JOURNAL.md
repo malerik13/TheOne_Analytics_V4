@@ -10,6 +10,21 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 
 ---
 
+## 2026-01-15 [Codex] [Pairs Dominant Venue]
+**Goal**: Add dominant venue + share on pairs grid without N+1 calls.
+- **Changes**:
+    - `server/services/analytics.py`: Added core SQL for match-volume dominance per pair and mapped venue + share into pair rows.
+    - `server/schemas.py`: Added dominant venue fields and share to pair metrics + delta.
+    - `server/main.py`: Added compare delta for dominant_venue_share.
+    - `client/src/components/PairsGrid.jsx`: Added Dom Venue and Share columns + CSV export fields.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Dominant Venue Meta Contract]
+**Goal**: Document dominant venue + share semantics in /api/v4/pairs meta.
+- **Changes**:
+    - `server/main.py`: Added dominant_venue_definition and dominant_venue_share_definition to meta.
+- **Status**: Implemented.
+
 ## 2026-01-15 [Codex] [Venues Summary Overview]
 **Goal**: Add venues summary endpoints and Overview table with compare latency delta.
 - **Changes**:

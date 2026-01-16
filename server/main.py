@@ -92,6 +92,14 @@ def _merge_pair_metrics(
                     "total_orders": (cur["total_orders"] - base["total_orders"])
                     if cur and base
                     else None,
+                    "dominant_venue_share": (
+                        cur["dominant_venue_share"] - base["dominant_venue_share"]
+                    )
+                    if cur
+                    and base
+                    and cur.get("dominant_venue_share") is not None
+                    and base.get("dominant_venue_share") is not None
+                    else None,
                 },
             }
         )
@@ -177,6 +185,20 @@ def get_pairs(
             "gross_est_adj = hr_est_amount_out * filled_ratio"
         ),
     }
+    dominant_venue_definition = {
+        "id": "dominant_venue_v1",
+        "source": "the_one_core.matches.filled_value_usd",
+        "venue_id_rule": (
+            "COALESCE(NULLIF(seller_liquidity_source,0), NULLIF(buyer_liquidity_source,0), 0); "
+            "map 0/NULL to UNKNOWN"
+        ),
+        "note": "Computed per pair per period; uses match volume aggregation.",
+    }
+    dominant_venue_share_definition = {
+        "id": "dominant_venue_share_v1",
+        "formula": "dominant_volume_usd / total_match_volume_usd",
+        "note": "Compare delta uses baseline_contract (Period B - Period A).",
+    }
     latency_definition = {
         "id": "latency_v0",
         "start": "the_one_core.orders.created_at",
@@ -196,6 +218,8 @@ def get_pairs(
             "baseline_contract": baseline_contract,
             "filled_ratio_definition": filled_ratio_definition,
             "latency_definition": latency_definition,
+            "dominant_venue_definition": dominant_venue_definition,
+            "dominant_venue_share_definition": dominant_venue_share_definition,
         },
     }
 

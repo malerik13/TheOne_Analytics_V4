@@ -194,6 +194,119 @@ LEFT JOIN public.orders o
 GROUP BY pm.asset_in, pm.asset_out;
 """
 
+_SQL_CORE_PAIR_VENUE_DOMINANCE = f"""
+WITH pair_map AS (
+    SELECT *
+    FROM unnest(
+        %(group_ids)s::bigint[],
+        %(asset_ins)s::text[],
+        %(asset_outs)s::text[]
+    ) AS pm(group_id, asset_in, asset_out)
+),
+order_map AS (
+    SELECT
+        o.id AS order_id,
+        pm.asset_in,
+        pm.asset_out
+    FROM pair_map pm
+    JOIN public.orders o
+        ON (
+            (
+                o.group_id != 0
+                AND o.group_id = pm.group_id
+            )
+            OR (
+                o.group_id = 0
+                AND o.id = pm.group_id
+            )
+        )
+    WHERE o.created_at >= %(start)s
+      AND o.created_at < %(end)s
+      AND o.status_id IN ({_PARTIAL_FILLED_ORDER_STATUS_ID}, {_FILLED_ORDER_STATUS_ID})
+),
+match_links_raw AS (
+    SELECT
+        m.id AS match_id,
+        om.asset_in,
+        om.asset_out,
+        m.seller_liquidity_source,
+        m.buyer_liquidity_source,
+        m.filled_value_usd,
+        1 AS priority
+    FROM public.matches m
+    JOIN order_map om
+        ON m.sell_order_id = om.order_id
+    WHERE m.date >= %(start)s
+      AND m.date < %(end)s
+    UNION ALL
+    SELECT
+        m.id AS match_id,
+        om.asset_in,
+        om.asset_out,
+        m.seller_liquidity_source,
+        m.buyer_liquidity_source,
+        m.filled_value_usd,
+        2 AS priority
+    FROM public.matches m
+    JOIN order_map om
+        ON m.buy_order_id = om.order_id
+    WHERE m.date >= %(start)s
+      AND m.date < %(end)s
+),
+match_links AS (
+    SELECT DISTINCT ON (match_id)
+        match_id,
+        asset_in,
+        asset_out,
+        seller_liquidity_source,
+        buyer_liquidity_source,
+        filled_value_usd
+    FROM match_links_raw
+    ORDER BY match_id, priority
+),
+venue_volumes AS (
+    SELECT
+        asset_in,
+        asset_out,
+        COALESCE(NULLIF(seller_liquidity_source, 0), NULLIF(buyer_liquidity_source, 0), 0)
+            AS venue_id,
+        SUM(COALESCE(filled_value_usd, 0)) AS venue_volume_usd
+    FROM match_links
+    GROUP BY asset_in, asset_out, venue_id
+),
+pair_totals AS (
+    SELECT
+        asset_in,
+        asset_out,
+        SUM(venue_volume_usd) AS total_match_volume_usd
+    FROM venue_volumes
+    GROUP BY asset_in, asset_out
+),
+dominant AS (
+    SELECT
+        asset_in,
+        asset_out,
+        venue_id,
+        venue_volume_usd,
+        ROW_NUMBER() OVER (
+            PARTITION BY asset_in, asset_out
+            ORDER BY venue_volume_usd DESC, venue_id
+        ) AS rn
+    FROM venue_volumes
+)
+SELECT
+    pt.asset_in,
+    pt.asset_out,
+    pt.total_match_volume_usd,
+    d.venue_id AS dominant_venue_id,
+    d.venue_volume_usd AS dominant_venue_volume_usd
+FROM pair_totals pt
+LEFT JOIN dominant d
+    ON d.asset_in = pt.asset_in
+   AND d.asset_out = pt.asset_out
+   AND d.rn = 1;
+"""
+
 
 _SQL_ORDER_DRILLDOWN = """
 WITH base AS (
@@ -487,6 +600,7 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
             asset_outs = [row["asset_out"] for row in pair_rows]
 
             core_stats_by_pair: Dict[tuple, Dict[str, Any]] = {}
+            core_venue_by_pair: Dict[tuple, Dict[str, Any]] = {}
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                     cursor.execute(
@@ -510,6 +624,39 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                             if row["p90_latency"] is not None
                             else None,
                         }
+                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        _SQL_CORE_PAIR_VENUE_DOMINANCE,
+                        {
+                            "start": start,
+                            "end": end,
+                            "group_ids": group_ids,
+                            "asset_ins": asset_ins,
+                            "asset_outs": asset_outs,
+                        },
+                    )
+                    for row in cursor.fetchall():
+                        key = (row["asset_in"], row["asset_out"])
+                        total_volume = float(row.get("total_match_volume_usd") or 0)
+                        dominant_volume = float(
+                            row.get("dominant_venue_volume_usd") or 0
+                        )
+                        venue_id = row.get("dominant_venue_id")
+                        if venue_id in (None, 0):
+                            venue_name = "UNKNOWN"
+                        else:
+                            venue_name = VENUE_MAP.get(venue_id, "UNKNOWN")
+                            if venue_name == "UNDEFINED":
+                                venue_name = "UNKNOWN"
+                        share = (
+                            dominant_volume / total_volume if total_volume > 0 else None
+                        )
+                        core_venue_by_pair[key] = {
+                            "dominant_venue": venue_name,
+                            "dominant_venue_share": share,
+                            "total_match_volume_usd": total_volume,
+                            "dominant_venue_volume_usd": dominant_volume,
+                        }
 
             for row in metrics_rows:
                 key = (row["asset_in"], row["asset_out"])
@@ -523,11 +670,26 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                         "p90_latency": None,
                     },
                 )
+                venue_stats = core_venue_by_pair.get(
+                    key,
+                    {
+                        "dominant_venue": "UNKNOWN",
+                        "dominant_venue_share": None,
+                        "total_match_volume_usd": 0.0,
+                        "dominant_venue_volume_usd": 0.0,
+                    },
+                )
                 row["volume_usd"] = st["volume_usd"]
                 row["total_fees"] = st["total_fees"]
                 row["market_orders"] = st["market_orders"]
                 row["limit_orders"] = st["limit_orders"]
                 row["p90_latency"] = st["p90_latency"]
+                row["dominant_venue"] = venue_stats["dominant_venue"]
+                row["dominant_venue_share"] = venue_stats["dominant_venue_share"]
+                row["total_match_volume_usd"] = venue_stats["total_match_volume_usd"]
+                row["dominant_venue_volume_usd"] = venue_stats[
+                    "dominant_venue_volume_usd"
+                ]
                 
                 # Net Profit Calculation
                 # Strategy: Infer price from core volume_usd / total_exec_amount
