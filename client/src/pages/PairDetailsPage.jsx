@@ -40,9 +40,14 @@ const readDateParam = (params, key, fallback) => {
 const toStart = (dateStr) => new Date(`${dateStr}T00:00:00Z`)
 const toEndExclusive = (dateStr) => addDays(new Date(`${dateStr}T00:00:00Z`), 1)
 
-const formatPercent = (value) => {
+const formatFractionToPercent = (value) => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return `${(Number(value) * 100).toFixed(2)}%`
+}
+
+const formatPercentValue = (value, digits = 2) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return `${Number(value).toFixed(digits)}%`
 }
 
 const formatTime = (iso) => {
@@ -325,8 +330,8 @@ export function PairDetailsPage() {
           return toNumber(order.unfilled)
         case 'miss_pct':
           return toNumber(order.miss_pct)
-        case 'fee':
-          return toNumber(order.fee ?? order.fee_usd)
+        case 'solver_fee_pct':
+          return toNumber(order.solver_fee_pct)
         case 'latency_ms':
           return toNumber(order.latency_ms)
         default:
@@ -431,7 +436,7 @@ export function PairDetailsPage() {
           />
           <KpiCard
             title="Avg Miss %"
-            value={formatPercent(summary.avgSlippage)}
+            value={formatFractionToPercent(summary.avgSlippage)}
             tooltip="(Target - Fact) / Target"
           />
           <KpiCard
@@ -501,7 +506,7 @@ export function PairDetailsPage() {
                         {formatMetric('volume_usd', venue.volume_usd)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
-                        {formatPercent(venue.volume_share)}
+                        {formatFractionToPercent(venue.volume_share)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
                         {formatMetric('miss_w_mean', venue.miss_w_mean)}
@@ -599,8 +604,8 @@ export function PairDetailsPage() {
                   </TableHead>
                   <TableHead>
                     <SortableHeader
-                      label="Fee ($)"
-                      sortKey="fee"
+                      label="Fee (%)"
+                      sortKey="solver_fee_pct"
                       onSort={handleSort}
                       sortIcon={sortIcon}
                     />
@@ -700,17 +705,36 @@ export function PairDetailsPage() {
                             missBad ? 'text-destructive font-semibold' : 'text-foreground'
                           )}
                         >
-                          {formatPercent(order.miss_pct)}
+                          {formatFractionToPercent(order.miss_pct)}
                         </TableCell>
                         <TableCell
                           className={cn(
                             'text-sm',
-                            order.fee != null || order.fee_usd != null
+                            order.solver_fee_pct != null
                               ? 'text-foreground'
                               : 'text-muted-foreground'
                           )}
                         >
-                          {formatCurrency(order.fee ?? order.fee_usd)}
+                          {(() => {
+                            const pctRaw =
+                              order.solver_fee_pct == null ? '—' : String(order.solver_fee_pct)
+                            const pctFormatted = formatPercentValue(order.solver_fee_pct, 4)
+                            const outFull = order.solver_fee_out ?? '—'
+                            const grossFull = order.gross_est_out ?? '—'
+                            return (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span>{formatPercentValue(order.solver_fee_pct)}</span>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-xs space-y-1">
+                                  <div>Fee % (formatted): {pctFormatted}</div>
+                                  <div>Fee % (raw): {pctRaw}</div>
+                                  <div>Fee Out: {outFull}</div>
+                                  <div>Gross Est: {grossFull}</div>
+                                </TooltipContent>
+                              </Tooltip>
+                            )
+                          })()}
                         </TableCell>
                         <TableCell
                           className={cn(

@@ -1,4 +1,5 @@
 import math
+from decimal import Decimal, InvalidOperation
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -321,6 +322,17 @@ WITH base AS (
         e.updated_at,
         (e.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
         (e.quote_log_data->>'hr_amount_out')::numeric AS promise,
+        COALESCE(
+            (e.quote_log_data #>> '{estimate_res,est_amount_out}'),
+            (e.quote_log_data #>> '{estimate_res,hr_est_amount_out}'),
+            (e.quote_log_data #>> '{estimate_res,estimate}'),
+            (e.quote_log_data->>'hr_est_amount_out')
+        )::numeric AS gross_est_out,
+        COALESCE(
+            (e.quote_log_data->>'est_amount_out'),
+            (e.quote_log_data->>'hr_amount_out')
+        )::numeric AS user_est_out,
+        (e.quote_log_data->>'hr_fee')::numeric AS solver_fee_out,
         e.orders_data
     FROM public.enriched_quote_logs e
     WHERE e.created_at >= %(start)s
@@ -339,6 +351,9 @@ expanded AS (
         b.updated_at,
         b.raw_est,
         b.promise,
+        b.gross_est_out,
+        b.user_est_out,
+        b.solver_fee_out,
         jsonb_array_elements(b.orders_data) AS od
     FROM base b
 ),
@@ -352,11 +367,14 @@ input_leg AS (
         updated_at,
         raw_est,
         promise,
+        gross_est_out,
+        user_est_out,
+        solver_fee_out,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY order_id, status, asset_in, asset_out, created_at, updated_at, raw_est, promise
+    GROUP BY order_id, status, asset_in, asset_out, created_at, updated_at, raw_est, promise, gross_est_out, user_est_out, solver_fee_out
 ),
 output_leg AS (
     SELECT
@@ -379,6 +397,9 @@ calc AS (
         i.updated_at,
         i.raw_est,
         i.promise,
+        i.gross_est_out,
+        i.user_est_out,
+        i.solver_fee_out,
         i.unfilled,
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
@@ -398,6 +419,9 @@ SELECT
     c.updated_at,
     c.raw_est,
     c.exec_out,
+    c.gross_est_out,
+    c.user_est_out,
+    c.solver_fee_out,
     c.unfilled,
     c.target_est,
     (c.target_est - c.exec_out) AS gap,
@@ -512,6 +536,14 @@ WITH base AS (
         eql.updated_at,
         (eql.quote_log_data->>'hr_est_amount_out')::numeric AS user_net_promise,
         (eql.quote_log_data->>'hr_amount_out')::numeric AS hr_amount_out,
+        COALESCE(
+            (eql.quote_log_data #>> '{estimate_res,est_amount_out}'),
+            (eql.quote_log_data #>> '{estimate_res,hr_est_amount_out}'),
+            (eql.quote_log_data #>> '{estimate_res,estimate}'),
+            (eql.quote_log_data->>'hr_est_amount_out')
+        )::numeric AS gross_est_out,
+        (eql.quote_log_data->>'est_amount_out')::numeric AS user_est_out,
+        (eql.quote_log_data->>'hr_fee')::numeric AS solver_fee_out,
         eql.orders_data
     FROM public.enriched_quote_logs eql
     WHERE eql.group_order_id = %(order_id)s
@@ -529,6 +561,9 @@ expanded AS (
         b.updated_at,
         b.user_net_promise,
         b.hr_amount_out,
+        b.gross_est_out,
+        b.user_est_out,
+        b.solver_fee_out,
         jsonb_array_elements(b.orders_data) AS od
     FROM base b
 ),
@@ -543,11 +578,14 @@ input_leg AS (
         updated_at,
         user_net_promise,
         hr_amount_out,
+        gross_est_out,
+        user_est_out,
+        solver_fee_out,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY log_id, group_order_id, asset_in, asset_out, status, created_at, updated_at, user_net_promise, hr_amount_out
+    GROUP BY log_id, group_order_id, asset_in, asset_out, status, created_at, updated_at, user_net_promise, hr_amount_out, gross_est_out, user_est_out, solver_fee_out
 ),
 output_leg AS (
     SELECT
@@ -569,6 +607,9 @@ SELECT
     i.created_at,
     i.updated_at,
     i.user_net_promise,
+    i.gross_est_out,
+    i.user_est_out,
+    i.solver_fee_out,
     i.unfilled,
     o.exec_out,
     (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
@@ -1357,6 +1398,16 @@ def get_pair_orders(
     core_pool = pools["the_one_core"]
     broker_conn = broker_pool.getconn()
     core_conn = core_pool.getconn()
+
+    def _to_decimal(value: Any) -> Decimal | None:
+        if value is None:
+            return None
+        if isinstance(value, Decimal):
+            return value
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError, TypeError):
+            return None
     try:
         try:
             with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1542,6 +1593,20 @@ def get_pair_orders(
                 else:
                     row["net_profit_usd"] = None
 
+                gross_est_out = _to_decimal(row.get("gross_est_out"))
+                user_est_out = _to_decimal(row.get("user_est_out"))
+                solver_fee_out = _to_decimal(row.get("solver_fee_out"))
+                if solver_fee_out is None and gross_est_out is not None and user_est_out is not None:
+                    solver_fee_out = gross_est_out - user_est_out
+                if solver_fee_out is not None and gross_est_out is not None and gross_est_out > 0:
+                    solver_fee_pct = (solver_fee_out / gross_est_out) * Decimal("100")
+                else:
+                    solver_fee_pct = None
+
+                row["gross_est_out"] = gross_est_out
+                row["solver_fee_out"] = solver_fee_out
+                row["solver_fee_pct"] = solver_fee_pct
+
             return orders
         except Exception:
             import traceback
@@ -1598,6 +1663,15 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 return {}
             
             order_dict = dict(broker_row)
+            solver_fee_out = _to_decimal(order_dict.get("solver_fee_out"))
+            gross_est_out = _to_decimal(order_dict.get("gross_est_out"))
+            user_est_out = _to_decimal(order_dict.get("user_est_out"))
+            if solver_fee_out is None and gross_est_out is not None and user_est_out is not None:
+                solver_fee_out = gross_est_out - user_est_out
+            if solver_fee_out is not None and gross_est_out is not None and gross_est_out > 0:
+                solver_fee_pct = (solver_fee_out / gross_est_out) * Decimal("100")
+            else:
+                solver_fee_pct = None
 
             group_ids = {order_dict.get("id")} if order_dict.get("id") is not None else set()
             execution_map: Dict[Any, Dict[str, Any]] = {}
@@ -1744,6 +1818,9 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                     "filled_ratio": float(order_dict["filled_ratio"])
                     if order_dict.get("filled_ratio")
                     else None,
+                    "gross_est_out": gross_est_out,
+                    "solver_fee_out": solver_fee_out,
+                    "solver_fee_pct": solver_fee_pct,
                     "miss_pct": miss_pct,
                     "net_profit_usd": net_profit_usd,
                     "network_fee_usd": network_fee_usd if network_fee_usd else None,

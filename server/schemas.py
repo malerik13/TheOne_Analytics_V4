@@ -13,9 +13,12 @@ class OrderListItem(BaseModel):
     order_id: Optional[int] = None
     created_at: Optional[datetime] = None
     raw_est: Optional[Decimal] = None
+    gross_est_out: Optional[Decimal] = None
     exec_out: Optional[Decimal] = None
     exec_out_usd: Optional[Decimal] = None
     unfilled: Optional[Decimal] = None
+    solver_fee_out: Optional[Decimal] = None
+    solver_fee_pct: Optional[Decimal] = None
     gap: Optional[Decimal] = None
     miss_pct: Optional[Decimal] = None
     latency_ms: Optional[float] = None

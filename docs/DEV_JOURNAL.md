@@ -457,3 +457,25 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Pair Details Orders table shows Unfilled; hover reveals full raw value.
     - Spot-check truncation: 0.000568739 -> 0.00056, 0.562342 -> 0.56, 0.056234 -> 0.056.
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Solver Fee % in Orders]
+**Goal**: Expose solver fee percent in Pair Details Orders.
+- **Changes**:
+    - `server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders`.
+    - `server/schemas.py`: Added new fields to `OrderListItem`.
+    - `client/src/pages/PairDetailsPage.jsx`: Replaced Fee ($) with Fee (%) and tooltip showing pct/out/gross.
+    - Clarified tooltip: raw percent vs formatted percent (no x100 confusion).
+- **How to verify**:
+    - `/api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` includes new fee fields.
+    - Pair Details Orders table shows Fee (%) and tooltip lists formatted/raw percent + out/gross.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Order Details Solver Fee]
+**Goal**: Show solver fee fields on Order Details page.
+- **Changes**:
+    - `server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders/{order_id}`.
+    - `client/src/pages/OrderDetailsPage.jsx`: Added Solver Fee card with tooltip (formatted/raw/out/gross).
+- **How to verify**:
+    - Open Order Details for an order that shows Fee (%) in Pair Details; values match.
+    - Tooltip shows percent once (no x100) and includes out/gross.
+- **Status**: Implemented.

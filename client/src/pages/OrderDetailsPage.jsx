@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Table,
   TableBody,
@@ -57,6 +58,11 @@ const formatCurrency = (value) => {
 const formatPercent = (value) => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return `${(Number(value) * 100).toFixed(2)}%`
+}
+
+const formatPercentValue = (value, digits = 2) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
+  return `${Number(value).toFixed(digits)}%`
 }
 
 const statusMeta = (status) => {
@@ -256,6 +262,30 @@ export function OrderDetailsPage() {
                   </p>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">The truth.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                  Solver Fee
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <p className="text-2xl font-semibold text-foreground font-mono">
+                      {formatPercentValue(order.solver_fee_pct)}
+                    </p>
+                  </TooltipTrigger>
+                  <TooltipContent className="text-xs space-y-1">
+                    <div>Fee % (formatted): {formatPercentValue(order.solver_fee_pct, 4)}</div>
+                    <div>Fee % (raw): {order.solver_fee_pct ?? '—'}</div>
+                    <div>Fee Out: {order.solver_fee_out ?? '—'}</div>
+                    <div>Gross Est: {order.gross_est_out ?? '—'}</div>
+                  </TooltipContent>
+                </Tooltip>
+                <p className="mt-2 text-xs text-muted-foreground">Solver fee in %.</p>
               </CardContent>
             </Card>
           </div>
