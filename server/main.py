@@ -207,6 +207,14 @@ def get_pairs(
         "unit": "ms",
         "note": "This is temporary v0. Will be replaced with execution markers later.",
     }
+    venues_definition = {
+        "population": "Solver orders from broker_intents.enriched_quote_logs (status 5/6, numeric group_order_id).",
+        "matches": "Executed matches only: the_one_core.matches.status IN (5, 6).",
+        "total_orders": "Distinct solver orders (group_order_id) contributing to each venue.",
+        "match_count": "Executed matches count for solver-linked core orders.",
+        "volume_usd": "Sum of matches.filled_value_usd for executed solver-linked matches.",
+        "p90_latency": "P90 of core orders latency (created_at -> closed_at) for solver-linked orders.",
+    }
     return {
         "period_a": period_a,
         "period_b": period_b,
@@ -267,7 +275,19 @@ def get_venues_summary_endpoint(
 ) -> Dict[str, Any]:
     limit = _clamp_limit(limit)
     venues = get_venues_summary(period_start, period_end, limit)
-    return {"period": {"start": period_start, "end": period_end}, "venues": venues}
+    venues_definition = {
+        "population": "Solver orders from broker_intents.enriched_quote_logs (status 5/6, numeric group_order_id).",
+        "matches": "Executed matches only: the_one_core.matches.status IN (5, 6).",
+        "total_orders": "Distinct solver orders (group_order_id) contributing to each venue.",
+        "match_count": "Executed matches count for solver-linked core orders.",
+        "volume_usd": "Sum of matches.filled_value_usd for executed solver-linked matches.",
+        "p90_latency": "P90 of core orders latency (created_at -> closed_at) for solver-linked orders.",
+    }
+    return {
+        "period": {"start": period_start, "end": period_end},
+        "venues": venues,
+        "meta": {"venues_definition": venues_definition},
+    }
 
 
 @router_v4.get("/venues/compare", response_model=VenuesCompareResponse)
@@ -295,6 +315,14 @@ def get_venues_compare_endpoint(
         "unit": "ms",
         "note": "This is temporary v0. Will be replaced with execution markers later.",
     }
+    venues_definition = {
+        "population": "Solver orders from broker_intents.enriched_quote_logs (status 5/6, numeric group_order_id).",
+        "matches": "Executed matches only: the_one_core.matches.status IN (5, 6).",
+        "total_orders": "Distinct solver orders (group_order_id) contributing to each venue.",
+        "match_count": "Executed matches count for solver-linked core orders.",
+        "volume_usd": "Sum of matches.filled_value_usd for executed solver-linked matches.",
+        "p90_latency": "P90 of core orders latency (created_at -> closed_at) for solver-linked orders.",
+    }
     return {
         "period_a": {"start": period_a_start, "end": period_a_end},
         "period_b": {"start": period_b_start, "end": period_b_end},
@@ -302,6 +330,7 @@ def get_venues_compare_endpoint(
         "meta": {
             "baseline_contract": baseline_contract,
             "latency_definition": latency_definition,
+            "venues_definition": venues_definition,
         },
     }
 

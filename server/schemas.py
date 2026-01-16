@@ -147,6 +147,7 @@ class VenuesResponse(BaseModel):
 
     period: PeriodWindow
     venues: List[PairVenueMetrics]
+    meta: Optional[Dict[str, Any]] = None
 
 
 class VenuesCompareResponse(BaseModel):

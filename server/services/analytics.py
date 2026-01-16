@@ -238,6 +238,7 @@ match_links_raw AS (
         ON m.sell_order_id = om.order_id
     WHERE m.date >= %(start)s
       AND m.date < %(end)s
+      AND m.status IN (5, 6)
     UNION ALL
     SELECT
         m.id AS match_id,
@@ -252,6 +253,7 @@ match_links_raw AS (
         ON m.buy_order_id = om.order_id
     WHERE m.date >= %(start)s
       AND m.date < %(end)s
+      AND m.status IN (5, 6)
 ),
 match_links AS (
     SELECT DISTINCT ON (match_id)

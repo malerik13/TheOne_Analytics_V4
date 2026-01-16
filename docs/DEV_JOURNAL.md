@@ -71,6 +71,22 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: Filtered venue match queries to status IN (5, 6) for /venues and /pairs/{pair}/venues.
 - **Status**: Implemented.
 
+## 2026-01-15 [Codex] [Solver-Only Executed Matches]
+**Goal**: Apply solver-only + executed-only matches (5/6) to venues and dominant venue.
+- **Changes**:
+    - `server/services/analytics.py`: Added status IN (5, 6) to dominant venue match aggregation.
+- **Status**: Implemented.
+
+## 2026-01-15 [Codex] [Venues Semantics Meta]
+**Goal**: Document solver-only + executed-only venue semantics in API meta.
+- **Changes**:
+    - `server/main.py`: Added venues_definition to /api/v4/venues and /api/v4/venues/compare meta.
+    - `server/schemas.py`: Added optional meta to VenuesResponse.
+- **Smoke**:
+    - `curl "http://localhost:8002/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z&limit=20"`
+    - Expect: no DEX rows if they only had FAILED matches; match_count/volume_usd reflect executed matches only.
+- **Status**: Implemented.
+
 ## 2026-01-15 [Codex] [Venues Summary Overview]
 **Goal**: Add venues summary endpoints and Overview table with compare latency delta.
 - **Changes**:
@@ -364,4 +380,13 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/main.py`: Clarified p90_latency meta semantics and display expectations.
     - `client/src/metrics/metricsConfig.js`: Added delta formatting/tone helpers for latency.
     - `client/src/components/PairsGrid.jsx`: Used metricsConfig helpers for latency delta render and CSV export.
+- **Status**: Implemented.
+
+## 2026-01-16 [Antigravity] [Smart Navigation System]
+**Goal**: Improve UX with intuitive breadcrumbs and back-navigation while preserving context.
+- **Changes**:
+    - `client/src/pages/PairDetailsPage.jsx`: Added Ghost variant "Back" button and breadcrumbs (`Home > Pair`).
+    - `client/src/pages/OrderDetailsPage.jsx`: Added Ghost variant "Back" button and breadcrumbs (`Home > Pair > Order`).
+    - **Logic**: All navigation links use `searchParams.toString()` to ensure date ranges and compare modes are preserved when moving between pages.
+    - **Styling**: Integrated Shadcn `Button` and Lucide icons (`Home`, `ChevronRight`, `ChevronLeft`).
 - **Status**: Implemented.

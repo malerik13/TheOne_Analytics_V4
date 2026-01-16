@@ -9,6 +9,7 @@
 - **Role:** Senior Data & FinOps Architect / Full-stack Developer.
 - **Goal:** Maintain a high-precision Dashboard for fee tuning, execution monitoring, and forensic analysis.
 - **Core Truth:** Reference `/docs/prd.md` as the primary functional contract.
+- **Project map:** `/docs/project_map.md` (High-level architecture).
 
 ## KNOWLEDGE GRAPH (SOURCE OF TRUTH)
 *Before answering, check the relevant reference file. Do not guess constants or schemas.*
