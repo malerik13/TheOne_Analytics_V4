@@ -547,3 +547,11 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Trigger rapid date/refresh changes: while `/api/v4/pairs` is pending, only skeletons/loading show.
     - When the latest `/pairs` resolves, data appears once; stale responses do not flip loading.
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview pairs loading gate]
+**Goal**: Hide stale Overview analytics while `/api/v4/pairs` is pending.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Guard `/pairs` with AbortController+requestId and gate KPI/Venues/PairsGrid rendering on pairs loading.
+- **How to verify**:
+    - While `/api/v4/pairs` is Pending, only loading placeholders render; data appears atomically after resolve.
+- **Status**: Implemented.
