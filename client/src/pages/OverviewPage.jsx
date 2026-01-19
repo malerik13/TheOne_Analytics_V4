@@ -438,6 +438,14 @@ export function OverviewPage() {
     return params.toString()
   }, [periodA.start, periodA.end, periodB.start, periodB.end, isCompareMode])
 
+  const venuesPeriod = useMemo(() => {
+    const current = isCompareMode ? periodB : periodA
+    return {
+      start: toStart(current.start).toISOString(),
+      end: toEndExclusive(current.end).toISOString(),
+    }
+  }, [isCompareMode, periodA.start, periodA.end, periodB.start, periodB.end])
+
   const handleSort = (key) => {
     setSortConfig((prev) => {
       if (prev.key !== key) return { key, direction: 'asc' }
@@ -606,6 +614,8 @@ export function OverviewPage() {
         loading={loading}
         showAnomaliesOnly={showAnomaliesOnly}
         pairLinkParams={pairLinkParams}
+        venuesPeriodStart={venuesPeriod.start}
+        venuesPeriodEnd={venuesPeriod.end}
       />
       <Card className="border-border/60 bg-card/90 shadow-sm">
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

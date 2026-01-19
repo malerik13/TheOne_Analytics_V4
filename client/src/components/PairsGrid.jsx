@@ -1,8 +1,9 @@
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Download, Minus } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Download, Minus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -21,6 +22,9 @@ import {
   getStatus,
 } from '@/metrics/metricsConfig'
 import { cn } from '@/lib/utils'
+
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
+const VENUE_LIMIT = 20
 
 const statusForDelta = (metricKey, current, base) => {
   const status = getStatus(metricKey, base?.[metricKey], current?.[metricKey])
@@ -119,7 +123,11 @@ export function PairsGrid({
   loading,
   showAnomaliesOnly,
   pairLinkParams,
+  venuesPeriodStart,
+  venuesPeriodEnd,
 }) {
+  const [expandedRows, setExpandedRows] = useState({})
+  const [venuesCache, setVenuesCache] = useState({})
   const safePairs = Array.isArray(pairs) ? pairs : []
   const visiblePairs = showAnomaliesOnly
     ? safePairs.filter((pair) => pair?.is_anomaly)
@@ -155,6 +163,60 @@ export function PairsGrid({
     if (num < 0) return 'text-destructive'
     return 'text-foreground'
   }
+
+  const fetchVenues = useCallback(
+    async (pairKey, cacheKey) => {
+      if (!pairKey || !venuesPeriodStart || !venuesPeriodEnd) {
+        setVenuesCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'error',
+            data: [],
+            error: 'Missing period range',
+          },
+        }))
+        return
+      }
+      setVenuesCache((prev) => ({
+        ...prev,
+        [cacheKey]: { status: 'loading', data: [], error: null },
+      }))
+      try {
+        const params = new URLSearchParams({
+          period_start: venuesPeriodStart,
+          period_end: venuesPeriodEnd,
+          limit: String(VENUE_LIMIT),
+        })
+        const res = await fetch(
+          `${API_BASE}/api/v4/pairs/${encodeURIComponent(pairKey)}/venues?${params.toString()}`
+        )
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const payload = await res.json()
+        setVenuesCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'success',
+            data: payload?.venues || [],
+            error: null,
+          },
+        }))
+      } catch {
+        setVenuesCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'error',
+            data: [],
+            error: 'Failed to load venues',
+          },
+        }))
+      }
+    },
+    [venuesPeriodStart, venuesPeriodEnd]
+  )
+
+  useEffect(() => {
+    setExpandedRows({})
+  }, [venuesPeriodStart, venuesPeriodEnd])
 
   const handleExportCSV = () => {
     if (visiblePairs.length === 0) return
@@ -439,140 +501,291 @@ export function PairsGrid({
                         : slug
                           ? `/pair/${slug}`
                           : null
+                    const pairKey = pair?.pair_key ?? slug
+                    const cacheKey =
+                      pairKey && venuesPeriodStart && venuesPeriodEnd
+                        ? `${pairKey}:${venuesPeriodStart}:${venuesPeriodEnd}`
+                        : null
+                    const cacheEntry = cacheKey ? venuesCache[cacheKey] : null
+                    const venues = Array.isArray(cacheEntry?.data) ? cacheEntry.data : []
+                    const isExpanded = pairKey ? Boolean(expandedRows[pairKey]) : false
+                    const toggleDisabled = !pairKey || !venuesPeriodStart || !venuesPeriodEnd
+                    const isLoadingVenues = !cacheEntry || cacheEntry?.status === 'loading'
+                    const venueError = cacheEntry?.status === 'error' ? cacheEntry?.error : null
+                    const emptyVenues =
+                      cacheEntry?.status === 'success' && venues.length === 0
+                    const handleToggle = () => {
+                      if (!pairKey) return
+                      const willExpand = !isExpanded
+                      setExpandedRows((prev) => ({ ...prev, [pairKey]: willExpand }))
+                      if (willExpand && cacheKey && !venuesCache[cacheKey]) {
+                        fetchVenues(pairKey, cacheKey)
+                      }
+                    }
                     return (
-                      <TableRow
-                        key={rowKey}
-                        className="border-border/60 hover:bg-muted/40"
-                      >
-                        <TableCell className="py-4">
-                          <div className="flex items-center gap-3">
-                            {isAnomaly && (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-warning/40 bg-warning/10 text-warning">
-                                    <AlertTriangle className="h-3.5 w-3.5" />
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
-                                  {anomalyLabel}
-                                </TooltipContent>
-                              </Tooltip>
-                            )}
-                            {pairHref ? (
-                              <Link
-                                to={pairHref}
-                                className="text-sm font-semibold text-foreground transition hover:text-primary"
+                      <Fragment key={rowKey}>
+                        <TableRow className="border-border/60 hover:bg-muted/40">
+                          <TableCell className="py-4">
+                            <div className="flex items-center gap-3">
+                              {isAnomaly && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-warning/40 bg-warning/10 text-warning">
+                                      <AlertTriangle className="h-3.5 w-3.5" />
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                    {anomalyLabel}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              {pairHref ? (
+                                <Link
+                                  to={pairHref}
+                                  className="text-sm font-semibold text-foreground transition hover:text-primary"
+                                >
+                                  {assetIn} / {assetOut}
+                                </Link>
+                              ) : (
+                                <span className="text-sm font-semibold text-foreground">
+                                  {assetIn} / {assetOut}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          {isCompareMode && (
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={cn('gap-2 px-3 py-1 text-xs', status.tone)}
                               >
-                                {assetIn} / {assetOut}
-                              </Link>
-                            ) : (
-                              <span className="text-sm font-semibold text-foreground">
-                                {assetIn} / {assetOut}
+                                {status.icon}
+                                {status.label}
+                              </Badge>
+                            </TableCell>
+                          )}
+                          <TableCell className="text-sm text-foreground">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleToggle}
+                                disabled={toggleDisabled}
+                                aria-expanded={isExpanded}
+                                aria-label="Toggle venues"
+                                className={cn(
+                                  'inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
+                                )}
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="h-4 w-4" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4" />
+                                )}
+                              </button>
+                              <span>{current?.dominant_venue ?? 'UNKNOWN'}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            <div className="flex flex-col">
+                              <span>{formatShare(current?.dominant_venue_share)}</span>
+                              {isCompareMode && (
+                                <span className="text-xs text-muted-foreground">
+                                  {formatShareDelta(
+                                    base?.dominant_venue_share,
+                                    current?.dominant_venue_share
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell title={ordersTitle}>
+                            <div className="flex flex-col">
+                              <span className="text-sm text-foreground">
+                                {formatNumber(current?.total_orders)}
                               </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        {isCompareMode && (
+                              {hasSplit && (
+                                <span className="text-xs text-muted-foreground">
+                                  {formatNumber(marketOrders)} M / {formatNumber(limitOrders)} L
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {formatMetric('volume_usd', current?.volume_usd)}
+                          </TableCell>
                           <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={cn('gap-2 px-3 py-1 text-xs', status.tone)}
-                            >
-                              {status.icon}
-                              {status.label}
+                            <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
+                              {formatMetric('net_profit_usd', current?.net_profit_usd)}
                             </Badge>
                           </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {formatMetric('neg_rate', current?.neg_rate)}
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            <div className="flex flex-col">
+                              <span className={signedTone(displayP90)}>
+                                {formatDisplayValue('miss_p90', displayP90)}
+                              </span>
+                              {isCompareMode && (
+                                <span className={cn('text-xs', signedTone(displayP90Delta))}>
+                                  {displayP90Delta == null
+                                    ? '(—)'
+                                    : `(${formatDisplayValue('miss_p90', displayP90Delta)})`}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            <div className="flex flex-col">
+                              <span className={signedTone(displayWMean)}>
+                                {formatDisplayValue('miss_w_mean', displayWMean)}
+                              </span>
+                              {isCompareMode && (
+                                <span className={cn('text-xs', signedTone(displayWMeanDelta))}>
+                                  {displayWMeanDelta == null
+                                    ? '(—)'
+                                    : `(${formatDisplayValue('miss_w_mean', displayWMeanDelta)})`}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className={cn('text-sm', latencyClass)}>
+                            <div className="flex flex-col">
+                              <span>{formatMetric('p90_latency', current?.p90_latency)}</span>
+                              {isCompareMode && (
+                                <span
+                                  className={cn(
+                                    'text-xs',
+                                    getDeltaTone(
+                                      'p90_latency',
+                                      base?.p90_latency,
+                                      current?.p90_latency
+                                    )
+                                  )}
+                                >
+                                  {formatDeltaDisplay(
+                                    'p90_latency',
+                                    base?.p90_latency,
+                                    current?.p90_latency
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {formatPercent(pair?.recommended_fee)}
+                          </TableCell>
+                        </TableRow>
+                        {isExpanded && (
+                          <TableRow className="border-border/60 bg-muted/20">
+                            <TableCell className="py-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                              Venues
+                            </TableCell>
+                            {isCompareMode && <TableCell />}
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                          </TableRow>
                         )}
-                        <TableCell className="text-sm text-foreground">
-                          {current?.dominant_venue ?? 'UNKNOWN'}
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          <div className="flex flex-col">
-                            <span>{formatShare(current?.dominant_venue_share)}</span>
-                            {isCompareMode && (
-                              <span className="text-xs text-muted-foreground">
-                                {formatShareDelta(
-                                  base?.dominant_venue_share,
-                                  current?.dominant_venue_share
-                                )}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell title={ordersTitle}>
-                          <div className="flex flex-col">
-                            <span className="text-sm text-foreground">
-                              {formatNumber(current?.total_orders)}
-                            </span>
-                            {hasSplit && (
-                              <span className="text-xs text-muted-foreground">
-                                {formatNumber(marketOrders)} M / {formatNumber(limitOrders)} L
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          {formatMetric('volume_usd', current?.volume_usd)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
-                            {formatMetric('net_profit_usd', current?.net_profit_usd)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          {formatMetric('neg_rate', current?.neg_rate)}
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          <div className="flex flex-col">
-                            <span className={signedTone(displayP90)}>
-                              {formatDisplayValue('miss_p90', displayP90)}
-                            </span>
-                            {isCompareMode && (
-                              <span className={cn('text-xs', signedTone(displayP90Delta))}>
-                                {displayP90Delta == null
-                                  ? '(—)'
-                                  : `(${formatDisplayValue('miss_p90', displayP90Delta)})`}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          <div className="flex flex-col">
-                            <span className={signedTone(displayWMean)}>
-                              {formatDisplayValue('miss_w_mean', displayWMean)}
-                            </span>
-                            {isCompareMode && (
-                              <span className={cn('text-xs', signedTone(displayWMeanDelta))}>
-                                {displayWMeanDelta == null
-                                  ? '(—)'
-                                  : `(${formatDisplayValue('miss_w_mean', displayWMeanDelta)})`}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className={cn('text-sm', latencyClass)}>
-                          <div className="flex flex-col">
-                            <span>{formatMetric('p90_latency', current?.p90_latency)}</span>
-                            {isCompareMode && (
-                              <span
-                                className={cn(
-                                  'text-xs',
-                                  getDeltaTone('p90_latency', base?.p90_latency, current?.p90_latency)
-                                )}
-                              >
-                                {formatDeltaDisplay(
-                                  'p90_latency',
-                                  base?.p90_latency,
-                                  current?.p90_latency
-                                )}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          {formatPercent(pair?.recommended_fee)}
-                        </TableCell>
-                      </TableRow>
+                        {isExpanded && isLoadingVenues && (
+                          <TableRow className="border-border/60 bg-muted/10">
+                            <TableCell />
+                            {isCompareMode && <TableCell />}
+                            <TableCell className="text-sm text-muted-foreground">
+                              Loading venues...
+                            </TableCell>
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                          </TableRow>
+                        )}
+                        {isExpanded && venueError && !isLoadingVenues && (
+                          <TableRow className="border-border/60 bg-muted/10">
+                            <TableCell />
+                            {isCompareMode && <TableCell />}
+                            <TableCell className="text-sm text-destructive">
+                              {venueError}
+                            </TableCell>
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                          </TableRow>
+                        )}
+                        {isExpanded && emptyVenues && !isLoadingVenues && !venueError && (
+                          <TableRow className="border-border/60 bg-muted/10">
+                            <TableCell />
+                            {isCompareMode && <TableCell />}
+                            <TableCell className="text-sm text-muted-foreground">
+                              No venues found for this period.
+                            </TableCell>
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                          </TableRow>
+                        )}
+                        {isExpanded &&
+                          !isLoadingVenues &&
+                          !venueError &&
+                          venues.map((venue, venueIndex) => (
+                            <TableRow
+                              key={venue?.venue ?? `${pairKey}-${venueIndex}`}
+                              className="border-border/60 bg-muted/10"
+                            >
+                              <TableCell />
+                              {isCompareMode && <TableCell />}
+                              <TableCell className="text-sm text-foreground">
+                                {venue?.venue || 'UNKNOWN'}
+                              </TableCell>
+                              <TableCell className="text-sm text-foreground">
+                                {formatShare(venue?.volume_share)}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span className="text-sm text-foreground">
+                                    {formatNumber(venue?.total_orders)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    M: {formatNumber(venue?.match_count)}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-sm text-foreground">
+                                {formatMetric('volume_usd', venue?.volume_usd)}
+                              </TableCell>
+                              <TableCell />
+                              <TableCell />
+                              <TableCell />
+                              <TableCell />
+                              <TableCell />
+                              <TableCell />
+                            </TableRow>
+                          ))}
+                      </Fragment>
                     )
                   })}
               </TableBody>

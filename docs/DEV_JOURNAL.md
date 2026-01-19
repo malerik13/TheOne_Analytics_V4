@@ -518,3 +518,22 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Open `/order/104626`: page renders; console has no `Tooltip must be used within TooltipProvider` error.
     - Hover the Solver Fee tooltip; it opens normally.
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview PairsGrid expandable venues]
+**Goal**: Show all venues + share per pair via expandable rows on Overview.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Pass current period ISO range to PairsGrid for venue fetch (Single=A, Compare=B).
+    - `client/src/components/PairsGrid.jsx`: Added expandable venue rows with cached `/api/v4/pairs/{pair_key}/venues` fetch and lightweight open/close animation.
+- **How to verify**:
+    - Overview: expand a pair row; see venues list and share with a single network call.
+    - Compare mode: expand a row and confirm request uses Period B dates.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview PairsGrid venues expand alignment + no clipping]
+**Goal**: Align expanded venue rows with grid columns and show full venue list.
+- **Changes**:
+    - `client/src/components/PairsGrid.jsx`: Render expanded venues as aligned table rows (Share/Orders/Vol columns) and remove max-height clipping.
+- **How to verify**:
+    - Overview: expand a pair with many venues; all rows are visible and aligned under Share/Orders/Vol.
+    - Compare mode: expand a pair and confirm layout matches headers with Status column preserved.
+- **Status**: Implemented.
