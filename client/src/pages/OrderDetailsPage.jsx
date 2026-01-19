@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Table,
   TableBody,
@@ -55,7 +55,7 @@ const formatCurrency = (value) => {
   }).format(Number(value))
 }
 
-const formatPercent = (value) => {
+const formatFractionToPercent = (value) => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return `${(Number(value) * 100).toFixed(2)}%`
 }
@@ -143,7 +143,8 @@ export function OrderDetailsPage() {
       : 'text-emerald-400'
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <TooltipProvider delayDuration={120}>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <Card className="border-border/60 bg-card/90">
         <CardHeader className="space-y-4">
           <div className="flex items-center justify-between">
@@ -238,7 +239,7 @@ export function OrderDetailsPage() {
               </CardHeader>
               <CardContent>
                 <p className={cn('text-2xl font-semibold font-mono', slippageTone)}>
-                  {formatPercent(order.miss_pct)}
+                  {formatFractionToPercent(order.miss_pct)}
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">Market deviation.</p>
               </CardContent>
@@ -387,6 +388,7 @@ export function OrderDetailsPage() {
           </Card>
         </>
       )}
-    </div>
+      </div>
+    </TooltipProvider>
   )
 }

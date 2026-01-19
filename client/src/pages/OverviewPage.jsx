@@ -368,6 +368,9 @@ export function OverviewPage() {
         ? Array.from(new Set([...currentReasons, ...baseReasons]))
         : currentReasons
 
+      const volumeValue = Number(current.volume_usd)
+      const sortVolume = Number.isNaN(volumeValue) ? null : volumeValue
+
       return {
         ...pair,
         current,
@@ -385,7 +388,7 @@ export function OverviewPage() {
         anomaly_reasons: anomalyReasons,
         sortPair: pair.pair_key,
         sortOrders: current.total_orders ?? null,
-        sortVolume: current.volume_usd ?? null,
+        sortVolume,
         sortNegRate: current.neg_rate ?? null,
         sortP90: displayP90,
         sortWMean: displayWMean,
@@ -608,7 +611,6 @@ export function OverviewPage() {
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <CardTitle className="text-xl">Venues Summary</CardTitle>
-            <CardDescription>Top {VENUE_LIMIT} venues by match volume.</CardDescription>
           </div>
           {venuesError && (
             <p className="text-xs font-semibold text-destructive">{venuesError}</p>

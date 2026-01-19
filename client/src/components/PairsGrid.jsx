@@ -225,9 +225,6 @@ export function PairsGrid({
         <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <CardTitle className="text-xl">Pairs Grid</CardTitle>
-            <CardDescription>
-              Miss W-Mean delta highlights execution drift between releases.
-            </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {showAnomaliesOnly && (
@@ -262,7 +259,7 @@ export function PairsGrid({
             </Card>
           ) : (
             <Table className="table-auto">
-              <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
+              <TableHeader className="sticky top-0 z-20 bg-card/95 backdrop-blur">
                 <TableRow className="border-border/60">
                   <TableHead>
                     <SortableHeader

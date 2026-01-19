@@ -479,3 +479,42 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Open Order Details for an order that shows Fee (%) in Pair Details; values match.
     - Tooltip shows percent once (no x100) and includes out/gross.
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Solver Fee Dedup + Percent Safety]
+**Goal**: Deduplicate solver fee calculation and remove percent formatting ambiguity.
+- **Changes**:
+    - `server/services/analytics.py`: Added `_compute_solver_fee` helper and reused it in `/api/v4/orders` list + detail.
+    - `client/src/pages/OrderDetailsPage.jsx`: Renamed percent formatter to `formatFractionToPercent`; solver fee remains formatted via `formatPercentValue` (no x100).
+- **How to verify**:
+    - `/api/v4/orders` and `/api/v4/orders/{id}` return identical `solver_fee_out` and `solver_fee_pct` for the same order.
+    - Order Details Fee tooltip shows formatted percent once and raw value separately (no double percent).
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview Volume Sort Fix]
+**Goal**: Ensure VOL ($) sorts numerically (not lexicographically).
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Compute numeric `sortVolume` from `current.volume_usd` (NaN -> null).
+- **How to verify**:
+    - Overview Pairs Grid: sort VOL desc/asc and confirm large values (e.g., $122,773) appear above smaller values ($50,206, $8,069, $952).
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview UI Cleanup]
+**Goal**: Remove legacy helper texts, add sticky grid header, and drop Avg P90 Latency KPI.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Removed Venues Summary helper text.
+    - `client/src/components/PairsGrid.jsx`: Removed Miss W-Mean helper text; made header sticky with higher z-index.
+    - `client/src/components/KpiHeader.jsx`: Removed Avg P90 Latency KPI tile.
+- **How to verify**:
+    - Overview: no "Top 20 venues" text; no Miss W-Mean delta helper line.
+    - Scroll Pairs Grid: header stays visible with solid background.
+    - KPI tiles: Avg P90 Latency no longer shown.
+- **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Order Details TooltipProvider crash fix]
+**Goal**: Fix blank Order Details page caused by Tooltip missing provider.
+- **Changes**:
+    - `client/src/pages/OrderDetailsPage.jsx`: Wrapped page in `TooltipProvider` and imported it from Shadcn tooltip module.
+- **How to verify**:
+    - Open `/order/104626`: page renders; console has no `Tooltip must be used within TooltipProvider` error.
+    - Hover the Solver Fee tooltip; it opens normally.
+- **Status**: Implemented.

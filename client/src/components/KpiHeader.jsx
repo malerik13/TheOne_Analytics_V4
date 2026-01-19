@@ -74,7 +74,7 @@ export function KpiHeader({ metrics, onAnomaliesClick }) {
 
   return (
     <TooltipProvider delayDuration={120}>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Total Orders"
           value={totalOrders.toLocaleString()}
@@ -92,11 +92,6 @@ export function KpiHeader({ metrics, onAnomaliesClick }) {
           tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
           cardTone={netProfitTone}
           valueTone={netProfitValueTone}
-        />
-        <KpiCard
-          title="Avg P90 Latency"
-          value={metrics.avgLatencyLabel}
-          tooltip="Average of per-pair P90 latency (closed_at - created_at, ms)."
         />
         <KpiCard
           title="Anomalies"

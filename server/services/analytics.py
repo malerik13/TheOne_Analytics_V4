@@ -1387,6 +1387,31 @@ def get_venues_compare(
     return results
 
 
+def _to_decimal(value: Any) -> Decimal | None:
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        return value
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+
+def _compute_solver_fee(
+    gross_est_out: Decimal | None,
+    user_est_out: Decimal | None,
+    solver_fee_out: Decimal | None,
+) -> tuple[Decimal | None, Decimal | None]:
+    if solver_fee_out is None and gross_est_out is not None and user_est_out is not None:
+        solver_fee_out = gross_est_out - user_est_out
+    if solver_fee_out is not None and gross_est_out is not None and gross_est_out > 0:
+        solver_fee_pct = (solver_fee_out / gross_est_out) * Decimal("100")
+    else:
+        solver_fee_pct = None
+    return solver_fee_out, solver_fee_pct
+
+
 def get_pair_orders(
     asset_in: str,
     asset_out: str,
@@ -1398,16 +1423,6 @@ def get_pair_orders(
     core_pool = pools["the_one_core"]
     broker_conn = broker_pool.getconn()
     core_conn = core_pool.getconn()
-
-    def _to_decimal(value: Any) -> Decimal | None:
-        if value is None:
-            return None
-        if isinstance(value, Decimal):
-            return value
-        try:
-            return Decimal(str(value))
-        except (InvalidOperation, ValueError, TypeError):
-            return None
     try:
         try:
             with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1596,12 +1611,11 @@ def get_pair_orders(
                 gross_est_out = _to_decimal(row.get("gross_est_out"))
                 user_est_out = _to_decimal(row.get("user_est_out"))
                 solver_fee_out = _to_decimal(row.get("solver_fee_out"))
-                if solver_fee_out is None and gross_est_out is not None and user_est_out is not None:
-                    solver_fee_out = gross_est_out - user_est_out
-                if solver_fee_out is not None and gross_est_out is not None and gross_est_out > 0:
-                    solver_fee_pct = (solver_fee_out / gross_est_out) * Decimal("100")
-                else:
-                    solver_fee_pct = None
+                solver_fee_out, solver_fee_pct = _compute_solver_fee(
+                    gross_est_out,
+                    user_est_out,
+                    solver_fee_out,
+                )
 
                 row["gross_est_out"] = gross_est_out
                 row["solver_fee_out"] = solver_fee_out
@@ -1663,15 +1677,14 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 return {}
             
             order_dict = dict(broker_row)
-            solver_fee_out = _to_decimal(order_dict.get("solver_fee_out"))
             gross_est_out = _to_decimal(order_dict.get("gross_est_out"))
             user_est_out = _to_decimal(order_dict.get("user_est_out"))
-            if solver_fee_out is None and gross_est_out is not None and user_est_out is not None:
-                solver_fee_out = gross_est_out - user_est_out
-            if solver_fee_out is not None and gross_est_out is not None and gross_est_out > 0:
-                solver_fee_pct = (solver_fee_out / gross_est_out) * Decimal("100")
-            else:
-                solver_fee_pct = None
+            solver_fee_out = _to_decimal(order_dict.get("solver_fee_out"))
+            solver_fee_out, solver_fee_pct = _compute_solver_fee(
+                gross_est_out,
+                user_est_out,
+                solver_fee_out,
+            )
 
             group_ids = {order_dict.get("id")} if order_dict.get("id") is not None else set()
             execution_map: Dict[Any, Dict[str, Any]] = {}
