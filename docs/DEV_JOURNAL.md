@@ -537,3 +537,13 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Overview: expand a pair with many venues; all rows are visible and aligned under Share/Orders/Vol.
     - Compare mode: expand a pair and confirm layout matches headers with Status column preserved.
 - **Status**: Implemented.
+
+## 2026-01-16 [Codex] [Overview pairs loading gate + race guard]
+**Goal**: Hide stale Overview data until the latest `/api/v4/pairs` request resolves.
+- **Changes**:
+    - `client/src/pages/OverviewPage.jsx`: Added AbortController + requestId guard for `/pairs`, cleared data on fetch start, and gated KPI/PairsGrid/Venues Summary rendering on `loading`.
+    - `client/src/pages/OverviewPage.jsx`: Cleared venues summary data at fetch start and always show loading block while `venuesLoading`.
+- **How to verify**:
+    - Trigger rapid date/refresh changes: while `/api/v4/pairs` is pending, only skeletons/loading show.
+    - When the latest `/pairs` resolves, data appears once; stale responses do not flip loading.
+- **Status**: Implemented.

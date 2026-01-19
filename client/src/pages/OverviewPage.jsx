@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { addDays, format, subDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { KpiHeader } from '../components/KpiHeader'
 import { PairsGrid } from '../components/PairsGrid'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -115,6 +116,14 @@ export function OverviewPage() {
     key: 'volume_usd',
     direction: 'desc',
   })
+  const pairsReqIdRef = useRef(0)
+  const pairsAbortRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      pairsAbortRef.current?.abort()
+    }
+  }, [])
 
   useEffect(() => {
     setPeriodA((prev) =>
@@ -155,8 +164,13 @@ export function OverviewPage() {
   ])
 
   const fetchData = useCallback(async () => {
+    const reqId = ++pairsReqIdRef.current
+    pairsAbortRef.current?.abort()
+    const controller = new AbortController()
+    pairsAbortRef.current = controller
     setLoading(true)
     setError(null)
+    setData(null)
     try {
       const params = new URLSearchParams({
         period_a_start: toStart(periodA.start).toISOString(),
@@ -167,18 +181,24 @@ export function OverviewPage() {
         params.set('period_b_end', toEndExclusive(periodB.end).toISOString())
       }
       const response = await fetch(
-        `${API_BASE}/api/v4/pairs?${params.toString()}`
+        `${API_BASE}/api/v4/pairs?${params.toString()}`,
+        { signal: controller.signal }
       )
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
       }
       const payload = await response.json()
+      if (reqId !== pairsReqIdRef.current) return
       setData(payload)
       applyServerSemantics(payload?.meta)
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+      if (reqId !== pairsReqIdRef.current) return
       setError('Failed to load analytics data.')
     } finally {
-      setLoading(false)
+      if (reqId === pairsReqIdRef.current) {
+        setLoading(false)
+      }
     }
   }, [periodA.start, periodA.end, periodB.start, periodB.end, isCompareMode])
 
@@ -189,6 +209,7 @@ export function OverviewPage() {
   const fetchVenues = useCallback(async () => {
     setVenuesLoading(true)
     setVenuesError(null)
+    setVenuesData(null)
     try {
       const params = new URLSearchParams()
       let endpoint = ''
@@ -482,7 +503,23 @@ export function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <KpiHeader metrics={kpiMetrics} onAnomaliesClick={handleAnomaliesClick} />
+      {loading ? (
+        <div className="grid gap-4 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Card key={`kpi-skeleton-${index}`} className="border-border/60 bg-card/90">
+              <CardHeader className="pb-2">
+                <Skeleton className="h-3 w-20" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="mt-2 h-3 w-28" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <KpiHeader metrics={kpiMetrics} onAnomaliesClick={handleAnomaliesClick} />
+      )}
       <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -603,14 +640,14 @@ export function OverviewPage() {
       </header>
 
       <PairsGrid
-        pairs={enrichedPairs}
+        pairs={loading ? [] : enrichedPairs}
         isCompareMode={isCompareMode}
         sortIcon={sortIcon}
         onSort={handleSort}
         formatNumber={formatNumber}
         formatPercent={formatPercent}
         formatLatency={formatLatency}
-        error={error}
+        error={loading ? null : error}
         loading={loading}
         showAnomaliesOnly={showAnomaliesOnly}
         pairLinkParams={pairLinkParams}
@@ -622,12 +659,12 @@ export function OverviewPage() {
           <div>
             <CardTitle className="text-xl">Venues Summary</CardTitle>
           </div>
-          {venuesError && (
+          {!loading && venuesError && (
             <p className="text-xs font-semibold text-destructive">{venuesError}</p>
           )}
         </CardHeader>
         <CardContent>
-          {venuesLoading && venueRows.length === 0 ? (
+          {loading || venuesLoading ? (
             <div className="rounded-2xl border border-border/60 bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
               Loading venues summary...
             </div>
