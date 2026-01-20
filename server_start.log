@@ -1,313 +1,70 @@
 INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_V4']
 INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-INFO:     Started reloader process [75637] using StatReload
-INFO:     Started server process [75713]
+INFO:     Started reloader process [1271] using StatReload
+INFO:     Started server process [1281]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:58041 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58256 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58258 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58271 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58256 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58256 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58311 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58311 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58256 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58359 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58358 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58311 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58256 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58311 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58450 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58452 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58593 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z&period_b_start=2026-01-18T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58595 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z&period_b_start=2026-01-18T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:59784 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z&period_b_start=2026-01-18T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60409 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-18T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60411 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-18T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60425 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-19T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60423 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-19T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60425 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z&period_b_start=2026-01-19T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60530 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60531 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60530 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60539 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60539 - "GET /api/v4/orders/106034 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60539 - "GET /api/v4/orders/106034 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60574 - "GET /api/v4/orders?pair_slug=BNB-%3ESOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60574 - "GET /api/v4/orders?pair_slug=BNB-%3ESOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60773 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60574 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60780 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60867 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60855 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60867 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62234 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62235 - "GET /api/v4/venues/compare?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62239 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62241 - "GET /api/v4/venues/compare?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z&period_b_start=2026-01-17T00%3A00%3A00.000Z&period_b_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62328 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62330 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62347 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62349 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62349 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62347 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62428 - "GET /api/v4/orders/105865 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62428 - "GET /api/v4/orders/105865 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62430 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62432 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62428 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62430 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62467 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-14T00%3A00%3A00.000Z&end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62467 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-14T00%3A00%3A00.000Z&end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62468 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62467 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62558 - "GET /api/v4/orders/104557 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62558 - "GET /api/v4/orders/104557 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62560 - "GET /api/v4/orders?pair_slug=BNB-%3EETH&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62560 - "GET /api/v4/orders?pair_slug=BNB-%3EETH&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62562 - "GET /api/v4/pairs/BNB-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62560 - "GET /api/v4/pairs/BNB-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62560 - "GET /api/v4/orders?pair_slug=BNB-%3EETH&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/orders?pair_slug=BNB-%3EETH&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62562 - "GET /api/v4/pairs/BNB-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/pairs/BNB-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62562 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62562 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-14T00%3A00%3A00.000Z&end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62600 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62565 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-14T00%3A00%3A00.000Z&end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62562 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62644 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62645 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62645 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62644 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62645 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62660 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62650 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62891 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62893 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62897 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62891 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62980 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62985 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62981 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62985 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62991 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62992 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62998 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:62991 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63020 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63028 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-12T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63022 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63028 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63121 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63123 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63133 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63121 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63178 - "GET /api/v4/pairs?period_a_start=2026-01-12T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63180 - "GET /api/v4/venues?period_start=2026-01-12T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63187 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63188 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63196 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63202 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63198 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63202 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63253 - "GET /api/v4/orders/105845 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63253 - "GET /api/v4/orders/105845 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63255 - "GET /api/v4/orders/105845 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63281 - "GET /api/v4/orders/105845 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63418 - "GET /api/v4/orders?pair_slug=USDC-%3EZEC&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63418 - "GET /api/v4/orders?pair_slug=USDC-%3EZEC&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63420 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63418 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63420 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63423 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63418 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63420 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63526 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63531 - "GET /api/v4/pairs?period_a_start=2026-01-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63527 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63531 - "GET /api/v4/venues?period_start=2026-01-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63731 - "GET /api/v4/venues?period_start=2025-12-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63730 - "GET /api/v4/pairs?period_a_start=2025-12-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-Traceback (most recent call last):
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 631, in get_pairs_metrics
-    cursor.execute(_SQL_PAIRS_METRICS, {"start": start, "end": end})
-    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.errors.InvalidTextRepresentation: invalid input syntax for type numeric: ""
-
-INFO:     127.0.0.1:63731 - "GET /api/v4/pairs?period_a_start=2025-09-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 500 Internal Server Error
-ERROR:    Exception in ASGI application
-Traceback (most recent call last):
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
-    result = await app(  # type: ignore[func-returns-value]
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        self.scope, self.receive, self.send
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
-    return await self.app(scope, receive, send)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
-    await super().__call__(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
-    await self.app(scope, receive, _send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
-    await self.simple_response(scope, receive, send, request_headers=headers)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
-    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
-    await route.handle(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
-    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
-    response = await f(request)
-               ^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
-    raw_response = await run_endpoint_function(
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<3 lines>...
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
-    return await run_in_threadpool(dependant.call, **values)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
-    return await anyio.to_thread.run_sync(func)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
-    return await get_async_backend().run_sync_in_worker_thread(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
-    return await future
-           ^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
-    result = context.run(func, *args)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 116, in get_pairs
-    period_a = get_pairs_metrics(period_a_start, period_a_end)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 631, in get_pairs_metrics
-    cursor.execute(_SQL_PAIRS_METRICS, {"start": start, "end": end})
-    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.errors.InvalidTextRepresentation: invalid input syntax for type numeric: ""
-
-INFO:     127.0.0.1:63735 - "GET /api/v4/venues?period_start=2025-11-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63742 - "GET /api/v4/venues?period_start=2025-10-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63753 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63734 - "GET /api/v4/pairs?period_a_start=2025-11-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63730 - "GET /api/v4/venues?period_start=2025-09-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63753 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63734 - "GET /api/v4/venues?period_start=2025-10-14T00%3A00%3A00.000Z&period_end=2026-01-17T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63741 - "GET /api/v4/pairs?period_a_start=2025-10-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63735 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63742 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63734 - "GET /api/v4/pairs?period_a_start=2025-10-14T00%3A00%3A00.000Z&period_a_end=2026-01-17T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:63790 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64266 - "GET /api/v4/orders?pair_slug=ETH-USDT&start=2025-10-10T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64272 - "GET /api/v4/orders?pair_slug=ETH-USDT&start=2025-10-10T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64267 - "GET /api/v4/pairs/ETH-USDT/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64272 - "GET /api/v4/pairs/ETH-USDT/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64316 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64297 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64296 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:64315 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50912 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50913 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50926 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50926 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50927 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50905 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50950 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50944 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50944 - "GET /api/v4/venues?period_start=2025-10-10T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50904 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50970 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50989 - "GET /api/v4/pairs?period_a_start=2025-10-10T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51196 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51201 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51197 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51196 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51201 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51238 - "GET /api/v4/pairs/BNB-%3EUSDC/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51249 - "GET /api/v4/pairs/ETH-%3ESOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51253 - "GET /api/v4/pairs/ETH-%3EBNB/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51253 - "GET /api/v4/pairs/SOL-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51253 - "GET /api/v4/pairs/SOL-%3EUSDC/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51253 - "GET /api/v4/pairs/SOL-%3EUSDT/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51253 - "GET /api/v4/pairs/USDC-%3EETH/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51294 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51299 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51295 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51299 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51301 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51303 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51307 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51301 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51307 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51896 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51898 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51944 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51946 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51962 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51962 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51982 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51978 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51982 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52209 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52211 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52218 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52209 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52209 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54096 - "GET /api/v4/pairs/ETH-%3ESOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54100 - "GET /api/v4/orders?pair_slug=ETH-SOL&start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54102 - "GET /api/v4/pairs/ETH-SOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54100 - "GET /api/v4/orders?pair_slug=ETH-SOL&start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54106 - "GET /api/v4/pairs/ETH-SOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54192 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54193 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54198 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54192 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54193 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54771 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54772 - "GET /api/v4/pairs?period_a_start=2026-01-18T00%3A00%3A00.000Z&period_a_end=2026-01-20T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54774 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54773 - "GET /api/v4/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54771 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-18T00%3A00%3A00.000Z&period_end=2026-01-20T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49435 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49461 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49464 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49461 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49461 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49496 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49493 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49496 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49496 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49502 - "GET /api/v4/pairs/ETH-%3EUSDC/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49502 - "GET /api/v4/pairs/ETH-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49904 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49902 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49904 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49904 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49982 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49984 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49982 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49995 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50063 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50062 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50073 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50063 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51259 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51259 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53043 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53054 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53045 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53045 - "GET /api/v4/pairs?period_a_start=2026-01-20T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53054 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53043 - "GET /api/v4/venues?period_start=2026-01-20T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53054 - "GET /api/v4/pairs?period_a_start=2026-01-20T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53045 - "GET /api/v4/venues?period_start=2026-01-20T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53128 - "GET /api/v4/pairs?period_a_start=2026-01-26T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53129 - "GET /api/v4/venues?period_start=2026-01-26T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53129 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53128 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53129 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53181 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53128 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53181 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54221 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54227 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54344 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54345 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54361 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54349 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54351 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54344 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54361 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54349 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54439 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54442 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54443 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54439 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54442 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56712 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56713 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56725 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56712 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58098 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58107 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58099 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58107 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
