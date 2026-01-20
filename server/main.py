@@ -18,6 +18,7 @@ from server.services.analytics import (
     get_venues_summary,
 )
 from server.schemas import (
+    OrderDetailResponse,
     OrdersResponse,
     PairVenuesResponse,
     PairsResponse,
@@ -205,7 +206,7 @@ def get_pairs(
         "end": "the_one_core.orders.closed_at",
         "fallback_end": "updated_at (temporary UI fallback only if closed_at missing in payload)",
         "unit": "ms",
-        "note": "This is temporary v0. Will be replaced with execution markers later.",
+        "note": "Latency V0 (orders.created_at -> orders.closed_at).",
     }
     venues_definition = {
         "population": "Solver orders from broker_intents.enriched_quote_logs (status 5/6, numeric group_order_id).",
@@ -313,7 +314,7 @@ def get_venues_compare_endpoint(
         "end": "the_one_core.orders.closed_at",
         "fallback_end": "updated_at (temporary UI fallback only if closed_at missing in payload)",
         "unit": "ms",
-        "note": "This is temporary v0. Will be replaced with execution markers later.",
+        "note": "Latency V0 (orders.created_at -> orders.closed_at).",
     }
     venues_definition = {
         "population": "Solver orders from broker_intents.enriched_quote_logs (status 5/6, numeric group_order_id).",
@@ -355,7 +356,11 @@ def get_orders(
     return {"orders": orders}
 
 
-@router_v4.get("/orders/{order_id}")
+@router_v4.get(
+    "/orders/{order_id}",
+    response_model=OrderDetailResponse,
+    response_model_exclude_none=True,
+)
 def get_single_order_detail(order_id: int) -> Dict[str, Any]:
     """
     Get detailed forensic analysis for a single order.

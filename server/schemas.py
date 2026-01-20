@@ -37,6 +37,14 @@ class OrdersResponse(BaseModel):
     orders: List[OrderListItem]
 
 
+class OrderDetailResponse(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    order: Optional[Dict[str, Any]] = None
+    matches: Optional[List[Dict[str, Any]]] = None
+    meta: Optional[Dict[str, Any]] = None
+
+
 class PairMetrics(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -555,3 +555,9 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **How to verify**:
     - While `/api/v4/pairs` is Pending, only loading placeholders render; data appears atomically after resolve.
 - **Status**: Implemented.
+
+## 2026-01-20 [Codex] Type Order Details response + clarify latency meta
+Goal: Add response_model for /api/v4/orders/{order_id} without changing payload; clarify latency as V0 (created_at->closed_at).
+- Changes: schemas: OrderDetailResponse; main: response_model + latency meta text.
+- How to verify: curl /api/v4/orders/{id} returns same JSON shape; no validation errors; UI OrderDetails renders.
+- Status: Implemented.
