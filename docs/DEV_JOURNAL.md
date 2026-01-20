@@ -597,3 +597,15 @@ Goal: Ensure multi-hop orders map venues and matches per hop correctly and expos
 - Changes: Fix get_order_hops venue aggregation keyed by core order id; extend get_order_detail with tree={hops,hop_matches} while keeping existing matches payload intact.
 - How to verify: /orders/106102/hops shows distinct hop venues; /orders/106102 includes tree with matches per hop; no regressions in existing OrderDetailsPage parsing.
 - Status: Implemented.
+
+## 2026-01-21 [Codex] Order Details: render execution tree (hops + hop matches)
+Goal: Use /api/v4/orders/{id}.tree as canonical multi-hop structure; render hops and per-hop matches with safe fallbacks.
+- Changes: OrderDetails consumes tree when present; builds flattenedMatches from hop_matches for timeline; preserves legacy behavior when tree absent; respects showNetProfit toggle.
+- How to verify: Open order 106102 and see hops + per-hop matches; no UI regressions; net profit hidden by default.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Order detail matches derive from execution tree (canonical)
+Goal: Make /api/v4/orders/{id}.matches consistent with tree.hop_matches (status 5/6, side-aware venue), preserving legacy matches shape.
+- Changes: get_order_detail now flattens hop_matches into top-level matches; removed/avoided legacy matches SQL with COALESCE venue mapping.
+- How to verify: counts match sum(tree.hop_matches); venues align with /orders/{hop}/matches; ordering ASC by created_at.
+- Status: Implemented.

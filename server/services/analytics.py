@@ -2288,8 +2288,10 @@ def get_order_matches(order_id: int) -> Optional[List[Dict[str, Any]]]:
             for row in matches_rows:
                 if row.get("buy_order_id") == order_id:
                     venue_id = row.get("seller_liquidity_source")
+                    side = "BUY"
                 else:
                     venue_id = row.get("buyer_liquidity_source")
+                    side = "SELL"
                 if venue_id in (None, 0):
                     venue_name = "Unknown"
                 else:
@@ -2308,6 +2310,7 @@ def get_order_matches(order_id: int) -> Optional[List[Dict[str, Any]]]:
                         "network_fee_usd": row.get("network_fee_usd"),
                         "venue_id": venue_id,
                         "venue": venue_name,
+                        "side": side,
                         "external_order_id": row.get("external_order_id"),
                         "tx_hash": row.get("tx_hash"),
                         "error_message": row.get("error_message"),
@@ -2432,41 +2435,6 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
 
             core_stats = execution_map.get(order_dict.get("id"), {})
 
-            # Query 3: Get matches from the_one_core
-            matches_list = []
-            if order_to_match:
-                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                    cursor.execute(
-                        """
-                        SELECT
-                            m.date AS created_at,
-                            COALESCE(m.buyer_liquidity_source, m.seller_liquidity_source) AS liquidity_source,
-                            m.price AS filled_price,
-                            m.amount AS filled_amount,
-                            CASE
-                                WHEN m.sell_order_id = ANY(%(order_ids)s) THEN 'SELL'
-                                WHEN m.buy_order_id = ANY(%(order_ids)s) THEN 'BUY'
-                                ELSE 'UNKNOWN'
-                            END AS side,
-                            m.network_fee_usd
-                        FROM public.matches m
-                        WHERE m.sell_order_id = ANY(%(order_ids)s)
-                           OR m.buy_order_id = ANY(%(order_ids)s)
-                        ORDER BY m.date ASC;
-                        """,
-                        {"order_ids": list(order_to_match.keys())},
-                    )
-                    matches_rows = cursor.fetchall()
-
-                    for match in matches_rows:
-                        match_dict = dict(match)
-                        venue_id = match_dict.get("liquidity_source")
-                        match_dict["venue"] = VENUE_MAP.get(
-                            venue_id,
-                            f"UNKNOWN ({venue_id})" if venue_id is not None else "UNKNOWN",
-                        )
-                        matches_list.append(match_dict)
-            
             # Combine data and calculate net_profit_usd
             exec_out = (
                 float(order_dict["exec_out"]) if order_dict.get("exec_out") else 0
@@ -2516,6 +2484,40 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                     hop_list = []
                 hop_matches.append({"order_id": hop_id, "matches": hop_list})
             tree = {"hops": hops, "hop_matches": hop_matches}
+
+            flat_matches: List[Dict[str, Any]] = []
+            for entry in hop_matches:
+                hop_id = entry.get("order_id")
+                for match in entry.get("matches") or []:
+                    created_at = match.get("created_at")
+                    side = match.get("side")
+                    if side is None:
+                        if match.get("sell_order_id") == hop_id:
+                            side = "SELL"
+                        elif match.get("buy_order_id") == hop_id:
+                            side = "BUY"
+                        else:
+                            side = "UNKNOWN"
+                    flat_matches.append(
+                        {
+                            "created_at": created_at,
+                            "venue": match.get("venue"),
+                            "filled_price": float(match["filled_price"])
+                            if match.get("filled_price") is not None
+                            else None,
+                            "filled_amount": float(match["filled_amount"])
+                            if match.get("filled_amount") is not None
+                            else None,
+                            "side": side,
+                            "network_fee_usd": float(match["network_fee_usd"])
+                            if match.get("network_fee_usd") is not None
+                            else None,
+                        }
+                    )
+
+            flat_matches.sort(
+                key=lambda m: (m.get("created_at") is None, m.get("created_at"))
+            )
             
             # Build response
             return {
@@ -2541,17 +2543,7 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                     "net_profit_usd": net_profit_usd,
                     "network_fee_usd": network_fee_usd if network_fee_usd else None,
                 },
-                "matches": [
-                    {
-                        "created_at": m.get("created_at"),
-                        "venue": m.get("venue"),
-                        "filled_price": float(m["filled_price"]) if m.get("filled_price") else None,
-                        "filled_amount": float(m["filled_amount"]) if m.get("filled_amount") else None,
-                        "side": m.get("side"),
-                        "network_fee_usd": float(m["network_fee_usd"]) if m.get("network_fee_usd") else None,
-                    }
-                    for m in matches_list
-                ],
+                "matches": flat_matches,
                 "tree": tree,
             }
             

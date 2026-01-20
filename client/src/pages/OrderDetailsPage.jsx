@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { ArrowRight, ChevronLeft, ChevronRight, Home, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Home,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -84,6 +92,7 @@ export function OrderDetailsPage({ showNetProfit = false }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [expandedHops, setExpandedHops] = useState({})
 
   useEffect(() => {
     if (!orderId) return
@@ -105,12 +114,19 @@ export function OrderDetailsPage({ showNetProfit = false }) {
   }, [orderId])
 
   const order = data?.order || {}
-  const matches = data?.matches || []
+  const legacyMatches = Array.isArray(data?.matches) ? data.matches : []
+  const tree = data?.tree ?? null
+  const hops = Array.isArray(tree?.hops) ? tree.hops : []
+  const hopMatches = Array.isArray(tree?.hop_matches) ? tree.hop_matches : []
   const pairSlug = order.pair || ''
   const [assetIn, assetOut] = pairSlug.includes('-') ? pairSlug.split('-') : ['', '']
   const status = statusMeta(order.status)
   const closedAt = order.closed_at || order.updated_at
   const latencyV0 = formatLatencyMs(order.created_at, closedAt)
+
+  useEffect(() => {
+    setExpandedHops({})
+  }, [orderId, tree])
 
   const paramsString = useMemo(() => searchParams.toString(), [searchParams])
 
@@ -141,6 +157,61 @@ export function OrderDetailsPage({ showNetProfit = false }) {
     !Number.isNaN(slippageNumber) && slippageNumber > 0
       ? 'text-rose-500'
       : 'text-emerald-400'
+
+  const hopMatchesById = useMemo(() => {
+    const map = new Map()
+    hopMatches.forEach((entry) => {
+      const hopId = entry?.order_id
+      if (hopId == null) return
+      map.set(hopId, Array.isArray(entry?.matches) ? entry.matches : [])
+    })
+    return map
+  }, [hopMatches])
+
+  const matchTimeValue = (match) => {
+    const raw = match?.created_at || match?.timestamp || match?.date
+    if (!raw) return null
+    const time = new Date(raw).getTime()
+    return Number.isNaN(time) ? null : time
+  }
+
+  const flattenedMatches = useMemo(() => {
+    const items = []
+    if (tree) {
+      hopMatches.forEach((entry) => {
+        if (Array.isArray(entry?.matches)) {
+          items.push(...entry.matches)
+        }
+      })
+    } else {
+      items.push(...legacyMatches)
+    }
+    return items.sort((a, b) => {
+      const aTime = matchTimeValue(a)
+      const bTime = matchTimeValue(b)
+      if (aTime == null && bTime == null) return 0
+      if (aTime == null) return 1
+      if (bTime == null) return -1
+      return aTime - bTime
+    })
+  }, [tree, hopMatches, legacyMatches])
+
+  const formatMatchTime = (match) => formatDateTime(match?.created_at || match?.timestamp || match?.date)
+
+  const formatIdSnippet = (value) => {
+    if (!value) return '—'
+    const str = String(value)
+    if (str.length <= 14) return str
+    return `${str.slice(0, 6)}…${str.slice(-4)}`
+  }
+
+  const toggleHop = (hopId) => {
+    if (hopId == null) return
+    setExpandedHops((prev) => ({
+      ...prev,
+      [hopId]: !prev[hopId],
+    }))
+  }
 
   return (
     <TooltipProvider delayDuration={120}>
@@ -293,7 +364,200 @@ export function OrderDetailsPage({ showNetProfit = false }) {
             </Card>
           </div>
 
-          <RouteVisualizer assetIn={assetIn} assetOut={assetOut} matches={matches} />
+          <RouteVisualizer assetIn={assetIn} assetOut={assetOut} matches={flattenedMatches} />
+
+          {tree && (
+            <Card className="border-border/60 bg-card/90">
+              <CardHeader>
+                <CardTitle className="text-lg">Execution Tree</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {hops.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No hops recorded.</p>
+                ) : (
+                  <Table className="table-auto">
+                    <TableHeader>
+                      <TableRow className="border-border/60">
+                        <TableHead>ID</TableHead>
+                        <TableHead>Time</TableHead>
+                        <TableHead>Venue</TableHead>
+                        <TableHead>Execution (Fact)</TableHead>
+                        <TableHead>Unfilled</TableHead>
+                        <TableHead>Miss %</TableHead>
+                        <TableHead>Fee (%)</TableHead>
+                        <TableHead>Latency</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {hops.map((hop) => {
+                        const hopId = hop?.order_id
+                        const hopMatchesList = hopId != null ? hopMatchesById.get(hopId) || [] : []
+                        const isExpanded = Boolean(expandedHops[hopId])
+                        const hopMiss = Number(hop?.miss_pct)
+                        const hopLatency = Number(hop?.latency_ms)
+                        const hopMissBad = !Number.isNaN(hopMiss) && Math.abs(hopMiss) > 0.01
+                        const hopLatencyBad = !Number.isNaN(hopLatency) && hopLatency > 15000
+                        return (
+                          <Fragment key={hopId ?? hop?.created_at}>
+                            <TableRow className="border-border/60">
+                              <TableCell className="text-sm text-foreground">
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleHop(hopId)}
+                                    disabled={hopId == null}
+                                    aria-expanded={isExpanded}
+                                    aria-label="Toggle hop matches"
+                                    className={cn(
+                                      'inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
+                                    )}
+                                  >
+                                    {isExpanded ? (
+                                      <ChevronDown className="h-4 w-4" />
+                                    ) : (
+                                      <ChevronRight className="h-4 w-4" />
+                                    )}
+                                  </button>
+                                  <Link
+                                    to={`/order/${hopId}`}
+                                    className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+                                  >
+                                    {hopId ?? '—'}
+                                  </Link>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-sm text-foreground">
+                                {formatDateTime(hop?.created_at)}
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {hop?.venue ?? hop?.venue_id ?? 'Unknown'}
+                              </TableCell>
+                              <TableCell className="text-sm">
+                                <div className="flex flex-wrap items-center gap-1 font-mono">
+                                  <span className="text-muted-foreground">Est:</span>
+                                  <span className="text-foreground">
+                                    {formatNumber(hop?.raw_est, 5)}
+                                  </span>
+                                  <span className="text-muted-foreground">/</span>
+                                  <span className="text-foreground">
+                                    Fact: {formatNumber(hop?.exec_out, 5)}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-sm text-foreground font-mono">
+                                {formatNumber(hop?.unfilled, 5)}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-sm',
+                                  hopMissBad ? 'text-destructive font-semibold' : 'text-foreground'
+                                )}
+                              >
+                                {formatFractionToPercent(hop?.miss_pct)}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-sm',
+                                  hop?.solver_fee_pct != null
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                                )}
+                              >
+                                {formatPercentValue(hop?.solver_fee_pct)}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-sm',
+                                  hopLatencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
+                                )}
+                              >
+                                {hop?.latency_ms ? `${Math.round(hop.latency_ms)} ms` : '—'}
+                              </TableCell>
+                            </TableRow>
+                            {isExpanded && (
+                              <TableRow className="border-border/60 bg-muted/10">
+                                <TableCell colSpan={8} className="p-4">
+                                  {hopMatchesList.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                      No matches recorded.
+                                    </p>
+                                  ) : (
+                                    <Table className="table-auto">
+                                      <TableHeader>
+                                        <TableRow className="border-border/60">
+                                          <TableHead className="text-xs">Time</TableHead>
+                                          <TableHead className="text-xs">Venue</TableHead>
+                                          <TableHead className="text-xs">Price</TableHead>
+                                          <TableHead className="text-xs">Amount</TableHead>
+                                          <TableHead className="text-xs">Value ($)</TableHead>
+                                          <TableHead className="text-xs">Fee ($)</TableHead>
+                                          <TableHead className="text-xs">Tx / Ext</TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                        {hopMatchesList.map((match) => (
+                                          <TableRow
+                                            key={match?.id ?? match?.created_at}
+                                            className="border-border/60"
+                                          >
+                                            <TableCell className="text-xs text-foreground">
+                                              {formatMatchTime(match)}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">
+                                              {match?.venue ?? match?.venue_id ?? 'Unknown'}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-foreground font-mono">
+                                              {formatNumber(
+                                                match?.filled_price ?? match?.price,
+                                                6
+                                              )}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-foreground font-mono">
+                                              {formatNumber(
+                                                match?.filled_amount ?? match?.amount,
+                                                4
+                                              )}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-foreground font-mono">
+                                              {formatCurrency(match?.filled_value_usd)}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-foreground font-mono">
+                                              {formatCurrency(match?.network_fee_usd)}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">
+                                              <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                  <span>
+                                                    {formatIdSnippet(
+                                                      match?.tx_hash ||
+                                                        match?.external_order_id
+                                                    )}
+                                                  </span>
+                                                </TooltipTrigger>
+                                                <TooltipContent className="text-xs">
+                                                  {match?.tx_hash ||
+                                                    match?.external_order_id ||
+                                                    '—'}
+                                                </TooltipContent>
+                                              </Tooltip>
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                      </TableBody>
+                                    </Table>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Card className="border-border/60 bg-card/90">
             <CardHeader>
@@ -307,14 +571,14 @@ export function OrderDetailsPage({ showNetProfit = false }) {
                 </p>
               </div>
               <Separator />
-              {matches.length > 0 ? (
-                matches.map((match, index) => (
+              {flattenedMatches.length > 0 ? (
+                flattenedMatches.map((match, index) => (
                   <div key={`${match.venue}-${index}`} className="space-y-1">
                     <p className="text-sm font-semibold text-foreground">
                       Match #{index + 1} · {match.venue || 'Unknown'}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatDateTime(match.timestamp || match.date)}
+                      {formatMatchTime(match)}
                     </p>
                   </div>
                 ))
@@ -355,29 +619,29 @@ export function OrderDetailsPage({ showNetProfit = false }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {matches.map((match, index) => (
+                  {flattenedMatches.map((match, index) => (
                     <TableRow key={`${match.venue}-${index}`} className="border-border/60">
                       <TableCell className="text-xs text-muted-foreground">
-                        {formatDateTime(match.timestamp || match.date)}
+                        {formatMatchTime(match)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
-                        {match.venue || 'Unknown'}
+                        {match.venue || match.venue_id || 'Unknown'}
                       </TableCell>
                       <TableCell className="text-sm text-foreground font-mono">
-                        {order.side || '—'}
+                        {match.side || order.side || '—'}
                       </TableCell>
                       <TableCell className="text-sm text-foreground font-mono">
-                        {formatNumber(match.price, 6)}
+                        {formatNumber(match.filled_price ?? match.price, 6)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground font-mono">
-                        {formatNumber(match.amount, 4)}
+                        {formatNumber(match.filled_amount ?? match.amount, 4)}
                       </TableCell>
                       <TableCell className="text-sm text-foreground font-mono">
-                        {formatCurrency(order.network_fee_usd)}
+                        {formatCurrency(match.network_fee_usd ?? order.network_fee_usd)}
                       </TableCell>
                     </TableRow>
                   ))}
-                  {matches.length === 0 && (
+                  {flattenedMatches.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-sm text-muted-foreground">
                         Direct / Internal execution (no matches).
