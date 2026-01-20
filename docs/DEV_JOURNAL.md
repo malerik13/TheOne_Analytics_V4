@@ -561,3 +561,9 @@ Goal: Add response_model for /api/v4/orders/{order_id} without changing payload;
 - Changes: schemas: OrderDetailResponse; main: response_model + latency meta text.
 - How to verify: curl /api/v4/orders/{id} returns same JSON shape; no validation errors; UI OrderDetails renders.
 - Status: Implemented.
+
+## 2026-01-20 [Codex] Settings: Hide/Show Net Profit globally
+Goal: Add global UI setting to hide Net Profit everywhere (default hidden) via Settings toggle; keep backend/API unchanged.
+- Changes: Persist showNetProfit in Settings; gate Net Profit KPI + PairsGrid column (and any other Net Profit UI surfaces).
+- How to verify: Toggle in /settings hides/shows Net Profit; refresh persists; CSV export works; no console errors.
+- Status: Implemented.

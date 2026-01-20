@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { DashboardLayout } from './components/DashboardLayout'
 import { OverviewPage } from './pages/OverviewPage'
@@ -6,16 +7,45 @@ import { OrderDetailsPage } from './pages/OrderDetailsPage'
 import { Orders } from './pages/Orders'
 import { Settings } from './pages/Settings'
 
+const SHOW_NET_PROFIT_KEY = 'theone.settings.showNetProfit'
+
+const readShowNetProfit = () => {
+  if (typeof window === 'undefined') return false
+  const stored = window.localStorage.getItem(SHOW_NET_PROFIT_KEY)
+  return stored === 'true'
+}
+
 function App() {
+  const [showNetProfit, setShowNetProfit] = useState(() => readShowNetProfit())
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(SHOW_NET_PROFIT_KEY, String(showNetProfit))
+  }, [showNetProfit])
+
   return (
     <BrowserRouter>
       <DashboardLayout>
         <Routes>
-          <Route path="/" element={<OverviewPage />} />
+          <Route path="/" element={<OverviewPage showNetProfit={showNetProfit} />} />
           <Route path="/orders" element={<Orders />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/pair/:slug" element={<PairDetailsPage />} />
-          <Route path="/order/:orderId" element={<OrderDetailsPage />} />
+          <Route
+            path="/settings"
+            element={
+              <Settings
+                showNetProfit={showNetProfit}
+                onShowNetProfitChange={setShowNetProfit}
+              />
+            }
+          />
+          <Route
+            path="/pair/:slug"
+            element={<PairDetailsPage showNetProfit={showNetProfit} />}
+          />
+          <Route
+            path="/order/:orderId"
+            element={<OrderDetailsPage showNetProfit={showNetProfit} />}
+          />
         </Routes>
       </DashboardLayout>
     </BrowserRouter>

@@ -170,7 +170,7 @@ const SortableHeader = ({ label, sortKey, onSort, sortIcon, tooltip }) => {
   )
 }
 
-export function PairDetailsPage() {
+export function PairDetailsPage({ showNetProfit = false }) {
   const { slug } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const [orders, setOrders] = useState([])
@@ -487,7 +487,7 @@ export function PairDetailsPage() {
                     <TableHead>Miss W-Mean</TableHead>
                     <TableHead>Miss P90</TableHead>
                     <TableHead>P90 Latency</TableHead>
-                    <TableHead>Net Profit</TableHead>
+                    {showNetProfit && <TableHead>Net Profit</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -517,14 +517,19 @@ export function PairDetailsPage() {
                       <TableCell className="text-sm text-foreground">
                         {formatMetric('p90_latency', venue.p90_latency)}
                       </TableCell>
-                      <TableCell className="text-sm text-foreground">
-                        {formatMetric('net_profit_usd', venue.net_profit_usd)}
-                      </TableCell>
+                      {showNetProfit && (
+                        <TableCell className="text-sm text-foreground">
+                          {formatMetric('net_profit_usd', venue.net_profit_usd)}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                   {venueRows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-sm text-muted-foreground">
+                      <TableCell
+                        colSpan={showNetProfit ? 9 : 8}
+                        className="text-sm text-muted-foreground"
+                      >
                         No venue data for this period.
                       </TableCell>
                     </TableRow>

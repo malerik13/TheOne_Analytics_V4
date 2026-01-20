@@ -125,6 +125,7 @@ export function PairsGrid({
   pairLinkParams,
   venuesPeriodStart,
   venuesPeriodEnd,
+  showNetProfit = false,
 }) {
   const [expandedRows, setExpandedRows] = useState({})
   const [venuesCache, setVenuesCache] = useState({})
@@ -132,6 +133,10 @@ export function PairsGrid({
   const visiblePairs = showAnomaliesOnly
     ? safePairs.filter((pair) => pair?.is_anomaly)
     : safePairs
+  const netProfitVisible = Boolean(showNetProfit)
+  const statusColumnCount = isCompareMode ? 1 : 0
+  const baseColumnCount = 11
+  const columnCount = baseColumnCount + statusColumnCount - (netProfitVisible ? 0 : 1)
 
   const formatShare = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -163,6 +168,11 @@ export function PairsGrid({
     if (num < 0) return 'text-destructive'
     return 'text-foreground'
   }
+
+  const renderFillers = (count, keyPrefix) =>
+    Array.from({ length: Math.max(count, 0) }, (_, index) => (
+      <TableCell key={`${keyPrefix}-${index}`} />
+    ))
 
   const fetchVenues = useCallback(
     async (pairKey, cacheKey) => {
@@ -226,17 +236,18 @@ export function PairsGrid({
       'VENUE SHARE',
       'ORDERS',
       'VOL ($)',
-      'NET PROFIT ($)',
       'NEG RATE',
       'MISS P90',
       'MISS W-MEAN',
       'P90 LATENCY',
-      'REC. FEE',
     ]
-    if (isCompareMode) {
-      headers.splice(headers.indexOf('P90 LATENCY') + 1, 0, 'P90 LATENCY Δ')
-      headers.splice(headers.indexOf('REC. FEE'), 0, 'VENUE SHARE Δ')
+    if (netProfitVisible) {
+      headers.splice(5, 0, 'NET PROFIT ($)')
     }
+    if (isCompareMode) {
+      headers.push('P90 LATENCY Δ', 'VENUE SHARE Δ')
+    }
+    headers.push('REC. FEE')
     const rows = visiblePairs.map((pair) => {
       const current = pair?.current ?? pair?.period_a ?? {}
       const base = pair?.base ?? pair?.period_a ?? {}
@@ -254,12 +265,18 @@ export function PairsGrid({
         venueShare,
         formatNumber(current?.total_orders),
         formatMetric('volume_usd', current?.volume_usd),
-        formatMetric('net_profit_usd', current?.net_profit_usd),
         formatMetric('neg_rate', current?.neg_rate),
         formatDisplayValue('miss_p90', displayP90),
         formatDisplayValue('miss_w_mean', displayWMean),
         latencyValue,
       ]
+      if (netProfitVisible) {
+        row.splice(
+          5,
+          0,
+          formatMetric('net_profit_usd', current?.net_profit_usd)
+        )
+      }
       if (isCompareMode) {
         row.push(formatDeltaDisplay('p90_latency', base?.p90_latency, current?.p90_latency))
         row.push(formatShareDelta(base?.dominant_venue_share, current?.dominant_venue_share))
@@ -372,15 +389,17 @@ export function PairsGrid({
                       tooltip="Volume USD = SUM(orders.filled_value_usd)."
                     />
                   </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Net Profit ($)"
-                      sortKey="sortProfit"
-                      onSort={onSort}
-                      sortIcon={sortIcon}
-                      tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
-                    />
-                  </TableHead>
+                  {netProfitVisible && (
+                    <TableHead>
+                      <SortableHeader
+                        label="Net Profit ($)"
+                        sortKey="sortProfit"
+                        onSort={onSort}
+                        sortIcon={sortIcon}
+                        tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>
                     <SortableHeader
                       label="Neg Rate"
@@ -431,7 +450,7 @@ export function PairsGrid({
                 {loading
                   ? Array.from({ length: 6 }).map((_, index) => (
                     <TableRow key={`skeleton-${index}`} className="border-border/60">
-                      <TableCell colSpan={isCompareMode ? 12 : 11}>
+                      <TableCell colSpan={columnCount}>
                         <div className="flex items-center gap-3">
                           <Skeleton className="h-8 w-8 rounded-full" />
                           <Skeleton className="h-4 w-[200px]" />
@@ -464,7 +483,7 @@ export function PairsGrid({
                         limitOrders
                       )}`
                       : undefined
-                    const netProfitValue = current?.net_profit_usd
+                    const netProfitValue = netProfitVisible ? current?.net_profit_usd : null
                     const netProfitNumber = Number(netProfitValue)
                     const hasNetProfit =
                       netProfitValue !== null &&
@@ -613,11 +632,13 @@ export function PairsGrid({
                           <TableCell className="text-sm text-foreground">
                             {formatMetric('volume_usd', current?.volume_usd)}
                           </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
-                              {formatMetric('net_profit_usd', current?.net_profit_usd)}
-                            </Badge>
-                          </TableCell>
+                          {netProfitVisible && (
+                            <TableCell>
+                              <Badge variant="outline" className={cn('px-3 py-1', netProfitTone)}>
+                                {formatMetric('net_profit_usd', current?.net_profit_usd)}
+                              </Badge>
+                            </TableCell>
+                          )}
                           <TableCell className="text-sm text-foreground">
                             {formatMetric('neg_rate', current?.neg_rate)}
                           </TableCell>
@@ -682,16 +703,10 @@ export function PairsGrid({
                               Venues
                             </TableCell>
                             {isCompareMode && <TableCell />}
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
+                            {renderFillers(
+                              columnCount - 1 - statusColumnCount,
+                              `${rowKey}-venues`
+                            )}
                           </TableRow>
                         )}
                         {isExpanded && isLoadingVenues && (
@@ -701,15 +716,10 @@ export function PairsGrid({
                             <TableCell className="text-sm text-muted-foreground">
                               Loading venues...
                             </TableCell>
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
+                            {renderFillers(
+                              columnCount - 2 - statusColumnCount,
+                              `${rowKey}-venues-loading`
+                            )}
                           </TableRow>
                         )}
                         {isExpanded && venueError && !isLoadingVenues && (
@@ -719,15 +729,10 @@ export function PairsGrid({
                             <TableCell className="text-sm text-destructive">
                               {venueError}
                             </TableCell>
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
+                            {renderFillers(
+                              columnCount - 2 - statusColumnCount,
+                              `${rowKey}-venues-error`
+                            )}
                           </TableRow>
                         )}
                         {isExpanded && emptyVenues && !isLoadingVenues && !venueError && (
@@ -737,15 +742,10 @@ export function PairsGrid({
                             <TableCell className="text-sm text-muted-foreground">
                               No venues found for this period.
                             </TableCell>
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
+                            {renderFillers(
+                              columnCount - 2 - statusColumnCount,
+                              `${rowKey}-venues-empty`
+                            )}
                           </TableRow>
                         )}
                         {isExpanded &&
@@ -777,12 +777,10 @@ export function PairsGrid({
                               <TableCell className="text-sm text-foreground">
                                 {formatMetric('volume_usd', venue?.volume_usd)}
                               </TableCell>
-                              <TableCell />
-                              <TableCell />
-                              <TableCell />
-                              <TableCell />
-                              <TableCell />
-                              <TableCell />
+                              {renderFillers(
+                                columnCount - (5 + statusColumnCount),
+                                `${rowKey}-venues-${venueIndex}`
+                              )}
                             </TableRow>
                           ))}
                       </Fragment>

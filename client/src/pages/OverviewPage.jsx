@@ -84,7 +84,7 @@ const defaultPeriods = () => {
 const toStart = (dateStr) => new Date(`${dateStr}T00:00:00Z`)
 const toEndExclusive = (dateStr) => addDays(new Date(`${dateStr}T00:00:00Z`), 1)
 
-export function OverviewPage() {
+export function OverviewPage({ showNetProfit = false }) {
   const defaults = useMemo(() => defaultPeriods(), [])
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -118,6 +118,12 @@ export function OverviewPage() {
   })
   const pairsReqIdRef = useRef(0)
   const pairsAbortRef = useRef(null)
+
+  useEffect(() => {
+    if (!showNetProfit && sortConfig.key === 'sortProfit') {
+      setSortConfig({ key: null, direction: null })
+    }
+  }, [showNetProfit, sortConfig.key])
 
   useEffect(() => {
     return () => {
@@ -504,8 +510,10 @@ export function OverviewPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
+        <div
+          className={`grid gap-4 md:grid-cols-2 ${showNetProfit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}
+        >
+          {Array.from({ length: showNetProfit ? 4 : 3 }).map((_, index) => (
             <Card key={`kpi-skeleton-${index}`} className="border-border/60 bg-card/90">
               <CardHeader className="pb-2">
                 <Skeleton className="h-3 w-20" />
@@ -518,7 +526,11 @@ export function OverviewPage() {
           ))}
         </div>
       ) : (
-        <KpiHeader metrics={kpiMetrics} onAnomaliesClick={handleAnomaliesClick} />
+        <KpiHeader
+          metrics={kpiMetrics}
+          onAnomaliesClick={handleAnomaliesClick}
+          showNetProfit={showNetProfit}
+        />
       )}
       <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -653,6 +665,7 @@ export function OverviewPage() {
         pairLinkParams={pairLinkParams}
         venuesPeriodStart={venuesPeriod.start}
         venuesPeriodEnd={venuesPeriod.end}
+        showNetProfit={showNetProfit}
       />
       <Card className="border-border/60 bg-card/90 shadow-sm">
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

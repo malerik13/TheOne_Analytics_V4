@@ -37,8 +37,8 @@ const KpiCard = ({ title, value, subtext, tooltip, cardTone, valueTone, onClick,
   )
 }
 
-export function KpiHeader({ metrics, onAnomaliesClick }) {
-  const netProfitValue = metrics.netProfit
+export function KpiHeader({ metrics, onAnomaliesClick, showNetProfit = false }) {
+  const netProfitValue = showNetProfit ? metrics.netProfit : null
   const netProfitNumber = Number(netProfitValue)
   const hasNetProfit =
     netProfitValue !== null && netProfitValue !== undefined && !Number.isNaN(netProfitNumber)
@@ -74,7 +74,12 @@ export function KpiHeader({ metrics, onAnomaliesClick }) {
 
   return (
     <TooltipProvider delayDuration={120}>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={cn(
+          'grid gap-4 md:grid-cols-2',
+          showNetProfit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+        )}
+      >
         <KpiCard
           title="Total Orders"
           value={totalOrders.toLocaleString()}
@@ -86,13 +91,15 @@ export function KpiHeader({ metrics, onAnomaliesClick }) {
           value={metrics.totalVolumeLabel}
           tooltip="Volume USD = SUM(orders.filled_value_usd)."
         />
-        <KpiCard
-          title="Net Profit"
-          value={metrics.netProfitLabel}
-          tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
-          cardTone={netProfitTone}
-          valueTone={netProfitValueTone}
-        />
+        {showNetProfit && (
+          <KpiCard
+            title="Net Profit"
+            value={metrics.netProfitLabel}
+            tooltip="(Exec_Out_USD - (User_Promise_USD * Filled_Ratio)) - Network_Fee_USD."
+            cardTone={netProfitTone}
+            valueTone={netProfitValueTone}
+          />
+        )}
         <KpiCard
           title="Anomalies"
           value={anomalyCount.toLocaleString()}

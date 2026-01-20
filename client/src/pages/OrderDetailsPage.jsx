@@ -78,7 +78,7 @@ const statusMeta = (status) => {
   }
 }
 
-export function OrderDetailsPage() {
+export function OrderDetailsPage({ showNetProfit = false }) {
   const { orderId } = useParams()
   const [searchParams] = useSearchParams()
   const [data, setData] = useState(null)
@@ -128,7 +128,7 @@ export function OrderDetailsPage() {
     return `/pair/${pairSlug}${paramsString ? `?${paramsString}` : ''}`
   }, [pairSlug, paramsString])
 
-  const netProfitNumber = Number(order.net_profit_usd)
+  const netProfitNumber = showNetProfit ? Number(order.net_profit_usd) : Number.NaN
   const netProfitTone =
     !Number.isNaN(netProfitNumber) && netProfitNumber < 0
       ? 'text-rose-500'
@@ -245,26 +245,28 @@ export function OrderDetailsPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-border/60 bg-card/90">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
-                  Net Profit
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-2">
-                  {netProfitNumber < 0 ? (
-                    <TrendingDown className="h-4 w-4 text-rose-500" />
-                  ) : (
-                    <TrendingUp className="h-4 w-4 text-emerald-400" />
-                  )}
-                  <p className={cn('text-2xl font-semibold font-mono', netProfitTone)}>
-                    {formatCurrency(order.net_profit_usd)}
-                  </p>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">The truth.</p>
-              </CardContent>
-            </Card>
+            {showNetProfit && (
+              <Card className="border-border/60 bg-card/90">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs uppercase tracking-[0.24em] text-muted-foreground">
+                    Net Profit
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-2">
+                    {netProfitNumber < 0 ? (
+                      <TrendingDown className="h-4 w-4 text-rose-500" />
+                    ) : (
+                      <TrendingUp className="h-4 w-4 text-emerald-400" />
+                    )}
+                    <p className={cn('text-2xl font-semibold font-mono', netProfitTone)}>
+                      {formatCurrency(order.net_profit_usd)}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">The truth.</p>
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="border-border/60 bg-card/90">
               <CardHeader className="pb-2">
