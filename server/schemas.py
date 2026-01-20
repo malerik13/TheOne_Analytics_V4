@@ -37,11 +37,67 @@ class OrdersResponse(BaseModel):
     orders: List[OrderListItem]
 
 
+class PaginationMeta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    page: int
+    page_size: int
+    total_pages: int
+    total_items: int
+    has_next: bool
+
+
+class OrdersAllResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    orders: List[OrderListItem]
+    pagination: PaginationMeta
+
+
+class MatchItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: Optional[int] = None
+    created_at: Optional[datetime] = None
+    status: Optional[int] = None
+    filled_price: Optional[Decimal] = None
+    filled_amount: Optional[Decimal] = None
+    filled_value_usd: Optional[Decimal] = None
+    network_fee_usd: Optional[Decimal] = None
+    venue_id: Optional[int] = None
+    venue: Optional[str] = None
+    external_order_id: Optional[str] = None
+    tx_hash: Optional[str] = None
+    error_message: Optional[str] = None
+
+
+class OrderMatchesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: int
+    matches: List[MatchItem]
+
+
+class HopMatchesItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: int
+    matches: List[MatchItem]
+
+
+class OrderExecutionTree(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    hops: List[OrderListItem]
+    hop_matches: List[HopMatchesItem]
+
+
 class OrderDetailResponse(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     order: Optional[Dict[str, Any]] = None
     matches: Optional[List[Dict[str, Any]]] = None
+    tree: Optional[OrderExecutionTree] = None
     meta: Optional[Dict[str, Any]] = None
 
 

@@ -567,3 +567,33 @@ Goal: Add global UI setting to hide Net Profit everywhere (default hidden) via S
 - Changes: Persist showNetProfit in Settings; gate Net Profit KPI + PairsGrid column (and any other Net Profit UI surfaces).
 - How to verify: Toggle in /settings hides/shows Net Profit; refresh persists; CSV export works; no console errors.
 - Status: Implemented.
+
+## 2026-01-20 [Codex] Orders page UI: paginated sortable table + multi-hop expand
+Goal: Render /orders as PairDetails-style table with Pair column, server-driven pagination (50) and sorting, plus expandable rows to show hops.
+- Changes: Orders page fetches /api/v4/orders/all; expand fetches /api/v4/orders/{id}/hops; add filter state scaffolding.
+- How to verify: /orders shows newest-first 50; sorting triggers refetch; expand shows hops; pagination works.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] [Orders All + Hops API]
+Goal: Implement backend endpoints for global Orders page with pagination/sorting/filter scaffolding and multi-hop expansion, enforcing status 5/6.
+- Changes: Added /api/v4/orders/all + /api/v4/orders/{root_id}/hops, response models, and analytics functions with split-merge and guardrails.
+- How to verify: curl the endpoints with page/page_size/sort; confirm 200 and no 422 on /orders/all; verify hops list.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Orders: matches endpoint for hop expansion
+Goal: Add /api/v4/orders/{order_id}/matches for nested Orders UI (hop -> matches) with correct side-based matching and status 5/6 filtering.
+- Changes: Implement get_order_matches (core-only), add MatchItem/OrderMatchesResponse schemas, wire new route.
+- How to verify: curl matches endpoint for known hop ids; verify status filter + ASC ordering + venue mapping; 404 for missing order.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Orders UI: nested hop->matches expansion
+Goal: Extend /orders tree view to expand each hop and render matches via /api/v4/orders/{order_id}/matches (cached).
+- Changes: Add expandedHopRows + matchesCache; render nested matches table per hop with loading/error/empty states.
+- How to verify: Expand root 106102 -> expand hop 106103 -> matches load once; collapse/expand uses cache; no console errors.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Fix per-hop venue mapping + add execution tree to order detail
+Goal: Ensure multi-hop orders map venues and matches per hop correctly and expose a canonical tree on /api/v4/orders/{id}.
+- Changes: Fix get_order_hops venue aggregation keyed by core order id; extend get_order_detail with tree={hops,hop_matches} while keeping existing matches payload intact.
+- How to verify: /orders/106102/hops shows distinct hop venues; /orders/106102 includes tree with matches per hop; no regressions in existing OrderDetailsPage parsing.
+- Status: Implemented.

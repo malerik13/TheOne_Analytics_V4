@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, FastAPI, Query
+from fastapi import APIRouter, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from server.constants import (
@@ -10,7 +10,10 @@ from server.constants import (
     ANOMALY_NEGATIVE_PROFIT_ENABLED,
 )
 from server.services.analytics import (
+    get_all_orders,
     get_order_detail,
+    get_order_matches,
+    get_order_hops,
     get_pair_orders,
     get_pair_venues,
     get_pairs_metrics,
@@ -18,7 +21,9 @@ from server.services.analytics import (
     get_venues_summary,
 )
 from server.schemas import (
+    OrdersAllResponse,
     OrderDetailResponse,
+    OrderMatchesResponse,
     OrdersResponse,
     PairVenuesResponse,
     PairsResponse,
@@ -354,6 +359,62 @@ def get_orders(
 
     orders = get_pair_orders(asset_in, asset_out, start, end)
     return {"orders": orders}
+
+
+@router_v4.get("/orders/all", response_model=OrdersAllResponse)
+def get_orders_all(
+    start: Optional[datetime] = Query(None),
+    end: Optional[datetime] = Query(None),
+    page: int = Query(1),
+    page_size: int = Query(50),
+    sort: str = Query("time_desc"),
+    pair: Optional[str] = Query(None),
+    venue: Optional[str] = Query(None),
+    min_miss: Optional[float] = Query(None),
+    max_latency: Optional[int] = Query(None),
+) -> Dict[str, Any]:
+    if not start or not end:
+        now = datetime.utcnow()
+        start = now - timedelta(days=3)
+        end = now
+    if page < 1:
+        page = 1
+    if page_size < 1:
+        page_size = 1
+    if page_size > 200:
+        page_size = 200
+    try:
+        return get_all_orders(
+            start=start,
+            end=end,
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            pair=pair,
+            venue=venue,
+            min_miss=min_miss,
+            max_latency=max_latency,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router_v4.get("/orders/{root_id}/hops", response_model=OrdersResponse)
+def get_order_hops_endpoint(root_id: int) -> Dict[str, Any]:
+    orders = get_order_hops(root_id)
+    return {"orders": orders}
+
+
+@router_v4.get(
+    "/orders/{order_id}/matches",
+    response_model=OrderMatchesResponse,
+    response_model_exclude_none=True,
+)
+def get_order_matches_endpoint(order_id: int) -> Dict[str, Any]:
+    matches = get_order_matches(order_id)
+    if matches is None:
+        raise HTTPException(status_code=404, detail=f"Order {order_id} not found")
+    return {"order_id": order_id, "matches": matches}
 
 
 @router_v4.get(

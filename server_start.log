@@ -1,140 +1,380 @@
 INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_V4']
 INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-INFO:     Started reloader process [1271] using StatReload
-INFO:     Started server process [1281]
+INFO:     Started reloader process [7327] using StatReload
+INFO:     Started server process [7392]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:49435 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49461 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49464 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49461 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49461 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49496 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49493 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49496 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49496 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49502 - "GET /api/v4/pairs/ETH-%3EUSDC/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49502 - "GET /api/v4/pairs/ETH-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49904 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49902 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49904 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49904 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49982 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49984 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49982 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49995 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50063 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50062 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50073 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:50063 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51259 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51259 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53043 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53054 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53045 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53045 - "GET /api/v4/pairs?period_a_start=2026-01-20T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53054 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53043 - "GET /api/v4/venues?period_start=2026-01-20T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53054 - "GET /api/v4/pairs?period_a_start=2026-01-20T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53045 - "GET /api/v4/venues?period_start=2026-01-20T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53128 - "GET /api/v4/pairs?period_a_start=2026-01-26T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53129 - "GET /api/v4/venues?period_start=2026-01-26T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53129 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53128 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53129 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53181 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53128 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53181 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54221 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54227 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54344 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54345 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54361 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54349 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54351 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54344 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54361 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54349 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54439 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54442 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54443 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54439 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:54442 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56712 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56713 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56725 - "GET /api/v4/pairs?period_a_start=2026-01-19T00%3A00%3A00.000Z&period_a_end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56712 - "GET /api/v4/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58098 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58107 - "GET /api/v4/orders?pair_slug=USDC-ZEC&start=2026-01-19T00%3A00%3A00.000Z&end=2026-01-21T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58099 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58107 - "GET /api/v4/pairs/USDC-ZEC/venues?period_start=2026-01-19T00%3A00%3A00.000Z&period_end=2026-01-21T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-WARNING:  StatReload detected changes in 'server/schemas.py'. Reloading...
+INFO:     127.0.0.1:51072 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51115 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51127 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51127 - "GET /api/v4/orders/106366/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51130 - "GET /api/v4/orders/106366/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51138 - "GET /api/v4/orders/106365/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /api/v4/orders/106365/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51289 - "GET /api/v4/orders/106366 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51299 - "GET /api/v4/orders/106366 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [1281]
-INFO:     Started server process [16487]
+INFO:     Finished server process [7392]
+INFO:     Started server process [46170]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-WARNING:  StatReload detected changes in 'server/main.py'. Reloading...
+WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [16487]
-INFO:     Started server process [16658]
+INFO:     Finished server process [46170]
+INFO:     Started server process [46433]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 WARNING:  StatReload detected changes in 'server/schemas.py'. Reloading...
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [16658]
-INFO:     Started server process [17211]
+INFO:     Finished server process [46433]
+INFO:     Started server process [46756]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 WARNING:  StatReload detected changes in 'server/main.py'. Reloading...
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.
-INFO:     Finished server process [17211]
-INFO:     Started server process [17313]
+INFO:     Finished server process [46756]
+INFO:     Started server process [47019]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:57645 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57643 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57645 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57827 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57825 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57827 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57933 - "GET /api/v4/orders?pair_slug=ETH-BNB&start=2026-01-15T00%3A00%3A00.000Z&end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57938 - "GET /api/v4/orders?pair_slug=ETH-BNB&start=2026-01-15T00%3A00%3A00.000Z&end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57934 - "GET /api/v4/pairs/ETH-BNB/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57938 - "GET /api/v4/pairs/ETH-BNB/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57938 - "GET /api/v4/orders/105379 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:57938 - "GET /api/v4/orders/105379 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58118 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58116 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58118 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58250 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58248 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58250 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58265 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58262 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58265 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58270 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58262 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-15T00%3A00%3A00.000Z&end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58265 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58270 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-15T00%3A00%3A00.000Z&end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58308 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58305 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58308 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58350 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58351 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58399 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58401 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58417 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58415 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58417 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58433 - "GET /api/v4/pairs?period_a_start=2026-01-15T00%3A00%3A00.000Z&period_a_end=2026-01-18T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58431 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:58433 - "GET /api/v4/venues?period_start=2026-01-15T00%3A00%3A00.000Z&period_end=2026-01-18T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59585 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
+    await route.handle(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
+    result = context.run(func, *args)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 283, in get_venues_summary_endpoint
+    venues = get_venues_summary(period_start, period_end, limit)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1256, in get_venues_summary
+    broker_conn = broker_pool.getconn()
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 93, in _getconn
+    return self._connect(key)
+           ~~~~~~~~~~~~~^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 63, in _connect
+    conn = psycopg2.connect(*self._args, **self._kwargs)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/__init__.py", line 122, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server at "10.50.0.2", port 5432 failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
+    await route.handle(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
+    result = context.run(func, *args)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 122, in get_pairs
+    period_a = get_pairs_metrics(period_a_start, period_a_end)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 749, in get_pairs_metrics
+    broker_conn = broker_pool.getconn()
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 93, in _getconn
+    return self._connect(key)
+           ~~~~~~~~~~~~~^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 63, in _connect
+    conn = psycopg2.connect(*self._args, **self._kwargs)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/__init__.py", line 122, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server at "10.50.0.2", port 5432 failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+
+INFO:     127.0.0.1:59649 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
+    await super().__call__(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
+    await route.handle(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
+    await self.app(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
+    result = context.run(func, *args)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 122, in get_pairs
+    period_a = get_pairs_metrics(period_a_start, period_a_end)
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 749, in get_pairs_metrics
+    broker_conn = broker_pool.getconn()
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 93, in _getconn
+    return self._connect(key)
+           ~~~~~~~~~~~~~^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/pool.py", line 63, in _connect
+    conn = psycopg2.connect(*self._args, **self._kwargs)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/__init__.py", line 122, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server at "10.50.0.2", port 5432 failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+
+INFO:     127.0.0.1:59625 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60314 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60534 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60535 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60579 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60578 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60585 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60595 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60534 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60585 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60585 - "GET /api/v4/orders/106375/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60585 - "GET /api/v4/orders/106375/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60585 - "GET /api/v4/orders/106375 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60624 - "GET /api/v4/orders/106375 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61137 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61135 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61137 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [47019]
+INFO:     Started server process [76058]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [76058]
+INFO:     Started server process [76260]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'server/schemas.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [76260]
+INFO:     Started server process [76643]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [76643]
+INFO:     Started server process [77336]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:61312 - "GET /api/v4/pairs?period_a_start=2026-01-16T00%3A00%3A00.000Z&period_a_end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61312 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61314 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61312 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61318 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61318 - "GET /api/v4/orders/105191 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61318 - "GET /api/v4/orders/105191 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61318 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61332 - "GET /api/v4/orders?pair_slug=BNB-SOL&start=2026-01-16T00%3A00%3A00.000Z&end=2026-01-19T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61327 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61318 - "GET /api/v4/pairs/BNB-SOL/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61345 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61349 - "GET /api/v4/venues?period_start=2026-01-16T00%3A00%3A00.000Z&period_end=2026-01-19T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61349 - "GET /api/v4/orders/106381/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/orders/106381/hops HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/orders/106381/matches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/orders/106381/matches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61337 - "GET /api/v4/orders/106382/matches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61356 - "GET /api/v4/orders/106382/matches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61358 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=miss_pct_asc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61358 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=miss_pct_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61361 - "GET /api/v4/orders/all?start=2026-01-18T00%3A00%3A00.000Z&end=2026-01-22T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
