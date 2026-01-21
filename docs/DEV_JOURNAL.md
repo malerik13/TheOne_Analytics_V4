@@ -609,3 +609,33 @@ Goal: Make /api/v4/orders/{id}.matches consistent with tree.hop_matches (status 
 - Changes: get_order_detail now flattens hop_matches into top-level matches; removed/avoided legacy matches SQL with COALESCE venue mapping.
 - How to verify: counts match sum(tree.hop_matches); venues align with /orders/{hop}/matches; ordering ASC by created_at.
 - Status: Implemented.
+
+## 2026-01-21 [Codex] Venue mapping: filter matches by status 5/6 in list endpoints
+Goal: Make venue aggregation consistent with canonical match mapping by excluding non-5/6 matches in get_pair_orders and get_all_orders.
+- Changes: Add status IN (5,6) filter to matches queries used for venue aggregation in pair orders and global orders list.
+- How to verify: Compare venues before/after on same date range; ensure /orders/all and PairDetails load normally; no regressions in order detail tree.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Side-aware venue mapping for pairs dominance + venues summary
+Goal: Align dominant venue and venues summary with canonical match side mapping (SELL→buyer_liquidity_source, BUY→seller_liquidity_source) under status 5/6.
+- Changes: Fix _SQL_CORE_PAIR_VENUE_DOMINANCE venue_id derivation; fix get_venues_summary venue selection based on solver side in match.
+- How to verify: curl /pairs and /venues over same window; ensure venue names/volumes look sane and no endpoint shape changes.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Pair venues breakdown: side-aware venue mapping
+Goal: Align /pairs/{key}/venues venue attribution with canonical side-aware match mapping under status 5/6.
+- Changes: get_pair_venues now selects venue_id by solver side (BUY→seller_source, SELL→buyer_source); debug counts aligned.
+- How to verify: curl pair venues + compare with order tree hop matches venues; UI PairDetails venues sanity.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Pair venues: add market/limit counts per venue
+Goal: Add market_orders and limit_orders to /pairs/{key}/venues using core order type_id for hop orders (status 5/6).
+- Changes: get_pair_venues counts market vs limit per venue from core order types; PairVenueMetrics includes new optional fields.
+- How to verify: curl pair venues and confirm market_orders/limit_orders are present and sum to core_orders for venues with 1/2 type_id.
+- Status: Implemented.
+
+## 2026-01-21 [Frontend] Fix venue breakdown M/L display using market_orders/limit_orders
+Goal: Show correct per-venue Market/Limit counts in nested venues breakdown (Pairs Grid) using backend-provided market_orders/limit_orders.
+- Changes: Update PairsGrid venue breakdown to display M/L counts with a safe fallback when fields are missing.
+- How to verify: Expand BNB/USDC venues; confirm MEXC shows L:1 and BINANCE shows M:1; no UI regressions on other pairs.
+- Status: Implemented.

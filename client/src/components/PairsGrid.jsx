@@ -81,6 +81,11 @@ const csvEscape = (value) => {
   return str
 }
 
+const toCount = (value) => {
+  const num = Number(value)
+  return Number.isFinite(num) ? Math.trunc(num) : null
+}
+
 
 
 const SortableHeader = ({ label, sortKey, onSort, sortIcon, tooltip, align = 'left' }) => {
@@ -137,6 +142,21 @@ export function PairsGrid({
   const statusColumnCount = isCompareMode ? 1 : 0
   const baseColumnCount = 11
   const columnCount = baseColumnCount + statusColumnCount - (netProfitVisible ? 0 : 1)
+  const formatVenueOrderTypeCounts = (venue) => {
+    const marketOrders = toCount(venue?.market_orders)
+    const limitOrders = toCount(venue?.limit_orders)
+    const parts = []
+    if (marketOrders && marketOrders > 0) {
+      parts.push(`M: ${formatNumber(marketOrders)}`)
+    }
+    if (limitOrders && limitOrders > 0) {
+      parts.push(`L: ${formatNumber(limitOrders)}`)
+    }
+    if (parts.length) {
+      return parts.join(' / ')
+    }
+    return `M: ${formatNumber(venue?.match_count ?? venue?.core_orders)}`
+  }
 
   const formatShare = (value) => {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -770,7 +790,7 @@ export function PairsGrid({
                                     {formatNumber(venue?.total_orders)}
                                   </span>
                                   <span className="text-xs text-muted-foreground">
-                                    M: {formatNumber(venue?.match_count)}
+                                    {formatVenueOrderTypeCounts(venue)}
                                   </span>
                                 </div>
                               </TableCell>

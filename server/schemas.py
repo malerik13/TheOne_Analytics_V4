@@ -167,6 +167,8 @@ class PairVenueMetrics(BaseModel):
     match_count: Optional[int] = None
     volume_usd: Optional[Decimal] = None
     core_orders: Optional[int] = None
+    market_orders: Optional[int] = None
+    limit_orders: Optional[int] = None
     net_profit_usd: Optional[Decimal] = None
     volume_share: Optional[Decimal] = None
     miss_p90: Optional[Decimal] = None

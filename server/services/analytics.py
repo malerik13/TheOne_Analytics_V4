@@ -231,8 +231,7 @@ match_links_raw AS (
         m.id AS match_id,
         om.asset_in,
         om.asset_out,
-        m.seller_liquidity_source,
-        m.buyer_liquidity_source,
+        NULLIF(m.buyer_liquidity_source, 0) AS venue_id,
         m.filled_value_usd,
         1 AS priority
     FROM public.matches m
@@ -246,8 +245,7 @@ match_links_raw AS (
         m.id AS match_id,
         om.asset_in,
         om.asset_out,
-        m.seller_liquidity_source,
-        m.buyer_liquidity_source,
+        NULLIF(m.seller_liquidity_source, 0) AS venue_id,
         m.filled_value_usd,
         2 AS priority
     FROM public.matches m
@@ -262,8 +260,7 @@ match_links AS (
         match_id,
         asset_in,
         asset_out,
-        seller_liquidity_source,
-        buyer_liquidity_source,
+        venue_id,
         filled_value_usd
     FROM match_links_raw
     ORDER BY match_id, priority
@@ -272,8 +269,7 @@ venue_volumes AS (
     SELECT
         asset_in,
         asset_out,
-        COALESCE(NULLIF(seller_liquidity_source, 0), NULLIF(buyer_liquidity_source, 0), 0)
-            AS venue_id,
+        COALESCE(venue_id, 0) AS venue_id,
         SUM(COALESCE(filled_value_usd, 0)) AS venue_volume_usd
     FROM match_links
     GROUP BY asset_in, asset_out, venue_id
@@ -976,6 +972,7 @@ def get_pair_venues(
                             id,
                             group_id,
                             status_id,
+                            type_id,
                             filled_value_usd,
                             created_at,
                             closed_at
@@ -1006,11 +1003,15 @@ def get_pair_venues(
                     }
 
                 core_order_to_solver: Dict[Any, Any] = {}
+                core_order_type: Dict[Any, int] = {}
                 for row in core_rows:
                     order_id = row.get("id")
                     if order_id is None:
                         continue
                     group_id = row.get("group_id")
+                    type_id = row.get("type_id")
+                    if type_id is not None:
+                        core_order_type[order_id] = int(type_id)
                     solver_key = group_id if group_id not in (None, 0) else order_id
                     if solver_key in group_ids:
                         core_order_to_solver[order_id] = solver_key
@@ -1037,23 +1038,23 @@ def get_pair_venues(
                     with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                         cursor.execute(
                             """
-                            SELECT
-                                'seller' AS side,
-                                seller_liquidity_source AS venue_id,
-                                COUNT(*) AS count
-                            FROM public.matches
-                            WHERE sell_order_id = ANY(%(order_ids)s)
-                              AND status IN (5, 6)
-                            GROUP BY seller_liquidity_source
-                            UNION ALL
-                            SELECT
-                                'buyer' AS side,
-                                buyer_liquidity_source AS venue_id,
-                                COUNT(*) AS count
-                            FROM public.matches
-                            WHERE buy_order_id = ANY(%(order_ids)s)
-                              AND status IN (5, 6)
-                            GROUP BY buyer_liquidity_source;
+                        SELECT
+                            'sell_solver' AS side,
+                            buyer_liquidity_source AS venue_id,
+                            COUNT(*) AS count
+                        FROM public.matches
+                        WHERE sell_order_id = ANY(%(order_ids)s)
+                          AND status IN (5, 6)
+                        GROUP BY buyer_liquidity_source
+                        UNION ALL
+                        SELECT
+                            'buy_solver' AS side,
+                            seller_liquidity_source AS venue_id,
+                            COUNT(*) AS count
+                        FROM public.matches
+                        WHERE buy_order_id = ANY(%(order_ids)s)
+                          AND status IN (5, 6)
+                        GROUP BY seller_liquidity_source;
                             """,
                             {"order_ids": list(order_id_set)},
                         )
@@ -1100,20 +1101,19 @@ def get_pair_venues(
                         {"order_ids": list(order_id_set)},
                     )
                     for row in cursor.fetchall():
-                        if row.get("sell_order_id") in order_id_set:
-                            order_id = row.get("sell_order_id")
-                        elif row.get("buy_order_id") in order_id_set:
-                            order_id = row.get("buy_order_id")
+                        buy_order_id = row.get("buy_order_id")
+                        sell_order_id = row.get("sell_order_id")
+                        if buy_order_id in order_id_set:
+                            order_id = buy_order_id
+                            venue_id = row.get("seller_liquidity_source")
+                        elif sell_order_id in order_id_set:
+                            order_id = sell_order_id
+                            venue_id = row.get("buyer_liquidity_source")
                         else:
                             continue
                         solver_key = core_order_to_solver.get(order_id)
-                        seller_source = row.get("seller_liquidity_source")
-                        buyer_source = row.get("buyer_liquidity_source")
-                        venue_id = (
-                            seller_source if seller_source not in (None, 0) else None
-                        )
-                        if venue_id is None:
-                            venue_id = buyer_source if buyer_source not in (None, 0) else 0
+                        if venue_id in (None, 0):
+                            venue_id = 0
                         if venue_id == 0:
                             venue_name = "UNKNOWN"
                         else:
@@ -1189,6 +1189,14 @@ def get_pair_venues(
             results = []
             for stats in venue_stats.values():
                 order_id_set = stats["order_ids"]
+                market_orders = 0
+                limit_orders = 0
+                for order_id in order_id_set:
+                    order_type = core_order_type.get(order_id)
+                    if order_type == 1:
+                        market_orders += 1
+                    elif order_type == 2:
+                        limit_orders += 1
                 total_orders = len(order_id_set)
                 latencies = [
                     latency_by_order[order_id]
@@ -1210,6 +1218,8 @@ def get_pair_venues(
                         "match_count": stats["match_count"],
                         "volume_usd": stats["volume_usd"],
                         "core_orders": len(stats["order_ids"]),
+                        "market_orders": market_orders,
+                        "limit_orders": limit_orders,
                         "net_profit_usd": stats["net_profit_usd"],
                         "volume_share": None,
                         "miss_p90": _percentile_cont(miss_values, 0.9)
@@ -1371,8 +1381,10 @@ def get_venues_summary(
                     continue
                 seller_source = row.get("seller_liquidity_source")
                 buyer_source = row.get("buyer_liquidity_source")
-                venue_id = seller_source if seller_source not in (None, 0) else None
-                if venue_id is None:
+                # Prefer BUY-side mapping if both sides are solver orders.
+                if buyer_in_solver:
+                    venue_id = seller_source if seller_source not in (None, 0) else 0
+                else:
                     venue_id = buyer_source if buyer_source not in (None, 0) else 0
                 if venue_id == 0:
                     venue_name = "UNKNOWN"
@@ -1637,8 +1649,9 @@ def get_pair_orders(
                                 seller_liquidity_source,
                                 buyer_liquidity_source
                             FROM public.matches
-                            WHERE sell_order_id = ANY(%(order_ids)s)
-                               OR buy_order_id = ANY(%(order_ids)s);
+                            WHERE (sell_order_id = ANY(%(order_ids)s)
+                               OR buy_order_id = ANY(%(order_ids)s))
+                              AND status IN (5, 6);
                             """,
                             {"order_ids": list(order_to_match.keys())},
                         )
@@ -1863,8 +1876,9 @@ def get_all_orders(
                                 seller_liquidity_source,
                                 buyer_liquidity_source
                             FROM public.matches
-                            WHERE sell_order_id = ANY(%(order_ids)s)
-                               OR buy_order_id = ANY(%(order_ids)s);
+                            WHERE (sell_order_id = ANY(%(order_ids)s)
+                               OR buy_order_id = ANY(%(order_ids)s))
+                              AND status IN (5, 6);
                             """,
                             {"order_ids": list(order_to_match.keys())},
                         )
