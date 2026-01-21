@@ -651,3 +651,9 @@ Goal: Keep PAIR rendering correct across Orders date range changes; show Route; 
 - Changes: Refetch /api/v4/pairs with period_a_start/end whenever Orders filters change; use pair_id mapping for canonical slug and directional pair labels; root shows Route; hops show Pair+Side+Fee ($).
 - How to verify: Change Orders date range and confirm Pair values remain populated; expand rows still works.
 - Status: Implemented.
+
+## 2026-01-21 [Codex] Orders API: enrich /orders/all + /orders/{id}/hops with pair/route/side
+Goal: Make Orders page independent from /pairs by enriching Orders endpoints using Tree-of-Truth split-merge.
+- Changes: get_all_orders now attaches route from core orders and exposes pair; get_order_hops maps hop pairs from orders_data and adds side_id/side; schemas updated with new fields.
+- How to verify: /api/v4/orders/all includes pair+route; /api/v4/orders/{id}/hops includes pair+side; UI shows Pair/Route in root and Pair/Side/Fee($) in hops.
+- Status: Implemented.

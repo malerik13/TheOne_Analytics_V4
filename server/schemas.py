@@ -11,6 +11,10 @@ class OrderListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     order_id: Optional[int] = None
+    pair: Optional[str] = None
+    route: Optional[str] = None
+    side_id: Optional[int] = None
+    side: Optional[str] = None
     created_at: Optional[datetime] = None
     raw_est: Optional[Decimal] = None
     gross_est_out: Optional[Decimal] = None

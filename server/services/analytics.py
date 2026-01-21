@@ -1,3 +1,4 @@
+import json
 import math
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
@@ -1576,6 +1577,7 @@ def get_pair_orders(
             execution_map: Dict[Any, Dict[str, Any]] = {}
             order_to_match: Dict[Any, Any] = {}
             venue_by_order: Dict[Any, Any] = {}
+            route_by_root_id: Dict[Any, Any] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1585,6 +1587,7 @@ def get_pair_orders(
                             id,
                             group_id,
                             status_id,
+                            route,
                             network_fee_usd,
                             filled_value_usd,
                             created_at,
@@ -1601,6 +1604,8 @@ def get_pair_orders(
                     core_rows = [dict(row) for row in cursor.fetchall()]
 
                 for row in core_rows:
+                    if row.get("id") in group_ids:
+                        route_by_root_id[row.get("id")] = row.get("route")
                     match_id = (
                         row["group_id"]
                         if row.get("group_id") not in (None, 0)
@@ -1931,6 +1936,7 @@ def get_all_orders(
                 row["pair"] = (
                     f"{asset_in}-{asset_out}" if asset_in and asset_out else None
                 )
+                row["route"] = route_by_root_id.get(row.get("order_id"))
 
                 created_at = core_row.get("created_at")
                 closed_at = core_row.get("closed_at")
@@ -2121,10 +2127,43 @@ def get_all_orders(
 
 def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
     pools = get_pools()
+    broker_pool = pools["broker_intents"]
     core_pool = pools["the_one_core"]
+    broker_conn = broker_pool.getconn()
     core_conn = core_pool.getconn()
     try:
         try:
+            leg_map: Dict[Any, str] = {}
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT orders_data
+                    FROM public.enriched_quote_logs
+                    WHERE group_order_id = %(root_id)s
+                      AND status IN (5, 6)
+                    ORDER BY created_at DESC
+                    LIMIT 1;
+                    """,
+                    {"root_id": root_id},
+                )
+                broker_row = cursor.fetchone()
+            orders_data = broker_row.get("orders_data") if broker_row else None
+            if isinstance(orders_data, str):
+                try:
+                    orders_data = json.loads(orders_data)
+                except json.JSONDecodeError:
+                    orders_data = None
+            if isinstance(orders_data, list):
+                for item in orders_data:
+                    if not isinstance(item, dict):
+                        continue
+                    leg_id = item.get("ID")
+                    leg_from = item.get("From")
+                    leg_to = item.get("To")
+                    if leg_id is None or not leg_from or not leg_to:
+                        continue
+                    leg_map[leg_id] = f"{leg_from}-{leg_to}"
+
             with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute(
                     """
@@ -2132,6 +2171,7 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                         id,
                         group_id,
                         status_id,
+                        side_id,
                         network_fee_usd,
                         filled_value_usd,
                         created_at,
@@ -2211,11 +2251,16 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                     latency_ms = (closed_at - created_at).total_seconds() * 1000
                 network_fee_usd = float(row.get("network_fee_usd") or 0)
                 order_id = row.get("id")
+                side_id = row.get("side_id")
+                side_label = "ASK" if side_id == 1 else "BID" if side_id == 2 else "—"
                 hop = {
                     "order_id": order_id,
                     "created_at": created_at,
                     "updated_at": closed_at,
                     "status": row.get("status_id"),
+                    "pair": leg_map.get(order_id),
+                    "side_id": side_id,
+                    "side": side_label,
                     "network_fee_usd": network_fee_usd,
                     "fee": network_fee_usd,
                     "fee_usd": network_fee_usd,
@@ -2236,6 +2281,7 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
             traceback.print_exc()
             raise
     finally:
+        broker_pool.putconn(broker_conn)
         core_pool.putconn(core_conn)
 
 
