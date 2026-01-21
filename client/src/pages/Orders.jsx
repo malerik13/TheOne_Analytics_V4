@@ -145,34 +145,78 @@ const buildSortParam = (sortConfig) => {
   return `${field}_${sortConfig.direction}`
 }
 
-const formatPairLabel = (order) => {
+const parsePairTokens = (raw) => {
+  if (!raw) return null
+  const trimmed = String(raw).trim()
+  if (trimmed.includes('->')) {
+    const [base, quote] = trimmed.split('->').map((part) => part.trim())
+    return base && quote ? { base, quote } : null
+  }
+  if (trimmed.includes('/')) {
+    const [base, quote] = trimmed.split('/').map((part) => part.trim())
+    return base && quote ? { base, quote } : null
+  }
+  if (trimmed.includes('-')) {
+    const [base, quote] = trimmed.split('-').map((part) => part.trim())
+    return base && quote ? { base, quote } : null
+  }
+  return null
+}
+
+const getCanonicalTokens = (order, pairsById) => {
+  const pairId = order?.pair_id
+  if (pairId != null) {
+    const entry = pairsById?.[pairId] || pairsById?.[String(pairId)]
+    if (entry?.base && entry?.quote) {
+      return { base: entry.base, quote: entry.quote }
+    }
+  }
   const raw =
     order?.pair ||
     order?.pair_slug ||
     order?.pair_key ||
     (order?.asset_in && order?.asset_out ? `${order.asset_in}-${order.asset_out}` : null)
-  if (!raw) return '—'
-  if (raw.includes('->')) {
-    return raw.replace('->', ' / ')
+  const direct = parsePairTokens(raw)
+  if (direct) return direct
+  if (order?.asset_in && order?.asset_out) {
+    return { base: String(order.asset_in), quote: String(order.asset_out) }
   }
-  if (raw.includes('-')) {
-    const [a, b] = raw.split('-')
-    return b ? `${a} / ${b}` : raw
-  }
-  return raw
+  return null
 }
 
-const formatPairSlug = (order) => {
+const formatPairLabel = (order, pairsById) => {
+  const tokens = getCanonicalTokens(order, pairsById)
+  if (!tokens) return '—'
+  return `${tokens.base} / ${tokens.quote}`
+}
+
+const formatPairDirectional = (order, pairsById) => {
+  const tokens = getCanonicalTokens(order, pairsById)
+  if (!tokens) return '—'
+  const sideId = Number(order?.side_id)
+  if (sideId === 2) {
+    return `${tokens.quote} / ${tokens.base}`
+  }
+  return `${tokens.base} / ${tokens.quote}`
+}
+
+const sideLabel = (sideId) => {
+  const value = Number(sideId)
+  if (value === 1) return 'ASK'
+  if (value === 2) return 'BID'
+  return '—'
+}
+
+const formatPairSlug = (order, pairsById) => {
+  const tokens = getCanonicalTokens(order, pairsById)
+  if (tokens) return `${tokens.base}-${tokens.quote}`.replace(/\s+/g, '')
   const raw =
     order?.pair ||
     order?.pair_slug ||
     order?.pair_key ||
     (order?.asset_in && order?.asset_out ? `${order.asset_in}-${order.asset_out}` : null)
   if (!raw) return null
-  if (raw.includes('->')) {
-    return raw.replace('->', '-').replace(/\s+/g, '')
-  }
-  return raw
+  return String(raw).replace('->', '-').replace('/', '-').replace(/\s+/g, '')
 }
 
 export function Orders() {
@@ -201,12 +245,56 @@ export function Orders() {
   const [hopsCache, setHopsCache] = useState({})
   const [expandedHopRows, setExpandedHopRows] = useState({})
   const [matchesCache, setMatchesCache] = useState({})
+  const [pairsById, setPairsById] = useState({})
 
   useEffect(() => {
     setExpandedRows({})
     setExpandedHopRows({})
     setMatchesCache({})
   }, [orders])
+
+  useEffect(() => {
+    if (!filters.start || !filters.end) return
+    const params = new URLSearchParams({
+      period_a_start: toStart(filters.start).toISOString(),
+      period_a_end: toEndExclusive(filters.end).toISOString(),
+    })
+    const fetchPairs = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/v4/pairs?${params.toString()}`)
+        if (!res.ok) return
+        const payload = await res.json()
+        const rows = Array.isArray(payload?.pairs)
+          ? payload.pairs
+          : Array.isArray(payload)
+            ? payload
+            : []
+        const next = {}
+        rows.forEach((item) => {
+          const id = item?.pair_id ?? item?.id
+          if (id == null) return
+          const tokens =
+            parsePairTokens(item?.pair_key || item?.pair || item?.pair_slug) ||
+            (item?.asset_in && item?.asset_out
+              ? { base: String(item.asset_in), quote: String(item.asset_out) }
+              : null) ||
+            (item?.base && item?.quote
+              ? { base: String(item.base), quote: String(item.quote) }
+              : null)
+          if (!tokens) return
+          next[String(id)] = {
+            base: tokens.base,
+            quote: tokens.quote,
+            slug: `${tokens.base}-${tokens.quote}`,
+          }
+        })
+        setPairsById(next)
+      } catch {
+        setPairsById({})
+      }
+    }
+    fetchPairs()
+  }, [filters.end, filters.start])
 
   const updateFilter = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -550,6 +638,7 @@ export function Orders() {
                         sortIcon={sortIcon}
                       />
                     </TableHead>
+                    <TableHead>Route</TableHead>
                     <TableHead>
                       <SortableHeader
                         label="Execution (Fact)"
@@ -613,8 +702,8 @@ export function Orders() {
                       const bTime = b?.created_at ? new Date(b.created_at).getTime() : 0
                       return aTime - bTime
                     })
-                    const pairLabel = formatPairLabel(order)
-                    const pairSlug = formatPairSlug(order)
+                    const pairLabel = formatPairDirectional(order, pairsById)
+                    const pairSlug = formatPairSlug(order, pairsById)
                     return (
                       <Fragment key={order.order_id}>
                         <TableRow
@@ -683,6 +772,9 @@ export function Orders() {
                           <TableCell className="text-sm text-muted-foreground">
                             {order.venue ?? order.venue_id ?? 'Unknown'}
                           </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {order.route ?? '—'}
+                          </TableCell>
                           <TableCell className="text-sm">
                             {renderExecution(order, missBad)}
                           </TableCell>
@@ -718,7 +810,7 @@ export function Orders() {
                         </TableRow>
                         {isExpanded && (
                           <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell colSpan={9} className="p-4">
+                            <TableCell colSpan={10} className="p-4">
                               {hopsLoading && (
                                 <div className="text-sm text-muted-foreground">
                                   Loading hops...
@@ -737,12 +829,14 @@ export function Orders() {
                                   <TableHeader>
                                     <TableRow className="border-border/60">
                                       <TableHead className="text-xs">ID</TableHead>
+                                      <TableHead className="text-xs">Pair</TableHead>
+                                      <TableHead className="text-xs">Side</TableHead>
                                       <TableHead className="text-xs">Time</TableHead>
                                       <TableHead className="text-xs">Venue</TableHead>
                                       <TableHead className="text-xs">Execution</TableHead>
                                       <TableHead className="text-xs">Unfilled</TableHead>
                                       <TableHead className="text-xs">Miss %</TableHead>
-                                      <TableHead className="text-xs">Fee (%)</TableHead>
+                                      <TableHead className="text-xs">Fee ($)</TableHead>
                                       <TableHead className="text-xs">Latency</TableHead>
                                     </TableRow>
                                   </TableHeader>
@@ -795,6 +889,12 @@ export function Orders() {
                                               </div>
                                             </TableCell>
                                             <TableCell className="text-xs text-foreground">
+                                              {formatPairDirectional(hop, pairsById)}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">
+                                              {sideLabel(hop.side_id)}
+                                            </TableCell>
+                                            <TableCell className="text-xs text-foreground">
                                               {formatTime(hop.created_at)}
                                             </TableCell>
                                             <TableCell className="text-xs text-muted-foreground">
@@ -819,12 +919,12 @@ export function Orders() {
                                             <TableCell
                                               className={cn(
                                                 'text-xs',
-                                                hop.solver_fee_pct != null
-                                                  ? 'text-foreground'
+                                                hop.network_fee_usd != null
+                                                  ? 'text-foreground font-mono'
                                                   : 'text-muted-foreground'
                                               )}
                                             >
-                                              {renderFee(hop)}
+                                              {formatUsd(hop.network_fee_usd)}
                                             </TableCell>
                                             <TableCell
                                               className={cn(
@@ -841,7 +941,7 @@ export function Orders() {
                                           </TableRow>
                                           {hopExpanded && (
                                             <TableRow className="border-border/60 bg-muted/10">
-                                              <TableCell colSpan={8} className="p-4">
+                                              <TableCell colSpan={10} className="p-4">
                                                 {matchesLoading && (
                                                   <div className="text-sm text-muted-foreground">
                                                     Loading matches...
@@ -953,7 +1053,7 @@ export function Orders() {
                   })}
                   {orders.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-sm text-muted-foreground">
+                      <TableCell colSpan={10} className="text-sm text-muted-foreground">
                         No orders found for the selected range.
                       </TableCell>
                     </TableRow>

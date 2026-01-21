@@ -639,3 +639,15 @@ Goal: Show correct per-venue Market/Limit counts in nested venues breakdown (Pai
 - Changes: Update PairsGrid venue breakdown to display M/L counts with a safe fallback when fields are missing.
 - How to verify: Expand BNB/USDC venues; confirm MEXC shows L:1 and BINANCE shows M:1; no UI regressions on other pairs.
 - Status: Implemented.
+
+## 2026-01-21 [Codex] Orders: Pair/Route + Hop Side + Fee USD
+Goal: Render Pair via pair_id mapping; add Route column; show hop Pair+Side and Fee($).
+- Changes: Fetch /api/v4/pairs to build pairsById; root table shows Pair + Route; hop table shows Pair + Side and Fee ($) from network_fee_usd; colSpans updated.
+- How to verify: /orders root shows Pair + Route; expand shows hop Pair+Side+Fee($); matches expand still works.
+- Status: Implemented.
+
+## 2026-01-21 [Codex] Orders: refetch period-dependent pairs mapping
+Goal: Keep PAIR rendering correct across Orders date range changes; show Route; improve hop rows.
+- Changes: Refetch /api/v4/pairs with period_a_start/end whenever Orders filters change; use pair_id mapping for canonical slug and directional pair labels; root shows Route; hops show Pair+Side+Fee ($).
+- How to verify: Change Orders date range and confirm Pair values remain populated; expand rows still works.
+- Status: Implemented.
