@@ -96,7 +96,7 @@ export function DashboardLayout({ children, activeTab, onTabChange }) {
           </div>
         </aside>
 
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <header className="border-b border-border bg-card px-6 py-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -116,7 +116,11 @@ export function DashboardLayout({ children, activeTab, onTabChange }) {
               </Tabs>
             </div>
           </header>
-          <main className="flex-1 overflow-auto px-6 py-8">{children}</main>
+          <main className="flex-1 overflow-auto py-8">
+            <div className="mx-auto w-full max-w-screen-2xl px-3 sm:px-4">
+              {children}
+            </div>
+          </main>
         </div>
       </div>
     </div>

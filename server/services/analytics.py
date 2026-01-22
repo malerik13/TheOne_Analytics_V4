@@ -1578,6 +1578,7 @@ def get_pair_orders(
             order_to_match: Dict[Any, Any] = {}
             venue_by_order: Dict[Any, Any] = {}
             route_by_root_id: Dict[Any, Any] = {}
+            side_by_root_id: Dict[Any, Any] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1588,6 +1589,7 @@ def get_pair_orders(
                             group_id,
                             status_id,
                             route,
+                            side_id,
                             network_fee_usd,
                             filled_value_usd,
                             created_at,
@@ -1606,6 +1608,7 @@ def get_pair_orders(
                 for row in core_rows:
                     if row.get("id") in group_ids:
                         route_by_root_id[row.get("id")] = row.get("route")
+                        side_by_root_id[row.get("id")] = row.get("side_id")
                     match_id = (
                         row["group_id"]
                         if row.get("group_id") not in (None, 0)
@@ -1808,6 +1811,8 @@ def get_all_orders(
             execution_map: Dict[Any, Dict[str, Any]] = {}
             order_to_match: Dict[Any, Any] = {}
             venue_by_order: Dict[Any, Any] = {}
+            route_by_root_id: Dict[Any, Any] = {}
+            side_by_root_id: Dict[Any, Any] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1817,6 +1822,8 @@ def get_all_orders(
                             id,
                             group_id,
                             status_id,
+                            route,
+                            side_id,
                             network_fee_usd,
                             filled_value_usd,
                             created_at,
@@ -1833,6 +1840,9 @@ def get_all_orders(
                     core_rows = [dict(row) for row in cursor.fetchall()]
 
                 for row in core_rows:
+                    if row.get("id") in group_ids:
+                        route_by_root_id[row.get("id")] = row.get("route")
+                        side_by_root_id[row.get("id")] = row.get("side_id")
                     match_id = (
                         row["group_id"]
                         if row.get("group_id") not in (None, 0)
@@ -1937,6 +1947,9 @@ def get_all_orders(
                     f"{asset_in}-{asset_out}" if asset_in and asset_out else None
                 )
                 row["route"] = route_by_root_id.get(row.get("order_id"))
+                side_id = side_by_root_id.get(row.get("order_id"))
+                row["side_id"] = side_id
+                row["side"] = "ASK" if side_id == 1 else "BID" if side_id == 2 else "—"
 
                 created_at = core_row.get("created_at")
                 closed_at = core_row.get("closed_at")
@@ -2258,7 +2271,7 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                     "created_at": created_at,
                     "updated_at": closed_at,
                     "status": row.get("status_id"),
-                    "pair": leg_map.get(order_id),
+                    "pair": leg_map.get(order_id) or leg_map.get(str(order_id)),
                     "side_id": side_id,
                     "side": side_label,
                     "network_fee_usd": network_fee_usd,

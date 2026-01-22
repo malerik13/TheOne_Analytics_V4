@@ -163,14 +163,7 @@ const parsePairTokens = (raw) => {
   return null
 }
 
-const getCanonicalTokens = (order, pairsById) => {
-  const pairId = order?.pair_id
-  if (pairId != null) {
-    const entry = pairsById?.[pairId] || pairsById?.[String(pairId)]
-    if (entry?.base && entry?.quote) {
-      return { base: entry.base, quote: entry.quote }
-    }
-  }
+const getCanonicalTokens = (order) => {
   const raw =
     order?.pair ||
     order?.pair_slug ||
@@ -184,14 +177,14 @@ const getCanonicalTokens = (order, pairsById) => {
   return null
 }
 
-const formatPairLabel = (order, pairsById) => {
-  const tokens = getCanonicalTokens(order, pairsById)
+const formatPairLabel = (order) => {
+  const tokens = getCanonicalTokens(order)
   if (!tokens) return '—'
   return `${tokens.base} / ${tokens.quote}`
 }
 
-const formatPairDirectional = (order, pairsById) => {
-  const tokens = getCanonicalTokens(order, pairsById)
+const formatPairDirectional = (order) => {
+  const tokens = getCanonicalTokens(order)
   if (!tokens) return '—'
   const sideId = Number(order?.side_id)
   if (sideId === 2) {
@@ -207,8 +200,8 @@ const sideLabel = (sideId) => {
   return '—'
 }
 
-const formatPairSlug = (order, pairsById) => {
-  const tokens = getCanonicalTokens(order, pairsById)
+const formatPairSlug = (order) => {
+  const tokens = getCanonicalTokens(order)
   if (tokens) return `${tokens.base}-${tokens.quote}`.replace(/\s+/g, '')
   const raw =
     order?.pair ||
@@ -245,7 +238,6 @@ export function Orders() {
   const [hopsCache, setHopsCache] = useState({})
   const [expandedHopRows, setExpandedHopRows] = useState({})
   const [matchesCache, setMatchesCache] = useState({})
-  const [pairsById, setPairsById] = useState({})
 
   useEffect(() => {
     setExpandedRows({})
@@ -253,48 +245,6 @@ export function Orders() {
     setMatchesCache({})
   }, [orders])
 
-  useEffect(() => {
-    if (!filters.start || !filters.end) return
-    const params = new URLSearchParams({
-      period_a_start: toStart(filters.start).toISOString(),
-      period_a_end: toEndExclusive(filters.end).toISOString(),
-    })
-    const fetchPairs = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/v4/pairs?${params.toString()}`)
-        if (!res.ok) return
-        const payload = await res.json()
-        const rows = Array.isArray(payload?.pairs)
-          ? payload.pairs
-          : Array.isArray(payload)
-            ? payload
-            : []
-        const next = {}
-        rows.forEach((item) => {
-          const id = item?.pair_id ?? item?.id
-          if (id == null) return
-          const tokens =
-            parsePairTokens(item?.pair_key || item?.pair || item?.pair_slug) ||
-            (item?.asset_in && item?.asset_out
-              ? { base: String(item.asset_in), quote: String(item.asset_out) }
-              : null) ||
-            (item?.base && item?.quote
-              ? { base: String(item.base), quote: String(item.quote) }
-              : null)
-          if (!tokens) return
-          next[String(id)] = {
-            base: tokens.base,
-            quote: tokens.quote,
-            slug: `${tokens.base}-${tokens.quote}`,
-          }
-        })
-        setPairsById(next)
-      } catch {
-        setPairsById({})
-      }
-    }
-    fetchPairs()
-  }, [filters.end, filters.start])
 
   const updateFilter = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -522,7 +472,7 @@ export function Orders() {
 
   return (
     <TooltipProvider delayDuration={120}>
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-none flex-col gap-6">
         <Card className="border-border/60 bg-card/90">
           <CardHeader>
             <CardTitle className="text-2xl">Orders</CardTitle>
@@ -603,85 +553,87 @@ export function Orders() {
               </div>
             )}
             {!loading && !error && (
-              <Table className="table-auto">
-                <TableHeader>
-                  <TableRow className="border-border/60">
-                    <TableHead>
-                      <SortableHeader
-                        label="Pair"
-                        sortKey="pair"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="ID"
-                        sortKey="order_id"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Time"
-                        sortKey="created_at"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Venue"
-                        sortKey="venue"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>Route</TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Execution (Fact)"
-                        sortKey="exec_out"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Unfilled"
-                        sortKey="unfilled"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Miss %"
-                        sortKey="miss_pct"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Fee (%)"
-                        sortKey="solver_fee_pct"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <SortableHeader
-                        label="Latency"
-                        sortKey="latency_ms"
-                        onSort={handleSort}
-                        sortIcon={sortIcon}
-                      />
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <div className="overflow-x-auto">
+                <Table className="table-auto">
+                  <TableHeader>
+                    <TableRow className="border-border/60">
+                      <TableHead className="whitespace-nowrap">
+                        <SortableHeader
+                          label="Pair"
+                          sortKey="pair"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="ID"
+                          sortKey="order_id"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead className="whitespace-nowrap">
+                        <SortableHeader
+                          label="Time"
+                          sortKey="created_at"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Venue"
+                          sortKey="venue"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>Route</TableHead>
+                      <TableHead>Side</TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Execution (Fact)"
+                          sortKey="exec_out"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Unfilled"
+                          sortKey="unfilled"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Miss %"
+                          sortKey="miss_pct"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Fee (%)"
+                          sortKey="solver_fee_pct"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Latency"
+                          sortKey="latency_ms"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                   {orders.map((order) => {
                     const miss = Number(order.miss_pct)
                     const latency = Number(order.latency_ms)
@@ -702,14 +654,14 @@ export function Orders() {
                       const bTime = b?.created_at ? new Date(b.created_at).getTime() : 0
                       return aTime - bTime
                     })
-                    const pairLabel = formatPairDirectional(order, pairsById)
-                    const pairSlug = formatPairSlug(order, pairsById)
+                    const pairLabel = formatPairDirectional(order)
+                    const pairSlug = formatPairSlug(order)
                     return (
                       <Fragment key={order.order_id}>
                         <TableRow
                           className={cn('border-border/60', isOutlier && 'bg-amber-500/10')}
                         >
-                          <TableCell className="text-sm text-foreground">
+                          <TableCell className="text-sm text-foreground whitespace-nowrap">
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -766,7 +718,7 @@ export function Orders() {
                               </button>
                             </div>
                           </TableCell>
-                          <TableCell className="text-sm text-foreground">
+                          <TableCell className="text-sm text-foreground whitespace-nowrap">
                             {formatTime(order.created_at)}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
@@ -774,6 +726,9 @@ export function Orders() {
                           </TableCell>
                           <TableCell className="text-sm text-foreground">
                             {order.route ?? '—'}
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {order.side || sideLabel(order.side_id)}
                           </TableCell>
                           <TableCell className="text-sm">
                             {renderExecution(order, missBad)}
@@ -810,7 +765,7 @@ export function Orders() {
                         </TableRow>
                         {isExpanded && (
                           <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell colSpan={10} className="p-4">
+                            <TableCell colSpan={11} className="p-4">
                               {hopsLoading && (
                                 <div className="text-sm text-muted-foreground">
                                   Loading hops...
@@ -829,9 +784,13 @@ export function Orders() {
                                   <TableHeader>
                                     <TableRow className="border-border/60">
                                       <TableHead className="text-xs">ID</TableHead>
-                                      <TableHead className="text-xs">Pair</TableHead>
+                                      <TableHead className="text-xs whitespace-nowrap">
+                                        Pair
+                                      </TableHead>
                                       <TableHead className="text-xs">Side</TableHead>
-                                      <TableHead className="text-xs">Time</TableHead>
+                                      <TableHead className="text-xs whitespace-nowrap">
+                                        Time
+                                      </TableHead>
                                       <TableHead className="text-xs">Venue</TableHead>
                                       <TableHead className="text-xs">Execution</TableHead>
                                       <TableHead className="text-xs">Unfilled</TableHead>
@@ -888,13 +847,13 @@ export function Orders() {
                                                 </Link>
                                               </div>
                                             </TableCell>
-                                            <TableCell className="text-xs text-foreground">
-                                              {formatPairDirectional(hop, pairsById)}
+                                            <TableCell className="text-xs text-foreground whitespace-nowrap">
+                                              {formatPairDirectional(hop)}
                                             </TableCell>
                                             <TableCell className="text-xs text-muted-foreground">
                                               {sideLabel(hop.side_id)}
                                             </TableCell>
-                                            <TableCell className="text-xs text-foreground">
+                                            <TableCell className="text-xs text-foreground whitespace-nowrap">
                                               {formatTime(hop.created_at)}
                                             </TableCell>
                                             <TableCell className="text-xs text-muted-foreground">
@@ -1053,13 +1012,14 @@ export function Orders() {
                   })}
                   {orders.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="text-sm text-muted-foreground">
                         No orders found for the selected range.
                       </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
-              </Table>
+                </Table>
+              </div>
             )}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-muted-foreground">

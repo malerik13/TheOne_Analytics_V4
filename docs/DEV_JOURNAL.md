@@ -657,3 +657,21 @@ Goal: Make Orders page independent from /pairs by enriching Orders endpoints usi
 - Changes: get_all_orders now attaches route from core orders and exposes pair; get_order_hops maps hop pairs from orders_data and adds side_id/side; schemas updated with new fields.
 - How to verify: /api/v4/orders/all includes pair+route; /api/v4/orders/{id}/hops includes pair+side; UI shows Pair/Route in root and Pair/Side/Fee($) in hops.
 - Status: Implemented.
+
+## 2026-01-21 [Codex] Orders API + UI: pair/route/side enrichment (Tree of Truth)
+Goal: Remove dependency on /pairs for Orders by enriching /orders/all and /orders/{id}/hops with canonical pair/route/side.
+- Changes: get_all_orders attaches core route + side_id/side for root rows; get_order_hops maps hop pairs from orders_data and adds side_id/side; Orders UI renders root Side + Route and hop Pair + Side + Fee ($).
+- How to verify: /api/v4/orders/all includes pair+route+side; /api/v4/orders/{id}/hops includes pair+side; /orders shows Pair/Route/Side and hop Pair/Side/Fee($).
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Fix Orders 500: undefined vars + schemas indent
+Goal: Restore /orders/all by removing runtime NameError paths and fixing schemas indentation.
+- Changes: analytics.get_all_orders now initializes route_by_root_id/side_by_root_id and selects route/side_id; schemas.py parses cleanly.
+- How to verify: python3 -m py_compile server/schemas.py server/services/analytics.py; /api/v4/orders/all returns 200 without CORS errors.
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Widen dashboard container + Orders table overflow
+Goal: Prevent table column wrapping by widening the global content container and adding safe horizontal overflow for Orders tables.
+- Changes: DashboardLayout now uses max-w-screen-2xl with minimal horizontal padding; Orders page removes local max-w cap, adds overflow-x-auto, and keeps Pair/Time cells nowrap.
+- How to verify: /orders columns no longer wrap; horizontal scroll appears when needed; other pages render normally with wider container.
+- Status: Implemented.
