@@ -341,34 +341,15 @@ def get_venues_compare_endpoint(
     }
 
 
-@router_v4.get("/orders", response_model=OrdersResponse)
+@router_v4.get("/orders", response_model=OrdersAllResponse)
 def get_orders(
-    pair_slug: str = Query(..., description="Format: ASSETIN-ASSETOUT"),
-    start: Optional[datetime] = Query(None),
-    end: Optional[datetime] = Query(None),
-) -> Dict[str, Any]:
-    try:
-        asset_in, asset_out = pair_slug.split("-", 1)
-    except ValueError:
-        return {"error": "Invalid pair_slug format"}
-
-    if not start or not end:
-        now = datetime.utcnow()
-        start = now - timedelta(days=3)
-        end = now
-
-    orders = get_pair_orders(asset_in, asset_out, start, end)
-    return {"orders": orders}
-
-
-@router_v4.get("/orders/all", response_model=OrdersAllResponse)
-def get_orders_all(
     start: Optional[datetime] = Query(None),
     end: Optional[datetime] = Query(None),
     page: int = Query(1),
     page_size: int = Query(50),
     sort: str = Query("time_desc"),
     pair: Optional[str] = Query(None),
+    pair_slug: Optional[str] = Query(None, description="Format: ASSETIN-ASSETOUT"),
     venue: Optional[str] = Query(None),
     min_miss: Optional[float] = Query(None),
     max_latency: Optional[int] = Query(None),
@@ -391,12 +372,38 @@ def get_orders_all(
             page_size=page_size,
             sort=sort,
             pair=pair,
+            pair_slug=pair_slug,
             venue=venue,
             min_miss=min_miss,
             max_latency=max_latency,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router_v4.get("/orders/all", response_model=OrdersAllResponse)
+def get_orders_all(
+    start: Optional[datetime] = Query(None),
+    end: Optional[datetime] = Query(None),
+    page: int = Query(1),
+    page_size: int = Query(50),
+    sort: str = Query("time_desc"),
+    pair: Optional[str] = Query(None),
+    venue: Optional[str] = Query(None),
+    min_miss: Optional[float] = Query(None),
+    max_latency: Optional[int] = Query(None),
+) -> Dict[str, Any]:
+    return get_orders(
+        start=start,
+        end=end,
+        page=page,
+        page_size=page_size,
+        sort=sort,
+        pair=pair,
+        venue=venue,
+        min_miss=min_miss,
+        max_latency=max_latency,
+    )
 
 
 @router_v4.get("/orders/{root_id}/hops", response_model=OrdersResponse)

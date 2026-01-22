@@ -271,7 +271,7 @@ export function Orders() {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`${API_BASE}/api/v4/orders/all?${params.toString()}`)
+        const res = await fetch(`${API_BASE}/api/v4/orders?${params.toString()}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
         const rows = payload?.orders || []
@@ -337,22 +337,50 @@ export function Orders() {
       [rootId]: { status: 'loading', data: [], error: null },
     }))
     try {
-      const res = await fetch(`${API_BASE}/api/v4/orders/${rootId}/hops`)
+      const res = await fetch(`${API_BASE}/api/v4/orders/${rootId}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const payload = await res.json()
+      const tree = payload?.tree
+      const hops = Array.isArray(tree?.hops) ? tree.hops : []
       setHopsCache((prev) => ({
         ...prev,
-        [rootId]: { status: 'success', data: payload?.orders || payload || [], error: null },
+        [rootId]: { status: 'success', data: hops, error: null },
       }))
+      const hopMatches = Array.isArray(tree?.hop_matches) ? tree.hop_matches : []
+      if (hopMatches.length) {
+        setMatchesCache((prev) => {
+          const next = { ...prev }
+          hopMatches.forEach((entry) => {
+            const hopId = entry?.order_id
+            if (!hopId) return
+            next[hopId] = {
+              status: 'success',
+              data: Array.isArray(entry?.matches) ? entry.matches : [],
+              error: null,
+            }
+          })
+          return next
+        })
+      }
     } catch (err) {
-      setHopsCache((prev) => ({
-        ...prev,
-        [rootId]: {
-          status: 'error',
-          data: [],
-          error: err?.message || 'Failed to load hops',
-        },
-      }))
+      try {
+        const res = await fetch(`${API_BASE}/api/v4/orders/${rootId}/hops`)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const payload = await res.json()
+        setHopsCache((prev) => ({
+          ...prev,
+          [rootId]: { status: 'success', data: payload?.orders || payload || [], error: null },
+        }))
+      } catch (fallbackErr) {
+        setHopsCache((prev) => ({
+          ...prev,
+          [rootId]: {
+            status: 'error',
+            data: [],
+            error: fallbackErr?.message || 'Failed to load hops',
+          },
+        }))
+      }
     }
   }
 

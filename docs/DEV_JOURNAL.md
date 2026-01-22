@@ -86,6 +86,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `curl "http://localhost:8002/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z&limit=20"`
     - Expect: no DEX rows if they only had FAILED matches; match_count/volume_usd reflect executed matches only.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-15 [Codex] [Venues Summary Overview]
 **Goal**: Add venues summary endpoints and Overview table with compare latency delta.
@@ -191,6 +192,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `PairsGrid.jsx`: Added specific null checks (`pair?.current ?? pair?.period_a`) to prevent crashes on empty data.
 - **Impact**: Reduced unnecessary re-renders and fixed potential proxy issues.
 
+- Bug status: Fixed.
 ## 2026-01-14 [Antigravity] [UI Refactor Planning]
 **Goal**: Align UI with SWAPP design system and Shadcn components.
 - **Analysis**:
@@ -206,6 +208,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **Root Cause**: `client/.env.local` was pointing to port `5182`, but backend runs on `8002`.
 - **Fix**: Updated `VITE_API_BASE` to `http://localhost:8002`.
 - **Status**: Dashboard fully functional.
+- Bug status: Fixed.
 
 ## 2026-01-14 [Antigravity] [UI Refinement - Sidebar]
 **Goal**: Allow collapsing the sidebar to save screen space.
@@ -228,6 +231,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/components/PairsGrid.jsx`: Renamed status badge for dropped pairs from `'No Data (A)'` to `'Dropped'` with destructive tone (red) to reflect that the pair existed in Baseline (A) but is missing in Current (B).
 - **Impact**: Users can now set up "Before Fix (A)" vs "After Fix (B)" comparisons intuitively. Positive deltas mean improvement in the current period.
 
+- Bug status: Fixed.
 ## 2026-01-14 [Antigravity] [Fix: Single Mode Empty Display]
 **Goal**: Resolve bug where Single mode displayed empty data (all dashes) after Period A/B swap.
 - **Root Cause**: After swapping Period A/B logic, the code unconditionally read from `period_b` for current data. However, in Single mode (when `isCompareMode` is false), the API only returns data in `period_a`.
@@ -235,6 +239,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `client/src/pages/OverviewPage.jsx`: Made current data selection conditional: `isCompareMode ? pair.period_b : pair.period_a`. Applied to both KPI summary (line 111) and enrichedPairs calculation (line 169).
 - **Impact**: Single mode now correctly displays pair data. Compare mode continues to use period_b as current.
 
+- Bug status: Fixed.
 ## 2026-01-14 [Antigravity] [Backend Split-Merge Fix]
 **Goal**: Eliminate cross-database join crashes and stabilize order list/detail queries.
 - **Changes**:
@@ -242,6 +247,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: `get_pair_orders` now queries core orders separately (id/group_id), aggregates status/fees/exec_out_usd/latency, derives venue from matches, and computes `miss_pct` + `net_profit_usd` in application merge.
     - `server/services/analytics.py`: `get_order_detail_v2` now uses the same split-merge flow (intent -> core orders -> matches), avoiding cross-DB joins and aggregating core stats across multi-hop groups.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-14 [Antigravity] [Legacy Cleanup]
 **Goal**: Enforce single source of truth for order details and remove cross-DB legacy code.
@@ -258,12 +264,14 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/schemas.py`: Added `venue` and `fee` fields to `OrderListItem` while keeping existing fields for compatibility.
     - `client/src/pages/PairDetailsPage.jsx`: Added sortable headers, tooltip explanations for KPI cards, order-id copy button, and stricter execution formatting.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-14 [Codex] [Order List Exec Out Rollback]
 **Goal**: Fix inflated slippage/Fact values caused by overriding broker exec_out with core aggregates.
 - **Changes**:
     - `server/services/analytics.py`: Kept exec_out from broker order drilldown for Pair Details display and removed core exec_out aggregation to avoid unit mismatches.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-14 [Codex] [Pair Details Sorting + Tooltips Parity]
 **Goal**: Match Overview sorting behavior and tooltip UX on Pair Details.
@@ -278,6 +286,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `server/services/analytics.py`: Fixed `IndentationError` in `get_order_detail` matches query.
     - **Verification**: Restarted server and verified via `curl` that `/api/v4/orders` returns `order_id`, `venue`, and `fee`.
 - **Status**: **Verified and fully functional.**
+- Bug status: Fixed.
 
 ## 2026-01-15 [PRD] [Terminology Contract: Gross vs Promise]
 **Goal**: Remove ambiguity: Execution Quality uses Gross_Est_Adj vs Exec_Fact; Promise-based comparisons stay in Profit/Liability.
@@ -360,6 +369,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `/api/v4/pairs/BNB-ETH/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.
     - No `UNDEFINED` labels in venue list.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-15 [Codex] [Venue Debug Meta]
 **Goal**: Explain UNKNOWN venues via debug meta on venues endpoint.
@@ -373,6 +383,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **Changes**:
     - `server/services/analytics.py`: Picked venue_id via COALESCE(NULLIF(seller,0), NULLIF(buyer,0), 0); added undefined_count to debug meta.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-15 [Codex] [Latency Compare Semantics]
 **Goal**: Centralize latency formatting/status/export and clarify latency semantics in meta.
@@ -400,6 +411,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Single-period mode unchanged.
     - Pair deltas remain B − A.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [Compare Anomalies Union]
 **Goal**: Prevent anomalies from disappearing in compare mode.
@@ -419,6 +431,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Click Net Profit header in Overview Pairs Grid: negative values sort correctly.
     - Missing/NaN net profit rows stay at the bottom.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [PairDetails Exec Fact Fix]
 **Goal**: Align Execution/Fact with the canonical exec_out definition (asset_out units).
@@ -428,6 +441,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Open Pair Details for a known pair; Est and Fact are now in the same units and no longer show USD-like magnitudes.
     - Order Details "Fact" aligns with Pair Details order row.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [Orders Venue Side Fix]
 **Goal**: Resolve venue correctly when our order is on the buy/sell side.
@@ -437,6 +451,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - `GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` → order `105091` returns `venue` not `Unknown`.
     - If match side has `liquidity_source=0`, venue remains `Unknown` (expected).
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [ASK Exec Out Sanity]
 **Goal**: Validate exec_out units for ASK orders and fix regression if needed.
@@ -448,6 +463,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **How to verify**:
     - Pair Details and Order Details show Fact aligned with est/out units for ASK and BID.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [PairDetails Unfilled Column]
 **Goal**: Surface unfilled amounts in Pair Details with safe truncation.
@@ -497,6 +513,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 - **How to verify**:
     - Overview Pairs Grid: sort VOL desc/asc and confirm large values (e.g., $122,773) appear above smaller values ($50,206, $8,069, $952).
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [Overview UI Cleanup]
 **Goal**: Remove legacy helper texts, add sticky grid header, and drop Avg P90 Latency KPI.
@@ -518,6 +535,7 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
     - Open `/order/104626`: page renders; console has no `Tooltip must be used within TooltipProvider` error.
     - Hover the Solver Fee tooltip; it opens normally.
 - **Status**: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-16 [Codex] [Overview PairsGrid expandable venues]
 **Goal**: Show all venues + share per pair via expandable rows on Overview.
@@ -561,12 +579,14 @@ Goal: Add response_model for /api/v4/orders/{order_id} without changing payload;
 - Changes: schemas: OrderDetailResponse; main: response_model + latency meta text.
 - How to verify: curl /api/v4/orders/{id} returns same JSON shape; no validation errors; UI OrderDetails renders.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-20 [Codex] Settings: Hide/Show Net Profit globally
 Goal: Add global UI setting to hide Net Profit everywhere (default hidden) via Settings toggle; keep backend/API unchanged.
 - Changes: Persist showNetProfit in Settings; gate Net Profit KPI + PairsGrid column (and any other Net Profit UI surfaces).
 - How to verify: Toggle in /settings hides/shows Net Profit; refresh persists; CSV export works; no console errors.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-20 [Codex] Orders page UI: paginated sortable table + multi-hop expand
 Goal: Render /orders as PairDetails-style table with Pair column, server-driven pagination (50) and sorting, plus expandable rows to show hops.
@@ -591,18 +611,21 @@ Goal: Extend /orders tree view to expand each hop and render matches via /api/v4
 - Changes: Add expandedHopRows + matchesCache; render nested matches table per hop with loading/error/empty states.
 - How to verify: Expand root 106102 -> expand hop 106103 -> matches load once; collapse/expand uses cache; no console errors.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Fix per-hop venue mapping + add execution tree to order detail
 Goal: Ensure multi-hop orders map venues and matches per hop correctly and expose a canonical tree on /api/v4/orders/{id}.
 - Changes: Fix get_order_hops venue aggregation keyed by core order id; extend get_order_detail with tree={hops,hop_matches} while keeping existing matches payload intact.
 - How to verify: /orders/106102/hops shows distinct hop venues; /orders/106102 includes tree with matches per hop; no regressions in existing OrderDetailsPage parsing.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Order Details: render execution tree (hops + hop matches)
 Goal: Use /api/v4/orders/{id}.tree as canonical multi-hop structure; render hops and per-hop matches with safe fallbacks.
 - Changes: OrderDetails consumes tree when present; builds flattenedMatches from hop_matches for timeline; preserves legacy behavior when tree absent; respects showNetProfit toggle.
 - How to verify: Open order 106102 and see hops + per-hop matches; no UI regressions; net profit hidden by default.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Order detail matches derive from execution tree (canonical)
 Goal: Make /api/v4/orders/{id}.matches consistent with tree.hop_matches (status 5/6, side-aware venue), preserving legacy matches shape.
@@ -615,12 +638,14 @@ Goal: Make venue aggregation consistent with canonical match mapping by excludin
 - Changes: Add status IN (5,6) filter to matches queries used for venue aggregation in pair orders and global orders list.
 - How to verify: Compare venues before/after on same date range; ensure /orders/all and PairDetails load normally; no regressions in order detail tree.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Side-aware venue mapping for pairs dominance + venues summary
 Goal: Align dominant venue and venues summary with canonical match side mapping (SELL→buyer_liquidity_source, BUY→seller_liquidity_source) under status 5/6.
 - Changes: Fix _SQL_CORE_PAIR_VENUE_DOMINANCE venue_id derivation; fix get_venues_summary venue selection based on solver side in match.
 - How to verify: curl /pairs and /venues over same window; ensure venue names/volumes look sane and no endpoint shape changes.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Pair venues breakdown: side-aware venue mapping
 Goal: Align /pairs/{key}/venues venue attribution with canonical side-aware match mapping under status 5/6.
@@ -639,6 +664,7 @@ Goal: Show correct per-venue Market/Limit counts in nested venues breakdown (Pai
 - Changes: Update PairsGrid venue breakdown to display M/L counts with a safe fallback when fields are missing.
 - How to verify: Expand BNB/USDC venues; confirm MEXC shows L:1 and BINANCE shows M:1; no UI regressions on other pairs.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-21 [Codex] Orders: Pair/Route + Hop Side + Fee USD
 Goal: Render Pair via pair_id mapping; add Route column; show hop Pair+Side and Fee($).
@@ -669,6 +695,7 @@ Goal: Restore /orders/all by removing runtime NameError paths and fixing schemas
 - Changes: analytics.get_all_orders now initializes route_by_root_id/side_by_root_id and selects route/side_id; schemas.py parses cleanly.
 - How to verify: python3 -m py_compile server/schemas.py server/services/analytics.py; /api/v4/orders/all returns 200 without CORS errors.
 - Status: Implemented.
+- Bug status: Fixed.
 
 ## 2026-01-22 [Codex] Widen dashboard container + Orders table overflow
 Goal: Prevent table column wrapping by widening the global content container and adding safe horizontal overflow for Orders tables.
@@ -686,4 +713,22 @@ Goal: Standardize page width/offsets across Overview/Orders/Details by making Da
 Goal: Make Orders All broker-driven for route/direction and expose key quote metadata for later UI decisions.
 - Changes: Updated _SQL_ORDER_DRILLDOWN_ALL to dedupe latest logs per group_order_id and compute route/side/side_id plus metadata fields; get_all_orders now leaves broker-derived route/side intact; OrderListItem schema extended with new optional fields.
 - How to verify: curl /api/v4/orders/all and check route/side/metadata on a known order_id; confirm status/venue/fees still come from core merge.
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Unify orders listing API into /orders
+Goal: Make /api/v4/orders the canonical paginated list and migrate Orders + PairDetails to it while keeping /orders/all as wrapper.
+- Changes: /orders now returns OrdersAllResponse with pagination/sort/filters (pair_slug exact-match supported); /orders/all delegates; Orders.jsx and PairDetailsPage.jsx now call /orders and use server pagination/sort.
+- How to verify: hit /orders with/without pair_slug; open Orders and Pair Details pages; paginate.
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Reuse /orders/{id} full tree for Orders expansions
+Goal: Make /api/v4/orders/{id} the canonical full-tree endpoint and use it for Orders expand instead of /hops + /matches.
+- Changes: Orders.jsx expansion fetches /orders/{id} and hydrates hop/match caches from tree; legacy /hops remains as fallback.
+- How to verify: open Orders page and expand rows; verify /orders/{id} is called and matches render without extra /matches calls.
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Docs: update API map + nested views
+Goal: Align docs with unified /orders listing and tree-based expansions.
+- Changes: PROJECT_MAP updated for /orders pagination, legacy endpoints, and Orders page data flow; PRD nested views updated to reflect /orders list + /orders/{id} tree usage.
+- How to verify: review docs/PROJECT_MAP.md and docs/prd.md for correct endpoints and flows.
 - Status: Implemented.

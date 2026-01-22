@@ -458,13 +458,13 @@ WITH base AS (
         CASE
             WHEN e.orders_data IS NULL OR jsonb_array_length(e.orders_data) = 0 THEN NULL
             ELSE
-                (e.orders_data->0->>'From') || '→' || array_to_string(
+                (e.orders_data->0->>'From') || '->' || array_to_string(
                     ARRAY(
                         SELECT elem->>'To'
                         FROM jsonb_array_elements(e.orders_data) WITH ORDINALITY AS od(elem, ord)
                         ORDER BY ord
                     ),
-                    '→'
+                    '->'
                 )
         END AS route_built,
         COALESCE(
@@ -1902,6 +1902,7 @@ def get_all_orders(
     page_size: int,
     sort: str,
     pair: Optional[str] = None,
+    pair_slug: Optional[str] = None,
     venue: Optional[str] = None,
     min_miss: Optional[float] = None,
     max_latency: Optional[int] = None,
@@ -2128,13 +2129,26 @@ def get_all_orders(
                 merged_orders.append(row)
 
             pair_filter = pair.strip().lower() if pair else None
+            pair_slug_filter = pair_slug.strip().lower() if pair_slug else None
+            pair_slug_norm = None
+            if pair_slug_filter:
+                pair_slug_norm = (
+                    pair_slug_filter.replace("->", "-").replace("/", "-").replace(" ", "")
+                )
             venue_filter = venue.strip().lower() if venue else None
             min_miss_value = float(min_miss) if min_miss is not None else None
             max_latency_value = int(max_latency) if max_latency is not None else None
 
             filtered_orders: List[Dict[str, Any]] = []
             for row in merged_orders:
-                if pair_filter:
+                if pair_slug_norm:
+                    pair_value = row.get("pair") or ""
+                    pair_norm = (
+                        pair_value.lower().replace("->", "-").replace("/", "-").replace(" ", "")
+                    )
+                    if pair_norm != pair_slug_norm:
+                        continue
+                elif pair_filter:
                     pair_value = row.get("pair") or ""
                     pair_slug = pair_value.lower()
                     pair_label = (

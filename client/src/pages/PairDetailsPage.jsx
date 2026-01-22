@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { formatMetric } from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
+const PAGE_SIZE = 50
 const VENUE_LIMIT = 20
 
 const defaultRange = () => {
@@ -170,16 +171,43 @@ const SortableHeader = ({ label, sortKey, onSort, sortIcon, tooltip }) => {
   )
 }
 
+const sortKeyMap = {
+  order_id: 'order_id',
+  created_at: 'time',
+  venue: 'venue',
+  exec_out: 'exec_out',
+  unfilled: 'unfilled',
+  miss_pct: 'miss_pct',
+  solver_fee_pct: 'solver_fee_pct',
+  latency_ms: 'latency_ms',
+}
+
+const buildSortParam = (sortConfig) => {
+  if (!sortConfig?.key || !sortConfig?.direction) {
+    return 'time_desc'
+  }
+  const field = sortKeyMap[sortConfig.key] || 'time'
+  return `${field}_${sortConfig.direction}`
+}
+
 export function PairDetailsPage({ showNetProfit = false }) {
   const { slug } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [page, setPage] = useState(1)
+  const [pageInfo, setPageInfo] = useState({
+    page: 1,
+    pageSize: PAGE_SIZE,
+    totalPages: null,
+    totalItems: null,
+    hasNext: false,
+  })
   const [venueRows, setVenueRows] = useState([])
   const [venueLoading, setVenueLoading] = useState(false)
   const [venueError, setVenueError] = useState(null)
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: null })
+  const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' })
 
   const { assetIn, assetOut } = useMemo(() => {
     if (!slug) return { assetIn: '', assetOut: '' }
@@ -212,6 +240,10 @@ export function PairDetailsPage({ showNetProfit = false }) {
   const activeRange =
     compareMode && viewMode === 'baseline' ? periodA : compareMode ? periodB : periodA
 
+  useEffect(() => {
+    setPage(1)
+  }, [assetIn, assetOut, activeRange.start, activeRange.end])
+
   const showAnomaliesOnly = useMemo(
     () => searchParams.get('filter') === 'anomalies',
     [searchParams]
@@ -235,6 +267,9 @@ export function PairDetailsPage({ showNetProfit = false }) {
       pair_slug: `${assetIn}-${assetOut}`,
       start: toStart(activeRange.start).toISOString(),
       end: toEndExclusive(activeRange.end).toISOString(),
+      page: String(page),
+      page_size: String(PAGE_SIZE),
+      sort: buildSortParam(sortConfig),
     })
     const fetchOrders = async () => {
       setLoading(true)
@@ -243,7 +278,28 @@ export function PairDetailsPage({ showNetProfit = false }) {
         const res = await fetch(`${API_BASE}/api/v4/orders?${params.toString()}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
-        setOrders(payload.orders || [])
+        const rows = payload.orders || []
+        const pagination = payload.pagination || {}
+        const totalPages = Number.isFinite(Number(pagination.total_pages))
+          ? Number(pagination.total_pages)
+          : null
+        const totalItems = Number.isFinite(Number(pagination.total_items))
+          ? Number(pagination.total_items)
+          : null
+        const hasNext =
+          pagination.has_next ??
+          (totalPages ? page < totalPages : Array.isArray(rows) && rows.length === PAGE_SIZE)
+        setOrders(rows)
+        setPageInfo({
+          page,
+          pageSize: PAGE_SIZE,
+          totalPages,
+          totalItems,
+          hasNext: Boolean(hasNext),
+        })
+        if (totalPages && page > totalPages) {
+          setPage(totalPages)
+        }
       } catch {
         setError('Failed to load orders')
       } finally {
@@ -251,7 +307,15 @@ export function PairDetailsPage({ showNetProfit = false }) {
       }
     }
     fetchOrders()
-  }, [assetIn, assetOut, activeRange.start, activeRange.end])
+  }, [
+    assetIn,
+    assetOut,
+    activeRange.start,
+    activeRange.end,
+    page,
+    sortConfig.key,
+    sortConfig.direction,
+  ])
 
   useEffect(() => {
     if (!assetIn || !assetOut) return
@@ -297,6 +361,7 @@ export function PairDetailsPage({ showNetProfit = false }) {
       if (prev.direction === 'desc') return { key: null, direction: null }
       return { key, direction: 'asc' }
     })
+    setPage(1)
   }
 
   const sortIcon = (key) => {
@@ -304,56 +369,7 @@ export function PairDetailsPage({ showNetProfit = false }) {
     return sortConfig.direction === 'asc' ? '↑' : '↓'
   }
 
-  const sortedOrders = useMemo(() => {
-    if (!sortConfig.key || !sortConfig.direction) return filteredOrders
-    const direction = sortConfig.direction === 'asc' ? 1 : -1
-    const toNumber = (value) => {
-      const numberValue = Number(value)
-      return Number.isNaN(numberValue) ? null : numberValue
-    }
-    const toTimestamp = (value) => {
-      if (!value) return null
-      const timestamp = new Date(value).getTime()
-      return Number.isNaN(timestamp) ? null : timestamp
-    }
-    const toValue = (order) => {
-      switch (sortConfig.key) {
-        case 'order_id':
-          return toNumber(order.order_id)
-        case 'created_at':
-          return toTimestamp(order.created_at)
-        case 'venue':
-          return order.venue || order.venue_id || null
-        case 'exec_out':
-          return toNumber(order.exec_out)
-        case 'unfilled':
-          return toNumber(order.unfilled)
-        case 'miss_pct':
-          return toNumber(order.miss_pct)
-        case 'solver_fee_pct':
-          return toNumber(order.solver_fee_pct)
-        case 'latency_ms':
-          return toNumber(order.latency_ms)
-        default:
-          return null
-      }
-    }
-    const sorted = [...filteredOrders]
-    sorted.sort((a, b) => {
-      const aVal = toValue(a)
-      const bVal = toValue(b)
-      if (aVal == null && bVal == null) return 0
-      if (aVal == null) return 1
-      if (bVal == null) return -1
-      if (typeof aVal === 'string' || typeof bVal === 'string') {
-        return String(aVal).localeCompare(String(bVal)) * direction
-      }
-      if (aVal < bVal) return -1 * direction
-      if (aVal > bVal) return 1 * direction
-      return 0
-    })
-    return sorted
-  }, [filteredOrders, sortConfig])
+  const sortedOrders = useMemo(() => filteredOrders, [filteredOrders])
 
   const summary = useMemo(() => {
     let execTotal = 0
@@ -556,204 +572,239 @@ export function PairDetailsPage({ showNetProfit = false }) {
               </div>
             )}
             {!loading && !error && (
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-border/60">
-                    <TableHead>
-                      <SortableHeader
-                      label="ID"
-                      sortKey="order_id"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Time"
-                      sortKey="created_at"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Venue"
-                      sortKey="venue"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Execution (Fact)"
-                      sortKey="exec_out"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Unfilled"
-                      sortKey="unfilled"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Miss %"
-                      sortKey="miss_pct"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Fee (%)"
-                      sortKey="solver_fee_pct"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Latency"
-                      sortKey="latency_ms"
-                      onSort={handleSort}
-                      sortIcon={sortIcon}
-                    />
-                  </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedOrders.map((order) => {
-                    const miss = Number(order.miss_pct)
-                    const latency = Number(order.latency_ms)
-                    const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
-                    const latencyBad = !Number.isNaN(latency) && latency > 15000
-                    const isOutlier = missBad || latencyBad
-                    return (
-                      <TableRow
-                        key={order.order_id}
-                        className={cn(
-                          'border-border/60',
-                          isOutlier && 'bg-amber-500/10'
-                        )}
-                      >
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          <div className="flex items-center gap-2">
-                            {isOutlier && (
-                              <AlertTriangle
-                                className="h-3 w-3 text-amber-300"
-                                aria-label="Outlier"
-                              />
-                            )}
-                            <Link
-                              to={`/order/${order.order_id}`}
-                              className="underline-offset-2 hover:text-foreground hover:underline"
-                            >
-                              {order.order_id}
-                            </Link>
-                            <button
-                              type="button"
-                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-border/60 bg-muted/30 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
-                              onClick={(event) => {
-                                event.preventDefault()
-                                event.stopPropagation()
-                                navigator.clipboard.writeText(String(order.order_id))
-                              }}
-                              aria-label="Copy order id"
-                            >
-                              <Copy className="h-3 w-3" />
-                            </button>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          {formatTime(order.created_at)}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {order.venue ?? order.venue_id ?? 'Unknown'}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          <div className="flex flex-wrap items-center gap-1 font-mono">
-                            <span className="text-muted-foreground">Est:</span>
-                            <span className="text-foreground">
-                              {formatAmountStrict(order.raw_est)}
-                            </span>
-                            <span className="text-muted-foreground">/</span>
-                            <span
-                              className={cn(
-                                'text-foreground',
-                                missBad && 'text-destructive font-semibold'
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-border/60">
+                      <TableHead>
+                        <SortableHeader
+                          label="ID"
+                          sortKey="order_id"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Time"
+                          sortKey="created_at"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Venue"
+                          sortKey="venue"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Execution (Fact)"
+                          sortKey="exec_out"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Unfilled"
+                          sortKey="unfilled"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Miss %"
+                          sortKey="miss_pct"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Fee (%)"
+                          sortKey="solver_fee_pct"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <SortableHeader
+                          label="Latency"
+                          sortKey="latency_ms"
+                          onSort={handleSort}
+                          sortIcon={sortIcon}
+                        />
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedOrders.map((order) => {
+                      const miss = Number(order.miss_pct)
+                      const latency = Number(order.latency_ms)
+                      const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
+                      const latencyBad = !Number.isNaN(latency) && latency > 15000
+                      const isOutlier = missBad || latencyBad
+                      return (
+                        <TableRow
+                          key={order.order_id}
+                          className={cn(
+                            'border-border/60',
+                            isOutlier && 'bg-amber-500/10'
+                          )}
+                        >
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            <div className="flex items-center gap-2">
+                              {isOutlier && (
+                                <AlertTriangle
+                                  className="h-3 w-3 text-amber-300"
+                                  aria-label="Outlier"
+                                />
                               )}
-                            >
-                              Fact: {formatAmountStrict(order.exec_out)}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground font-mono">
-                          {(() => {
-                            const { display, full } = formatUnfilledTrunc(order.unfilled)
-                            return (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span>{display}</span>
-                                </TooltipTrigger>
-                                <TooltipContent className="text-xs">{full}</TooltipContent>
-                              </Tooltip>
-                            )
-                          })()}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            'text-sm',
-                            missBad ? 'text-destructive font-semibold' : 'text-foreground'
-                          )}
-                        >
-                          {formatFractionToPercent(order.miss_pct)}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            'text-sm',
-                            order.solver_fee_pct != null
-                              ? 'text-foreground'
-                              : 'text-muted-foreground'
-                          )}
-                        >
-                          {(() => {
-                            const pctRaw =
-                              order.solver_fee_pct == null ? '—' : String(order.solver_fee_pct)
-                            const pctFormatted = formatPercentValue(order.solver_fee_pct, 4)
-                            const outFull = order.solver_fee_out ?? '—'
-                            const grossFull = order.gross_est_out ?? '—'
-                            return (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span>{formatPercentValue(order.solver_fee_pct)}</span>
-                                </TooltipTrigger>
-                                <TooltipContent className="text-xs space-y-1">
-                                  <div>Fee % (formatted): {pctFormatted}</div>
-                                  <div>Fee % (raw): {pctRaw}</div>
-                                  <div>Fee Out: {outFull}</div>
-                                  <div>Gross Est: {grossFull}</div>
-                                </TooltipContent>
-                              </Tooltip>
-                            )
-                          })()}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            'text-sm',
-                            latencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
-                          )}
-                        >
-                          {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}
+                              <Link
+                                to={`/order/${order.order_id}`}
+                                className="underline-offset-2 hover:text-foreground hover:underline"
+                              >
+                                {order.order_id}
+                              </Link>
+                              <button
+                                type="button"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded border border-border/60 bg-muted/30 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+                                onClick={(event) => {
+                                  event.preventDefault()
+                                  event.stopPropagation()
+                                  navigator.clipboard.writeText(String(order.order_id))
+                                }}
+                                aria-label="Copy order id"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {formatTime(order.created_at)}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {order.venue ?? order.venue_id ?? 'Unknown'}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            <div className="flex flex-wrap items-center gap-1 font-mono">
+                              <span className="text-muted-foreground">Est:</span>
+                              <span className="text-foreground">
+                                {formatAmountStrict(order.raw_est)}
+                              </span>
+                              <span className="text-muted-foreground">/</span>
+                              <span
+                                className={cn(
+                                  'text-foreground',
+                                  missBad && 'text-destructive font-semibold'
+                                )}
+                              >
+                                Fact: {formatAmountStrict(order.exec_out)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground font-mono">
+                            {(() => {
+                              const { display, full } = formatUnfilledTrunc(order.unfilled)
+                              return (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span>{display}</span>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-xs">{full}</TooltipContent>
+                                </Tooltip>
+                              )
+                            })()}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              'text-sm',
+                              missBad ? 'text-destructive font-semibold' : 'text-foreground'
+                            )}
+                          >
+                            {formatFractionToPercent(order.miss_pct)}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              'text-sm',
+                              order.solver_fee_pct != null
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                            )}
+                          >
+                            {(() => {
+                              const pctRaw =
+                                order.solver_fee_pct == null ? '—' : String(order.solver_fee_pct)
+                              const pctFormatted = formatPercentValue(order.solver_fee_pct, 4)
+                              const outFull = order.solver_fee_out ?? '—'
+                              const grossFull = order.gross_est_out ?? '—'
+                              return (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span>{formatPercentValue(order.solver_fee_pct)}</span>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-xs space-y-1">
+                                    <div>Fee % (formatted): {pctFormatted}</div>
+                                    <div>Fee % (raw): {pctRaw}</div>
+                                    <div>Fee Out: {outFull}</div>
+                                    <div>Gross Est: {grossFull}</div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              )
+                            })()}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              'text-sm',
+                              latencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
+                            )}
+                          >
+                            {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                    {sortedOrders.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-sm text-muted-foreground">
+                          No orders found for this period.
                         </TableCell>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                    )}
+                  </TableBody>
+                </Table>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-muted-foreground">
+                    Page {pageInfo.page}
+                    {pageInfo.totalPages ? ` of ${pageInfo.totalPages}` : ''}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                      disabled={loading || pageInfo.page <= 1}
+                    >
+                      Prev
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPage((prev) => prev + 1)}
+                      disabled={loading || !pageInfo.hasNext}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

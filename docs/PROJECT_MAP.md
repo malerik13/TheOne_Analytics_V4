@@ -103,9 +103,12 @@ npm run dev
 | GET | `/api/v4/pairs/{pair_key}/venues` | `get_pair_venue_breakdown` | `PairVenuesResponse` |
 | GET | `/api/v4/venues` | `get_venues_summary_endpoint` | `VenuesResponse` |
 | GET | `/api/v4/venues/compare` | `get_venues_compare_endpoint` | `VenuesCompareResponse` |
-| GET | `/api/v4/orders` | `get_orders` | `OrdersResponse` |
-| GET | `/api/v4/orders/{order_id}` | `get_single_order_detail` | `dict` (⚠️ untyped) |
-| GET | `/api/v4/order/{order_id}` | `get_order` | `dict` (alias) |
+| GET | `/api/v4/orders` | `get_orders` | `OrdersAllResponse` |
+| GET | `/api/v4/orders/all` | `get_orders_all` | `OrdersAllResponse` (wrapper) |
+| GET | `/api/v4/orders/{root_id}/hops` | `get_order_hops_endpoint` | `OrdersResponse` (legacy) |
+| GET | `/api/v4/orders/{order_id}/matches` | `get_order_matches_endpoint` | `OrderMatchesResponse` (legacy) |
+| GET | `/api/v4/orders/{order_id}` | `get_single_order_detail` | `OrderDetailResponse` |
+| GET | `/api/v4/order/{order_id}` | `get_order` | `OrderDetailResponse` (alias) |
 | GET | `/api/v4/debug/routes` | `debug_routes` | `list[route]` |
 | GET | `/health` | `health_check` | `dict` |
 
@@ -117,9 +120,10 @@ npm run dev
 
 ### Pages
 - `OverviewPage`: грузит `/api/v4/pairs` + `/api/v4/venues*`, рисует KPI + PairsGrid + Venues Summary.
-- `PairDetailsPage`: `/api/v4/orders` + `/api/v4/pairs/{pair}/venues`.
-- `OrderDetailsPage`: `/api/v4/orders/{orderId}`, карточки и матчи, `RouteVisualizer`.
-- `Orders.jsx`, `Settings.jsx`: placeholders.
+- `PairDetailsPage`: `/api/v4/orders` (пагинация + сорт) + `/api/v4/pairs/{pair}/venues`.
+- `OrderDetailsPage`: `/api/v4/orders/{orderId}` (tree), карточки и матчи, `RouteVisualizer`.
+- `Orders.jsx`: `/api/v4/orders` (листинг) + expand via `/api/v4/orders/{id}` tree (fallback: `/hops` + `/matches`).
+- `Settings.jsx`: локальные настройки (localStorage).
 
 ### Components
 - `PairsGrid`: таблица пар, сортировка, CSV export, фильтр аномалий.
@@ -153,7 +157,19 @@ UI (OverviewPage)
   -> table render
 ```
 
-### 6.3 Order details
+### 6.3 Orders list + expand
+```
+UI (Orders.jsx)
+  -> GET /api/v4/orders (pagination + filters)
+     -> services.analytics:get_all_orders
+        -> broker_intents.enriched_quote_logs (intent + quote metadata)
+        -> the_one_core.orders + matches (facts/fees/venues, status 5/6)
+  -> Expand root -> GET /api/v4/orders/{id}
+     -> services.analytics:get_order_detail (tree.hops + hop_matches)
+     -> legacy fallback: /orders/{id}/hops + /orders/{hop}/matches
+```
+
+### 6.4 Order details
 ```
 UI (OrderDetailsPage)
   -> GET /api/v4/orders/{order_id}
@@ -215,4 +231,3 @@ UI (OrderDetailsPage)
 1) прочитать `docs/prd.md` и `docs/DEV_JOURNAL.md`
 2) проверить “Split & Merge law”
 3) определить: backend/ frontend/ contract/ semantics
-

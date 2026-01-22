@@ -124,8 +124,10 @@ Matches привязываются к **конкретному hop-order** по 
 
 #### 3.2.6 UI / API Contract for Nested Views
 - **Orders page** показывает **root orders** (по интентам) и поддерживает:
-  - Expand root → список hops (per root_id)
-  - Expand hop → matches (per hop order_id)
+  - List: `GET /api/v4/orders` (pagination + filters)
+  - Expand root → `GET /api/v4/orders/{id}` and use `tree.hops`
+  - Expand hop → use `tree.hop_matches` (matches per hop)
+  - Legacy fallback допускается через `/orders/{id}/hops` и `/orders/{hop_id}/matches` (до депрекейта).
 - **Order Details** обязан предоставлять “дерево правды” (root intent + hops + matches per hop), чтобы форензика не теряла multi-hop контекст.
 
 
