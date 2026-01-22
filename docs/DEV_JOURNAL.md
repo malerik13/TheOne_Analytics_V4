@@ -675,3 +675,9 @@ Goal: Prevent table column wrapping by widening the global content container and
 - Changes: DashboardLayout now uses max-w-screen-2xl with minimal horizontal padding; Orders page removes local max-w cap, adds overflow-x-auto, and keeps Pair/Time cells nowrap.
 - How to verify: /orders columns no longer wrap; horizontal scroll appears when needed; other pages render normally with wider container.
 - Status: Implemented.
+
+## 2026-01-22 [Codex] Global container padding 2px + unify page wrappers
+Goal: Standardize page width/offsets across Overview/Orders/Details by making DashboardLayout the single source of truth for side padding and max width.
+- Changes: DashboardLayout uses max-w-screen-2xl with px-[2px]; removed page-level max-w/mx-auto wrappers from Overview, Orders, Order Details, Pair Details.
+- How to verify: Compare side offsets across Overview, Orders, Order Details, Pair Details; ensure wide tables still scroll as needed.
+- Status: Implemented.

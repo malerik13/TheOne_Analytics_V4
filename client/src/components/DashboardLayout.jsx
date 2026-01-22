@@ -117,7 +117,7 @@ export function DashboardLayout({ children, activeTab, onTabChange }) {
             </div>
           </header>
           <main className="flex-1 overflow-auto py-8">
-            <div className="mx-auto w-full max-w-screen-2xl px-3 sm:px-4">
+            <div className="mx-auto w-full max-w-screen-2xl px-[2px]">
               {children}
             </div>
           </main>

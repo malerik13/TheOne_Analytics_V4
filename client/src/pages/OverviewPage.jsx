@@ -508,7 +508,7 @@ export function OverviewPage({ showNetProfit = false }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {loading ? (
         <div
           className={`grid gap-4 md:grid-cols-2 ${showNetProfit ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}

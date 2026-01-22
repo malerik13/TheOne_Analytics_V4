@@ -472,7 +472,7 @@ export function Orders() {
 
   return (
     <TooltipProvider delayDuration={120}>
-      <div className="mx-auto flex w-full max-w-none flex-col gap-6">
+      <div className="flex w-full flex-col gap-6">
         <Card className="border-border/60 bg-card/90">
           <CardHeader>
             <CardTitle className="text-2xl">Orders</CardTitle>
