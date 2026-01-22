@@ -681,3 +681,9 @@ Goal: Standardize page width/offsets across Overview/Orders/Details by making Da
 - Changes: DashboardLayout uses max-w-screen-2xl with px-[2px]; removed page-level max-w/mx-auto wrappers from Overview, Orders, Order Details, Pair Details.
 - How to verify: Compare side offsets across Overview, Orders, Order Details, Pair Details; ensure wide tables still scroll as needed.
 - Status: Implemented.
+
+## 2026-01-22 [Codex] Enrich /orders/all from enriched_quote_logs (route + side + metadata)
+Goal: Make Orders All broker-driven for route/direction and expose key quote metadata for later UI decisions.
+- Changes: Updated _SQL_ORDER_DRILLDOWN_ALL to dedupe latest logs per group_order_id and compute route/side/side_id plus metadata fields; get_all_orders now leaves broker-derived route/side intact; OrderListItem schema extended with new optional fields.
+- How to verify: curl /api/v4/orders/all and check route/side/metadata on a known order_id; confirm status/venue/fees still come from core merge.
+- Status: Implemented.

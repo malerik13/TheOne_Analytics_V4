@@ -433,7 +433,7 @@ LIMIT 50;
 
 _SQL_ORDER_DRILLDOWN_ALL = """
 WITH base AS (
-    SELECT
+    SELECT DISTINCT ON (e.group_order_id)
         e.group_order_id::bigint AS order_id,
         e.asset_in,
         e.asset_out,
@@ -453,12 +453,55 @@ WITH base AS (
             (e.quote_log_data->>'hr_amount_out')
         )::numeric AS user_est_out,
         (e.quote_log_data->>'hr_fee')::numeric AS solver_fee_out,
-        e.orders_data
+        e.orders_data,
+        e.quote_log_data #>> '{swaps_request,swapRequest,0,route}' AS route_str,
+        CASE
+            WHEN e.orders_data IS NULL OR jsonb_array_length(e.orders_data) = 0 THEN NULL
+            ELSE
+                (e.orders_data->0->>'From') || '→' || array_to_string(
+                    ARRAY(
+                        SELECT elem->>'To'
+                        FROM jsonb_array_elements(e.orders_data) WITH ORDINALITY AS od(elem, ord)
+                        ORDER BY ord
+                    ),
+                    '→'
+                )
+        END AS route_built,
+        COALESCE(
+            NULLIF(e.quote_id, ''),
+            e.quote_log_data #>> '{event,data,quote_id}',
+            e.quote_log_data #>> '{quote_response,quote_id}'
+        ) AS quote_id,
+        COALESCE(
+            e.quote_log_data #>> '{event,data,tx_hash}',
+            e.quote_log_data #>> '{payload,tx_hash}',
+            e.quote_log_data #>> '{tx_hash}'
+        ) AS tx_hash,
+        COALESCE(
+            e.quote_log_data #>> '{event,data,quote_hash}',
+            e.quote_log_data #>> '{payload,quote_hash}',
+            e.quote_log_data #>> '{quote_hash}'
+        ) AS quote_hash,
+        COALESCE(
+            e.quote_log_data #>> '{event,data,intent_hash}',
+            e.quote_log_data #>> '{payload,intent_hash}',
+            e.quote_log_data #>> '{intent_hash}'
+        ) AS intent_hash,
+        COALESCE(
+            e.quote_log_data #>> '{event,metadata,partner_id}',
+            e.quote_log_data #>> '{metadata,partner_id}'
+        ) AS partner_id,
+        (e.quote_log_data #>> '{event,data,wait_ms}')::numeric AS wait_ms,
+        e.quote_log_data #>> '{payload,deadline}' AS deadline,
+        COALESCE(jsonb_array_length(e.orders_data), 0) AS hops_count,
+        (COALESCE(jsonb_array_length(e.orders_data), 0) > 1) AS is_multi_hop,
+        EXTRACT(EPOCH FROM (e.updated_at - e.created_at)) * 1000 AS quote_latency_ms
     FROM public.enriched_quote_logs e
     WHERE e.created_at >= %(start)s
       AND e.created_at < %(end)s
       AND e.status IN (5, 6)
       AND e.group_order_id::text ~ '^[0-9]+$'
+    ORDER BY e.group_order_id, e.created_at DESC
 ),
 expanded AS (
     SELECT
@@ -473,6 +516,18 @@ expanded AS (
         b.gross_est_out,
         b.user_est_out,
         b.solver_fee_out,
+        b.route_str,
+        b.route_built,
+        b.quote_id,
+        b.tx_hash,
+        b.quote_hash,
+        b.intent_hash,
+        b.partner_id,
+        b.wait_ms,
+        b.deadline,
+        b.hops_count,
+        b.is_multi_hop,
+        b.quote_latency_ms,
         jsonb_array_elements(b.orders_data) AS od
     FROM base b
 ),
@@ -489,11 +544,47 @@ input_leg AS (
         gross_est_out,
         user_est_out,
         solver_fee_out,
+        route_str,
+        route_built,
+        quote_id,
+        tx_hash,
+        quote_hash,
+        intent_hash,
+        partner_id,
+        wait_ms,
+        deadline,
+        hops_count,
+        is_multi_hop,
+        quote_latency_ms,
+        MAX(od->>'OrderSide') AS side,
         SUM((od->>'Spend')::numeric) AS spend,
         SUM((od->>'UnfilledAmount')::numeric) AS unfilled
     FROM expanded
     WHERE od->>'From' = asset_in
-    GROUP BY order_id, status, asset_in, asset_out, created_at, updated_at, raw_est, promise, gross_est_out, user_est_out, solver_fee_out
+    GROUP BY
+        order_id,
+        status,
+        asset_in,
+        asset_out,
+        created_at,
+        updated_at,
+        raw_est,
+        promise,
+        gross_est_out,
+        user_est_out,
+        solver_fee_out,
+        route_str,
+        route_built,
+        quote_id,
+        tx_hash,
+        quote_hash,
+        intent_hash,
+        partner_id,
+        wait_ms,
+        deadline,
+        hops_count,
+        is_multi_hop,
+        quote_latency_ms
 ),
 output_leg AS (
     SELECT
@@ -522,6 +613,24 @@ calc AS (
         i.user_est_out,
         i.solver_fee_out,
         i.unfilled,
+        i.route_str,
+        i.route_built,
+        i.quote_id,
+        i.tx_hash,
+        i.quote_hash,
+        i.intent_hash,
+        i.partner_id,
+        i.wait_ms,
+        i.deadline,
+        i.hops_count,
+        i.is_multi_hop,
+        i.quote_latency_ms,
+        i.side,
+        CASE
+            WHEN i.side = 'ASK' THEN 1
+            WHEN i.side = 'BID' THEN 2
+            ELSE NULL
+        END AS side_id,
         o.exec_out,
         (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
         CASE
@@ -548,7 +657,24 @@ SELECT
     c.unfilled,
     c.target_est,
     (c.target_est - c.exec_out) AS gap,
-    (c.target_est - c.exec_out) / NULLIF(c.target_est, 0) AS miss_pct
+    (c.target_est - c.exec_out) / NULLIF(c.target_est, 0) AS miss_pct,
+    COALESCE(NULLIF(c.route_str, ''), c.route_built) AS route,
+    c.side_id,
+    CASE
+        WHEN c.side_id = 1 THEN 'ASK'
+        WHEN c.side_id = 2 THEN 'BID'
+        ELSE NULL
+    END AS side,
+    c.quote_id,
+    c.tx_hash,
+    c.quote_hash,
+    c.intent_hash,
+    c.partner_id,
+    c.wait_ms,
+    c.deadline,
+    c.hops_count,
+    c.is_multi_hop,
+    c.quote_latency_ms
 FROM calc c
 WHERE c.target_est IS NOT NULL;
 """
@@ -1577,8 +1703,6 @@ def get_pair_orders(
             execution_map: Dict[Any, Dict[str, Any]] = {}
             order_to_match: Dict[Any, Any] = {}
             venue_by_order: Dict[Any, Any] = {}
-            route_by_root_id: Dict[Any, Any] = {}
-            side_by_root_id: Dict[Any, Any] = {}
 
             if group_ids:
                 with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -1588,8 +1712,6 @@ def get_pair_orders(
                             id,
                             group_id,
                             status_id,
-                            route,
-                            side_id,
                             network_fee_usd,
                             filled_value_usd,
                             created_at,
@@ -1606,9 +1728,6 @@ def get_pair_orders(
                     core_rows = [dict(row) for row in cursor.fetchall()]
 
                 for row in core_rows:
-                    if row.get("id") in group_ids:
-                        route_by_root_id[row.get("id")] = row.get("route")
-                        side_by_root_id[row.get("id")] = row.get("side_id")
                     match_id = (
                         row["group_id"]
                         if row.get("group_id") not in (None, 0)
@@ -1946,11 +2065,6 @@ def get_all_orders(
                 row["pair"] = (
                     f"{asset_in}-{asset_out}" if asset_in and asset_out else None
                 )
-                row["route"] = route_by_root_id.get(row.get("order_id"))
-                side_id = side_by_root_id.get(row.get("order_id"))
-                row["side_id"] = side_id
-                row["side"] = "ASK" if side_id == 1 else "BID" if side_id == 2 else "—"
-
                 created_at = core_row.get("created_at")
                 closed_at = core_row.get("closed_at")
                 if created_at and closed_at:

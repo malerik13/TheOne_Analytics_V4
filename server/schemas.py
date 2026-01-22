@@ -33,6 +33,16 @@ class OrderListItem(BaseModel):
     net_profit_usd: Optional[Decimal] = None
     fee: Optional[Decimal] = None
     fee_usd: Optional[Decimal] = None
+    quote_id: Optional[str] = None
+    tx_hash: Optional[str] = None
+    quote_hash: Optional[str] = None
+    intent_hash: Optional[str] = None
+    partner_id: Optional[str] = None
+    wait_ms: Optional[float] = None
+    deadline: Optional[str] = None
+    hops_count: Optional[int] = None
+    is_multi_hop: Optional[bool] = None
+    quote_latency_ms: Optional[float] = None
 
 
 class OrdersResponse(BaseModel):
