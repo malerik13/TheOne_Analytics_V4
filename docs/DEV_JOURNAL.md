@@ -786,3 +786,15 @@ Goal: Align /api/v4/orders venue_id with numeric IDs and prevent ResponseValidat
 - Changes: OrderListItem.venue_id set to Optional[int]; added a strict schema validation test for OrdersAllResponse.
 - How to verify: Orders page loads; curl /api/v4/orders returns 200 with numeric venue_id; `python -m unittest tests.test_orders_schema`.
 - Status: Implemented.
+
+## 2026-01-24 [Codex] Order Details V2 payload (hierarchical + batched matches)
+Goal: Enrich /api/v4/orders/{id} with a hierarchical details_v2 block and remove N+1 match queries while preserving legacy fields.
+- Changes: Extended broker query to include quote_log_data + orders_data; batched core matches for all hops; enriched hop fields (exec_out/unfilled/miss_pct when available); added exec_fact aliases; added details_v2 with intent + route legs + hops with matches.
+- How to verify: Call /api/v4/orders/{id} and ensure order/matches/tree still exist plus details_v2; hop_matches count equals flattened matches count; UI OrderDetails renders.
+- Status: Implemented.
+
+## 2026-01-24 [Codex] Order Details UI: sectioned layout + details_v2 normalization
+Goal: Rebuild OrderDetails page into clear sections (Intent/Quotes, Summary, Matches, Route, Timeline, Logs) using details_v2 when present with legacy fallback.
+- Changes: Added normalizeOrderDetails, sectioned layout with Tabs + collapsible intent metadata, execution summary card, matches breakdown table, visual route block, timeline, and logs iframe placeholder; kept legacy behavior if details_v2 missing.
+- How to verify: Open /order/{id} for mono+multi-hop; sections render; logs tab placeholder shows when env missing; no runtime errors on legacy payloads.
+- Status: Implemented.

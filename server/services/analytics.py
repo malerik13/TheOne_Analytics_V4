@@ -931,6 +931,7 @@ WITH base AS (
         eql.status,
         eql.created_at,
         eql.updated_at,
+        eql.quote_log_data,
         (eql.quote_log_data->>'hr_est_amount_out')::numeric AS user_net_promise,
         (eql.quote_log_data->>'hr_amount_out')::numeric AS hr_amount_out,
         COALESCE(
@@ -998,6 +999,7 @@ output_leg AS (
     GROUP BY log_id
 )
 SELECT
+    b.log_id,
     i.group_order_id AS id,
     i.asset_in || '->' || i.asset_out AS pair,
     i.status,
@@ -1010,9 +1012,14 @@ SELECT
     i.unfilled,
     o.exec_out,
     (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
-    i.user_net_promise * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_promise
+    i.user_net_promise * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_promise,
+    b.asset_in,
+    b.asset_out,
+    b.orders_data,
+    b.quote_log_data
 FROM input_leg i
-JOIN output_leg o ON o.log_id = i.log_id;
+JOIN output_leg o ON o.log_id = i.log_id
+JOIN base b ON b.log_id = i.log_id;
 """
 
 
@@ -3007,6 +3014,87 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 solver_fee_out,
             )
 
+            orders_data = order_dict.get("orders_data")
+            if isinstance(orders_data, str):
+                try:
+                    orders_data = json.loads(orders_data)
+                except json.JSONDecodeError:
+                    orders_data = None
+            if not isinstance(orders_data, list):
+                orders_data = []
+
+            quote_log_data = order_dict.get("quote_log_data")
+            if isinstance(quote_log_data, str):
+                try:
+                    quote_log_data = json.loads(quote_log_data)
+                except json.JSONDecodeError:
+                    quote_log_data = None
+
+            def _to_float(value: Any) -> Optional[float]:
+                try:
+                    if value is None:
+                        return None
+                    return float(value)
+                except (TypeError, ValueError):
+                    return None
+
+            def _pick_first_number(item: Dict[str, Any], keys: List[str]) -> Optional[float]:
+                for key in keys:
+                    if key in item:
+                        parsed = _to_float(item.get(key))
+                        if parsed is not None:
+                            return parsed
+                return None
+
+            route_legs: List[Dict[str, Any]] = []
+            leg_map: Dict[Any, Dict[str, Any]] = {}
+            for idx, item in enumerate(orders_data):
+                if not isinstance(item, dict):
+                    continue
+                leg_id = item.get("ID")
+                leg_side = item.get("OrderSide")
+                filled_amount = _pick_first_number(item, ["FilledAmount", "FillAmount"])
+                filled_value = _pick_first_number(item, ["FilledValue", "FillValue"])
+                leg = {
+                    "index": idx,
+                    "hop_id": leg_id,
+                    "from": item.get("From"),
+                    "to": item.get("To"),
+                    "from_id": item.get("FromID"),
+                    "to_id": item.get("ToID"),
+                    "side": leg_side,
+                    "spend": _pick_first_number(item, ["Spend"]),
+                    "unfilled": _pick_first_number(item, ["UnfilledAmount"]),
+                    "filled_amount": filled_amount,
+                    "filled_value": filled_value,
+                    "est_out": _pick_first_number(
+                        item,
+                        [
+                            "EstAmountOut",
+                            "EstimateOut",
+                            "EstimatedOut",
+                            "TargetOut",
+                            "ExpectedOut",
+                            "HrEstAmountOut",
+                        ],
+                    ),
+                }
+                route_legs.append(leg)
+                if leg_id is not None:
+                    leg_map[leg_id] = leg
+                    leg_map[str(leg_id)] = leg
+
+            route_string = None
+            if orders_data:
+                first_from = orders_data[0].get("From") if isinstance(orders_data[0], dict) else None
+                tos = [
+                    item.get("To")
+                    for item in orders_data
+                    if isinstance(item, dict) and item.get("To")
+                ]
+                if first_from and tos:
+                    route_string = f"{first_from}→" + "→".join(tos)
+
             group_ids = {order_dict.get("id")} if order_dict.get("id") is not None else set()
             execution_map: Dict[Any, Dict[str, Any]] = {}
             order_to_match: Dict[Any, Any] = {}
@@ -3101,50 +3189,158 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 net_profit_usd = exec_out_usd - (target_promise * price_ratio) - network_fee_usd
 
             hops = get_order_hops(order_id)
+            for hop in hops:
+                hop_id = hop.get("order_id")
+                leg = leg_map.get(hop_id)
+                if not leg:
+                    continue
+                leg_side = leg.get("side")
+                if not hop.get("side") or hop.get("side") == "—":
+                    if leg_side:
+                        hop["side"] = leg_side
+                        if hop.get("side_id") is None:
+                            hop["side_id"] = 1 if leg_side == "ASK" else 2 if leg_side == "BID" else None
+                exec_out = None
+                if leg_side == "BID":
+                    exec_out = leg.get("filled_amount")
+                elif leg_side == "ASK":
+                    exec_out = leg.get("filled_value")
+                if exec_out is not None:
+                    hop["exec_out"] = exec_out
+                if leg.get("est_out") is not None:
+                    hop["raw_est"] = leg.get("est_out")
+                if leg.get("unfilled") is not None:
+                    hop["unfilled"] = leg.get("unfilled")
+                if (
+                    hop.get("raw_est") is not None
+                    and hop.get("exec_out") is not None
+                    and hop.get("raw_est") != 0
+                ):
+                    hop["miss_pct"] = (hop["raw_est"] - hop["exec_out"]) / hop["raw_est"]
+
+            hop_ids = [hop.get("order_id") for hop in hops if hop.get("order_id") is not None]
+            matches_by_hop: Dict[int, List[Dict[str, Any]]] = {
+                int(hop_id): [] for hop_id in hop_ids if hop_id is not None
+            }
+            if hop_ids:
+                with core_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        """
+                        SELECT
+                            m.id,
+                            m.date AS created_at,
+                            m.status,
+                            m.price AS filled_price,
+                            m.amount AS filled_amount,
+                            m.filled_value_usd,
+                            m.network_fee_usd,
+                            m.sell_order_id,
+                            m.buy_order_id,
+                            m.seller_liquidity_source,
+                            m.buyer_liquidity_source
+                        FROM public.matches m
+                        WHERE (m.sell_order_id = ANY(%(order_ids)s)
+                           OR m.buy_order_id = ANY(%(order_ids)s))
+                          AND m.status IN (5, 6)
+                        ORDER BY m.date ASC;
+                        """,
+                        {"order_ids": hop_ids},
+                    )
+                    match_rows = [dict(row) for row in cursor.fetchall()]
+                for row in match_rows:
+                    sell_order_id = row.get("sell_order_id")
+                    buy_order_id = row.get("buy_order_id")
+                    related: List[tuple[int, str, Any]] = []
+                    if sell_order_id in matches_by_hop:
+                        related.append((sell_order_id, "SELL", row.get("buyer_liquidity_source")))
+                    if buy_order_id in matches_by_hop:
+                        related.append((buy_order_id, "BUY", row.get("seller_liquidity_source")))
+                    for hop_id, side, venue_id in related:
+                        if venue_id in (None, 0):
+                            venue_name = "Unknown"
+                        else:
+                            venue_name = ORDER_VENUE_MAP.get(
+                                venue_id,
+                                VENUE_MAP.get(venue_id, "Unknown"),
+                            )
+                            if venue_name == "UNDEFINED":
+                                venue_name = "Unknown"
+                        matches_by_hop[hop_id].append(
+                            {
+                                "id": row.get("id"),
+                                "created_at": row.get("created_at"),
+                                "status": row.get("status"),
+                                "filled_price": row.get("filled_price"),
+                                "filled_amount": row.get("filled_amount"),
+                                "filled_value_usd": row.get("filled_value_usd"),
+                                "network_fee_usd": row.get("network_fee_usd"),
+                                "venue_id": venue_id,
+                                "venue": venue_name,
+                                "side": side,
+                                "sell_order_id": sell_order_id,
+                                "buy_order_id": buy_order_id,
+                                "seller_liquidity_source": row.get("seller_liquidity_source"),
+                                "buyer_liquidity_source": row.get("buyer_liquidity_source"),
+                            }
+                        )
+
             hop_matches: List[Dict[str, Any]] = []
             for hop in hops:
                 hop_id = hop.get("order_id")
                 if hop_id is None:
                     continue
-                hop_list = get_order_matches(int(hop_id))
-                if hop_list is None:
-                    hop_list = []
-                hop_matches.append({"order_id": hop_id, "matches": hop_list})
+                hop_matches.append(
+                    {"order_id": hop_id, "matches": matches_by_hop.get(int(hop_id), [])}
+                )
             tree = {"hops": hops, "hop_matches": hop_matches}
 
             flat_matches: List[Dict[str, Any]] = []
             for entry in hop_matches:
-                hop_id = entry.get("order_id")
                 for match in entry.get("matches") or []:
-                    created_at = match.get("created_at")
-                    side = match.get("side")
-                    if side is None:
-                        if match.get("sell_order_id") == hop_id:
-                            side = "SELL"
-                        elif match.get("buy_order_id") == hop_id:
-                            side = "BUY"
-                        else:
-                            side = "UNKNOWN"
                     flat_matches.append(
                         {
-                            "created_at": created_at,
+                            "created_at": match.get("created_at"),
                             "venue": match.get("venue"),
-                            "filled_price": float(match["filled_price"])
-                            if match.get("filled_price") is not None
-                            else None,
-                            "filled_amount": float(match["filled_amount"])
-                            if match.get("filled_amount") is not None
-                            else None,
-                            "side": side,
-                            "network_fee_usd": float(match["network_fee_usd"])
-                            if match.get("network_fee_usd") is not None
-                            else None,
+                            "filled_price": match.get("filled_price"),
+                            "filled_amount": match.get("filled_amount"),
+                            "side": match.get("side"),
+                            "network_fee_usd": match.get("network_fee_usd"),
                         }
                     )
 
             flat_matches.sort(
                 key=lambda m: (m.get("created_at") is None, m.get("created_at"))
             )
+
+            details_v2 = {
+                "intent": {
+                    "log_id": order_dict.get("log_id"),
+                    "group_order_id": order_dict.get("id"),
+                    "asset_in": order_dict.get("asset_in"),
+                    "asset_out": order_dict.get("asset_out"),
+                    "pair": order_dict.get("pair"),
+                    "status": order_dict.get("status"),
+                    "created_at": order_dict.get("created_at"),
+                    "updated_at": order_dict.get("updated_at"),
+                },
+                "quote_log_data": quote_log_data,
+                "orders_data": orders_data,
+                "route": {
+                    "string": route_string,
+                    "legs": route_legs,
+                },
+                "hops": [
+                    {
+                        **hop,
+                        "matches": matches_by_hop.get(
+                            int(hop.get("order_id")), []
+                        )
+                        if hop.get("order_id") is not None
+                        else [],
+                    }
+                    for hop in hops
+                ],
+            }
             
             # Build response
             return {
@@ -3159,7 +3355,9 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                     else None,
                     "target_promise": target_promise if target_promise else None,
                     "exec_out": exec_out if exec_out else None,
+                    "exec_fact": exec_out if exec_out else None,
                     "exec_out_usd": exec_out_usd if exec_out_usd else None,
+                    "exec_fact_usd": exec_out_usd if exec_out_usd else None,
                     "filled_ratio": float(order_dict["filled_ratio"])
                     if order_dict.get("filled_ratio")
                     else None,
@@ -3172,6 +3370,7 @@ def get_order_detail(order_id: int) -> Dict[str, Any]:
                 },
                 "matches": flat_matches,
                 "tree": tree,
+                "details_v2": details_v2,
             }
             
         except Exception:
