@@ -732,3 +732,51 @@ Goal: Align docs with unified /orders listing and tree-based expansions.
 - Changes: PROJECT_MAP updated for /orders pagination, legacy endpoints, and Orders page data flow; PRD nested views updated to reflect /orders list + /orders/{id} tree usage.
 - How to verify: review docs/PROJECT_MAP.md and docs/prd.md for correct endpoints and flows.
 - Status: Implemented.
+
+## 2026-01-23 [Codex] Strict per-venue miss metrics via route source estimates
+Goal: Replace approximate per-venue miss allocation with strict match-level per-venue miss using quote_log_data.estimate_res.route[].source.
+- Changes: Added broker extraction of per-hop per-venue estimate price; computed miss_p90/miss_w_mean/neg_rate per venue from core matches using side-aware in/out amounts; preserved p90_latency and response shape.
+- How to verify: Call /api/v4/pairs/{pair}/venues for a known multi-hop window and confirm venues have non-null miss_* derived from route source; no crashes when route/source missing.
+- Status: Implemented.
+
+## 2026-01-23 [Codex] Fix strict per-venue miss: use match fill_* + fee-aware net out
+Goal: Correct strict per-venue miss metrics to use executed match quantities and fee-aware net out to align with target_est vs exec_out semantics.
+- Changes: Switched actual_in/out to fill_amount/fill_value with fee adjustment; weighted miss uses (filled_value_usd - network_fee_usd); debug counts missing estimate/fill matches.
+- How to verify: Call /api/v4/pairs/{pair}/venues for a window with partial fills + fees and confirm miss metrics increase vs amount/price version.
+- Status: Implemented.
+
+## 2026-01-23 [Codex] Fee token-id guarded adjustment for strict per-venue miss
+Goal: Apply fee adjustments only when fee_currency_id matches hop in/out token ids; fix miss gating checks to avoid dropping valid matches.
+- Changes: Added hop FromID/ToID extraction from broker orders_data; guarded fee adjustment by token id; replaced truthy checks with explicit None/positive checks; kept latency/response unchanged.
+- How to verify: Run /api/v4/pairs/{pair}/venues with debug=true on a fee-heavy window; ensure miss values are sensible and estimate_missing_match_count is reasonable.
+- Status: Implemented.
+
+## 2026-01-24 [Codex] Pair venues: match date window filter + debug breakdown for missing miss samples
+Goal: Ensure /pairs/{pair}/venues strict per-venue miss uses matches within the requested period and provide actionable debug breakdown for skipped miss samples.
+- Changes: Added public.matches.date window filter to matches queries; added debug_meta counters (missing_est_price/missing_fill/missing_side/invalid_target_out) with total estimate_missing_match_count.
+- How to verify: Call /pairs/{pair}/venues with and without debug=true across different windows; ensure results align with window and debug breakdown is populated.
+- Status: Implemented.
+
+## 2026-01-24 [Codex] Add per-venue miss debug samples for manual validation
+Goal: Make strict per-venue miss metrics explainable by returning a few match-level computed samples under debug=true.
+- Changes: Added match_id to matches query and populated meta.miss_samples_by_venue with intermediate values (est_price, actual_in/out, target_out, miss_pct, weight), plus miss formula/sign convention.
+- How to verify: Call /pairs/{pair}/venues with debug=true and manually recompute miss_pct for one sample; ensure normal response unchanged.
+- Status: Implemented.
+
+## 2026-01-24 [Codex] PairsGrid venues: header row + metric tooltips
+Goal: Add column headers and per-venue metric formulas (tooltip) inside the expanded Venues block.
+- Changes: Added a venues header row aligned to the data columns and attached tooltips for Neg rate, Miss P90, Miss W-Mean, and P90 latency.
+- How to verify: Expand a pair and hover metric headers in the Venues section; headers align and tooltips render.
+- Status: Implemented.
+
+## 2026-01-24 [Codex] Highlight expanded pair + animate venues expansion in PairsGrid
+Goal: Add UI_KIT-styled selected state for expanded pair rows and smooth expand/collapse animation for venues block.
+- Changes: Applied primary tint to expanded pair row and wrapped venues block in an animated container with border/glow styling; kept layout and data unchanged.
+- How to verify: Expand/collapse a pair; confirm purple highlight and smooth height/opacity animation.
+- Status: Implemented.
+
+## 2026-01-22 [Codex] Show per-venue Neg rate / Miss / P90 latency in PairsGrid
+Goal: Display neg_rate, miss_p90, miss_w_mean, p90_latency for expanded venue rows using /pairs/{pair_key}/venues.
+- Changes: Map venue-level metrics into expanded rows and reuse metricsConfig formatters with safe fallbacks.
+- How to verify: Expand a pair (e.g., BNB->SOL) and confirm per-venue columns are populated and formatted correctly.
+- Status: Implemented.

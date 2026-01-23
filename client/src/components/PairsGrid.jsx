@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import {
   formatDeltaDisplay,
   formatDisplayValue,
+  getDisplay,
   formatMetric,
   getDeltaTone,
   getStatus,
@@ -563,7 +564,12 @@ export function PairsGrid({
                     }
                     return (
                       <Fragment key={rowKey}>
-                        <TableRow className="border-border/60 hover:bg-muted/40">
+                        <TableRow
+                          className={cn(
+                            'border-border/60 hover:bg-muted/40',
+                            isExpanded && 'bg-primary/5'
+                          )}
+                        >
                           <TableCell className="py-4">
                             <div className="flex items-center gap-3">
                               {isAnomaly && (
@@ -717,92 +723,228 @@ export function PairsGrid({
                             {formatPercent(pair?.recommended_fee)}
                           </TableCell>
                         </TableRow>
-                        {isExpanded && (
-                          <TableRow className="border-border/60 bg-muted/20">
-                            <TableCell className="py-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              Venues
-                            </TableCell>
-                            {isCompareMode && <TableCell />}
-                            {renderFillers(
-                              columnCount - 1 - statusColumnCount,
-                              `${rowKey}-venues`
-                            )}
-                          </TableRow>
-                        )}
-                        {isExpanded && isLoadingVenues && (
-                          <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell />
-                            {isCompareMode && <TableCell />}
-                            <TableCell className="text-sm text-muted-foreground">
-                              Loading venues...
-                            </TableCell>
-                            {renderFillers(
-                              columnCount - 2 - statusColumnCount,
-                              `${rowKey}-venues-loading`
-                            )}
-                          </TableRow>
-                        )}
-                        {isExpanded && venueError && !isLoadingVenues && (
-                          <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell />
-                            {isCompareMode && <TableCell />}
-                            <TableCell className="text-sm text-destructive">
-                              {venueError}
-                            </TableCell>
-                            {renderFillers(
-                              columnCount - 2 - statusColumnCount,
-                              `${rowKey}-venues-error`
-                            )}
-                          </TableRow>
-                        )}
-                        {isExpanded && emptyVenues && !isLoadingVenues && !venueError && (
-                          <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell />
-                            {isCompareMode && <TableCell />}
-                            <TableCell className="text-sm text-muted-foreground">
-                              No venues found for this period.
-                            </TableCell>
-                            {renderFillers(
-                              columnCount - 2 - statusColumnCount,
-                              `${rowKey}-venues-empty`
-                            )}
-                          </TableRow>
-                        )}
-                        {isExpanded &&
-                          !isLoadingVenues &&
-                          !venueError &&
-                          venues.map((venue, venueIndex) => (
-                            <TableRow
-                              key={venue?.venue ?? `${pairKey}-${venueIndex}`}
-                              className="border-border/60 bg-muted/10"
-                            >
-                              <TableCell />
-                              {isCompareMode && <TableCell />}
-                              <TableCell className="text-sm text-foreground">
-                                {venue?.venue || 'UNKNOWN'}
-                              </TableCell>
-                              <TableCell className="text-sm text-foreground">
-                                {formatShare(venue?.volume_share)}
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span className="text-sm text-foreground">
-                                    {formatNumber(venue?.total_orders)}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatVenueOrderTypeCounts(venue)}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-sm text-foreground">
-                                {formatMetric('volume_usd', venue?.volume_usd)}
-                              </TableCell>
-                              {renderFillers(
-                                columnCount - (5 + statusColumnCount),
-                                `${rowKey}-venues-${venueIndex}`
+                        <TableRow className="border-none">
+                          <TableCell colSpan={columnCount} className="p-0">
+                            <div
+                              className={cn(
+                                'overflow-hidden transition-[max-height,opacity] duration-350 ease-out motion-reduce:transition-none',
+                                isExpanded ? 'max-h-[1600px] opacity-100' : 'max-h-0 opacity-0'
                               )}
-                            </TableRow>
-                          ))}
+                              aria-hidden={!isExpanded}
+                            >
+                              <div
+                                className={cn(
+                                  'rounded-xl border bg-card/90 shadow-[0_0_24px_rgba(157,80,255,0.12)]',
+                                  isExpanded
+                                    ? 'border-primary/30 p-2'
+                                    : 'border-transparent p-0'
+                                )}
+                              >
+                                <Table className="table-auto">
+                                  <TableBody>
+                                    <TableRow className="border-border/60 bg-muted/20">
+                                      <TableCell className="py-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                                        Venues
+                                      </TableCell>
+                                      {isCompareMode && <TableCell />}
+                                      {renderFillers(
+                                        columnCount - 1 - statusColumnCount,
+                                        `${rowKey}-venues`
+                                      )}
+                                    </TableRow>
+                                    <TableRow className="border-border/60 bg-muted/10">
+                                      <TableCell />
+                                      {isCompareMode && <TableCell />}
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        Venue
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        Share
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        Orders
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        Vol ($)
+                                      </TableCell>
+                                      {netProfitVisible && (
+                                        <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                          Net Profit ($)
+                                        </TableCell>
+                                      )}
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="cursor-help">Neg rate</span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                            <p>neg_rate = count(gap &gt; 0) / count(samples)</p>
+                                            <p>gap = target_out - actual_out</p>
+                                            <p>target_out = actual_in * est_price</p>
+                                            <p>miss &gt; 0 = worse than estimate</p>
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="cursor-help">Miss P90</span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                            <p>P90(miss_pct) per-venue samples</p>
+                                            <p>miss_pct = (target_out - actual_out) / target_out</p>
+                                            <p>est_price = out_est / in_est from route.source</p>
+                                            <p>miss &gt; 0 = worse than estimate</p>
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="cursor-help">Miss W-Mean</span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                            <p>SUM(w * miss_pct) / SUM(w)</p>
+                                            <p>w = max(filled_value_usd - network_fee_usd, 0)</p>
+                                            <p>miss_pct = (target_out - actual_out) / target_out</p>
+                                            <p>miss &gt; 0 = worse than estimate</p>
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      </TableCell>
+                                      <TableCell className="py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="cursor-help">P90 Latency</span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                            <p>P90(closed_at - created_at) in ms</p>
+                                            <p>Computed from core orders matched to the venue</p>
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      </TableCell>
+                                      <TableCell />
+                                    </TableRow>
+                                    {isLoadingVenues && (
+                                      <TableRow className="border-border/60 bg-muted/10">
+                                        <TableCell />
+                                        {isCompareMode && <TableCell />}
+                                        <TableCell className="text-sm text-muted-foreground">
+                                          Loading venues...
+                                        </TableCell>
+                                        {renderFillers(
+                                          columnCount - 2 - statusColumnCount,
+                                          `${rowKey}-venues-loading`
+                                        )}
+                                      </TableRow>
+                                    )}
+                                    {!isLoadingVenues && venueError && (
+                                      <TableRow className="border-border/60 bg-muted/10">
+                                        <TableCell />
+                                        {isCompareMode && <TableCell />}
+                                        <TableCell className="text-sm text-destructive">
+                                          {venueError}
+                                        </TableCell>
+                                        {renderFillers(
+                                          columnCount - 2 - statusColumnCount,
+                                          `${rowKey}-venues-error`
+                                        )}
+                                      </TableRow>
+                                    )}
+                                    {!isLoadingVenues && !venueError && emptyVenues && (
+                                      <TableRow className="border-border/60 bg-muted/10">
+                                        <TableCell />
+                                        {isCompareMode && <TableCell />}
+                                        <TableCell className="text-sm text-muted-foreground">
+                                          No venues found for this period.
+                                        </TableCell>
+                                        {renderFillers(
+                                          columnCount - 2 - statusColumnCount,
+                                          `${rowKey}-venues-empty`
+                                        )}
+                                      </TableRow>
+                                    )}
+                                    {!isLoadingVenues &&
+                                      !venueError &&
+                                      venues.map((venue, venueIndex) => {
+                                        const venueMissP90 = getDisplay(
+                                          'miss_p90',
+                                          venue?.miss_p90
+                                        )
+                                        const venueMissWMean = getDisplay(
+                                          'miss_w_mean',
+                                          venue?.miss_w_mean
+                                        )
+                                        return (
+                                          <TableRow
+                                            key={venue?.venue ?? `${pairKey}-${venueIndex}`}
+                                            className="border-border/60 bg-muted/10"
+                                          >
+                                            <TableCell />
+                                            {isCompareMode && <TableCell />}
+                                            <TableCell className="text-sm text-foreground">
+                                              {venue?.venue || 'UNKNOWN'}
+                                            </TableCell>
+                                            <TableCell className="text-sm text-foreground">
+                                              {formatShare(venue?.volume_share)}
+                                            </TableCell>
+                                            <TableCell>
+                                              <div className="flex flex-col">
+                                                <span className="text-sm text-foreground">
+                                                  {formatNumber(venue?.total_orders)}
+                                                </span>
+                                                <span className="text-xs text-muted-foreground">
+                                                  {formatVenueOrderTypeCounts(venue)}
+                                                </span>
+                                              </div>
+                                            </TableCell>
+                                            <TableCell className="text-sm text-foreground">
+                                              {formatMetric('volume_usd', venue?.volume_usd)}
+                                            </TableCell>
+                                            {netProfitVisible && (
+                                              <TableCell className="text-sm text-muted-foreground">
+                                                {formatMetric(
+                                                  'net_profit_usd',
+                                                  venue?.net_profit_usd
+                                                )}
+                                              </TableCell>
+                                            )}
+                                            <TableCell className="text-sm text-foreground">
+                                              {formatMetric('neg_rate', venue?.neg_rate)}
+                                            </TableCell>
+                                            <TableCell className="text-sm text-foreground">
+                                              <span className={signedTone(venueMissP90)}>
+                                                {formatDisplayValue(
+                                                  'miss_p90',
+                                                  venueMissP90
+                                                )}
+                                              </span>
+                                            </TableCell>
+                                            <TableCell className="text-sm text-foreground">
+                                              <span className={signedTone(venueMissWMean)}>
+                                                {formatDisplayValue(
+                                                  'miss_w_mean',
+                                                  venueMissWMean
+                                                )}
+                                              </span>
+                                            </TableCell>
+                                            <TableCell className="text-sm text-foreground">
+                                              {formatMetric(
+                                                'p90_latency',
+                                                venue?.p90_latency
+                                              )}
+                                            </TableCell>
+                                            <TableCell className="text-sm text-muted-foreground">
+                                              —
+                                            </TableCell>
+                                          </TableRow>
+                                        )
+                                      })}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
                       </Fragment>
                     )
                   })}
