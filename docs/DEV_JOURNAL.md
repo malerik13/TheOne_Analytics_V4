@@ -780,3 +780,9 @@ Goal: Display neg_rate, miss_p90, miss_w_mean, p90_latency for expanded venue ro
 - Changes: Map venue-level metrics into expanded rows and reuse metricsConfig formatters with safe fallbacks.
 - How to verify: Expand a pair (e.g., BNB->SOL) and confirm per-venue columns are populated and formatted correctly.
 - Status: Implemented.
+
+## 2026-01-24 [Codex] Orders venue_id type: int + schema guard
+Goal: Align /api/v4/orders venue_id with numeric IDs and prevent ResponseValidationError regressions.
+- Changes: OrderListItem.venue_id set to Optional[int]; added a strict schema validation test for OrdersAllResponse.
+- How to verify: Orders page loads; curl /api/v4/orders returns 200 with numeric venue_id; `python -m unittest tests.test_orders_schema`.
+- Status: Implemented.
