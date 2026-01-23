@@ -679,6 +679,94 @@ FROM calc c
 WHERE c.target_est IS NOT NULL;
 """
 
+_SQL_ORDER_DRILLDOWN_ALL_BASE = _SQL_ORDER_DRILLDOWN_ALL.strip().rstrip(";")
+
+_SQL_ORDER_IDS_PAGE = f"""
+WITH drilldown AS (
+{_SQL_ORDER_DRILLDOWN_ALL_BASE}
+),
+filtered AS (
+    SELECT
+        d.order_id,
+        d.asset_in,
+        d.asset_out,
+        d.created_at,
+        d.exec_out,
+        d.unfilled,
+        d.miss_pct,
+        d.gross_est_out,
+        d.user_est_out,
+        d.solver_fee_out,
+        (d.asset_in || '-' || d.asset_out) AS pair_label,
+        CASE
+            WHEN d.solver_fee_out IS NULL
+                AND d.gross_est_out IS NOT NULL
+                AND d.user_est_out IS NOT NULL
+                THEN d.gross_est_out - d.user_est_out
+            ELSE d.solver_fee_out
+        END AS solver_fee_out_calc,
+        CASE
+            WHEN d.gross_est_out IS NOT NULL AND d.gross_est_out > 0 THEN
+                (
+                    CASE
+                        WHEN d.solver_fee_out IS NULL
+                            AND d.gross_est_out IS NOT NULL
+                            AND d.user_est_out IS NOT NULL
+                            THEN d.gross_est_out - d.user_est_out
+                        ELSE d.solver_fee_out
+                    END
+                ) / d.gross_est_out * 100
+            ELSE NULL
+        END AS solver_fee_pct_calc
+    FROM drilldown d
+)
+SELECT order_id
+FROM filtered
+WHERE (%(pair_slug_norm)s IS NULL OR lower(replace(pair_label, ' ', '')) = %(pair_slug_norm)s)
+  AND (
+    %(pair_like)s IS NULL
+    OR lower(pair_label) LIKE %(pair_like)s
+    OR lower(replace(pair_label, '-', '/')) LIKE %(pair_like)s
+  )
+  AND (%(min_miss)s IS NULL OR abs(miss_pct) >= %(min_miss)s)
+ORDER BY __ORDER_BY__ NULLS LAST, order_id DESC
+LIMIT %(limit)s
+OFFSET %(offset)s;
+"""
+
+_SQL_ORDER_IDS_COUNT = f"""
+WITH drilldown AS (
+{_SQL_ORDER_DRILLDOWN_ALL_BASE}
+),
+filtered AS (
+    SELECT
+        d.order_id,
+        d.asset_in,
+        d.asset_out,
+        d.miss_pct,
+        (d.asset_in || '-' || d.asset_out) AS pair_label
+    FROM drilldown d
+)
+SELECT COUNT(*) AS total_items
+FROM filtered
+WHERE (%(pair_slug_norm)s IS NULL OR lower(replace(pair_label, ' ', '')) = %(pair_slug_norm)s)
+  AND (
+    %(pair_like)s IS NULL
+    OR lower(pair_label) LIKE %(pair_like)s
+    OR lower(replace(pair_label, '-', '/')) LIKE %(pair_like)s
+  )
+  AND (%(min_miss)s IS NULL OR abs(miss_pct) >= %(min_miss)s);
+"""
+
+_SQL_ORDER_DRILLDOWN_BY_IDS_BASE = _SQL_ORDER_DRILLDOWN_ALL_BASE.replace(
+    "AND e.group_order_id::text ~ '^[0-9]+$'",
+    "AND e.group_order_id::text ~ '^[0-9]+$'\n"
+    "      AND e.group_order_id::bigint = ANY(%(order_ids)s)",
+)
+_SQL_ORDER_DRILLDOWN_BY_IDS = f"""
+{_SQL_ORDER_DRILLDOWN_BY_IDS_BASE}
+"""
+
 _SQL_PAIR_VENUE_BASE = """
 WITH base AS (
     SELECT
@@ -2046,15 +2134,22 @@ def get_pair_orders(
                                 sell_order_id,
                                 buy_order_id,
                                 seller_liquidity_source,
-                                buyer_liquidity_source
+                                buyer_liquidity_source,
+                                filled_value_usd
                             FROM public.matches
                             WHERE (sell_order_id = ANY(%(order_ids)s)
                                OR buy_order_id = ANY(%(order_ids)s))
-                              AND status IN (5, 6);
+                              AND status IN (5, 6)
+                              AND date >= %(start)s
+                              AND date < %(end)s;
                             """,
-                            {"order_ids": list(order_to_match.keys())},
+                            {
+                                "order_ids": list(order_to_match.keys()),
+                                "start": start,
+                                "end": end,
+                            },
                         )
-                        venue_names: Dict[Any, List[str]] = {}
+                        venue_volume_by_match: Dict[Any, Dict[int, float]] = {}
                         for row in cursor.fetchall():
                             sell_order_id = row.get("sell_order_id")
                             buy_order_id = row.get("buy_order_id")
@@ -2072,18 +2167,24 @@ def get_pair_orders(
                             else:
                                 venue_id = row.get("buyer_liquidity_source")
                             if venue_id in (None, 0):
-                                venue_name = "Unknown"
-                            else:
-                                venue_name = ORDER_VENUE_MAP.get(venue_id, "Unknown")
-                            names = venue_names.setdefault(match_id, [])
-                            if venue_name not in names:
-                                names.append(venue_name)
+                                continue
+                            match_usd = float(row.get("filled_value_usd") or 0)
+                            if match_usd <= 0:
+                                continue
+                            per_match = venue_volume_by_match.setdefault(match_id, {})
+                            per_match[venue_id] = per_match.get(venue_id, 0.0) + match_usd
                         venue_by_order = {}
-                        for match_id, names in venue_names.items():
-                            known_names = [name for name in names if name != "Unknown"]
-                            venue_by_order[match_id] = (
-                                " + ".join(known_names) if known_names else "Unknown"
-                            )
+                        for match_id, volumes in venue_volume_by_match.items():
+                            if not volumes:
+                                continue
+                            dom_venue_id = max(volumes.items(), key=lambda item: item[1])[0]
+                            venue_name = VENUE_MAP.get(dom_venue_id, "Unknown")
+                            if venue_name == "UNDEFINED":
+                                venue_name = "Unknown"
+                            venue_by_order[match_id] = {
+                                "venue": venue_name,
+                                "venue_id": dom_venue_id,
+                            }
 
             for row in orders:
                 match_id = row.get("order_id")
@@ -2093,8 +2194,9 @@ def get_pair_orders(
                 row["fee"] = row["network_fee_usd"]
                 row["exec_out_usd"] = core_row.get("exec_out_usd")
                 row["fee_usd"] = row.get("network_fee_usd", 0.0)
-                row["venue"] = venue_by_order.get(match_id) or "Unknown"
-                row["venue_id"] = row["venue"]
+                venue_info = venue_by_order.get(match_id)
+                row["venue"] = venue_info.get("venue") if venue_info else "Unknown"
+                row["venue_id"] = venue_info.get("venue_id") if venue_info else None
 
                 created_at = core_row.get("created_at")
                 closed_at = core_row.get("closed_at")
@@ -2187,12 +2289,122 @@ def get_all_orders(
 
     try:
         try:
+            if page < 1:
+                page = 1
+            if page_size < 1:
+                page_size = 1
+            if page_size > 200:
+                page_size = 200
+
+            sort_field = "time"
+            sort_direction = "desc"
+            if sort:
+                parts = sort.split("_", 1)
+                if len(parts) == 2:
+                    candidate_field, candidate_dir = parts
+                    if candidate_field in {
+                        "time",
+                        "pair",
+                        "order_id",
+                        "venue",
+                        "exec_out",
+                        "unfilled",
+                        "miss_pct",
+                        "solver_fee_pct",
+                        "latency_ms",
+                    } and candidate_dir in {"asc", "desc"}:
+                        sort_field = candidate_field
+                        sort_direction = candidate_dir
+
+            sort_sql_map = {
+                "time": "created_at",
+                "pair": "pair_label",
+                "order_id": "order_id",
+                "exec_out": "exec_out",
+                "unfilled": "unfilled",
+                "miss_pct": "miss_pct",
+                "solver_fee_pct": "solver_fee_pct_calc",
+            }
+            sort_expr = sort_sql_map.get(sort_field, "created_at")
+            sort_dir = "ASC" if sort_direction == "asc" else "DESC"
+            order_by = f"{sort_expr} {sort_dir}"
+
+            pair_filter = pair.strip().lower() if pair else None
+            pair_slug_filter = pair_slug.strip().lower() if pair_slug else None
+            pair_slug_norm = None
+            if pair_slug_filter:
+                pair_slug_norm = (
+                    pair_slug_filter.replace("->", "-").replace("/", "-").replace(" ", "")
+                )
+            pair_like = None
+            if pair_filter and not pair_slug_norm:
+                pair_like = f"%{pair_filter}%"
+            min_miss_value = float(min_miss) if min_miss is not None else None
+
+            count_params = {
+                "start": start,
+                "end": end,
+                "pair_slug_norm": pair_slug_norm,
+                "pair_like": pair_like,
+                "min_miss": min_miss_value,
+            }
+
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(_SQL_ORDER_IDS_COUNT, count_params)
+                count_row = cursor.fetchone() or {}
+                total_items = int(count_row.get("total_items") or 0)
+
+            total_pages = math.ceil(total_items / page_size) if total_items else 0
+            if total_pages and page > total_pages:
+                page = total_pages
+            offset = (page - 1) * page_size
+
+            if total_items == 0:
+                return {
+                    "orders": [],
+                    "pagination": {
+                        "page": page,
+                        "page_size": page_size,
+                        "total_pages": 0,
+                        "total_items": 0,
+                        "has_next": False,
+                    },
+                }
+
+            page_params = {
+                **count_params,
+                "limit": page_size,
+                "offset": offset,
+            }
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(_SQL_ORDER_IDS_PAGE.replace("__ORDER_BY__", order_by), page_params)
+                order_ids = [
+                    row["order_id"]
+                    for row in cursor.fetchall()
+                    if row.get("order_id") is not None
+                ]
+
+            if not order_ids:
+                return {
+                    "orders": [],
+                    "pagination": {
+                        "page": page,
+                        "page_size": page_size,
+                        "total_pages": total_pages,
+                        "total_items": total_items,
+                        "has_next": total_pages > 0 and page < total_pages,
+                    },
+                }
+
             with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute(
-                    _SQL_ORDER_DRILLDOWN_ALL,
-                    {"start": start, "end": end},
+                    _SQL_ORDER_DRILLDOWN_BY_IDS,
+                    {"start": start, "end": end, "order_ids": order_ids},
                 )
                 orders = [dict(row) for row in cursor.fetchall()]
+
+            order_pos = {order_id: idx for idx, order_id in enumerate(order_ids)}
+            orders.sort(key=lambda row: order_pos.get(row.get("order_id"), 0))
 
             if len(orders) > MAX_ORDER_IDS:
                 raise ValueError(
@@ -2281,15 +2493,22 @@ def get_all_orders(
                                 sell_order_id,
                                 buy_order_id,
                                 seller_liquidity_source,
-                                buyer_liquidity_source
+                                buyer_liquidity_source,
+                                filled_value_usd
                             FROM public.matches
                             WHERE (sell_order_id = ANY(%(order_ids)s)
                                OR buy_order_id = ANY(%(order_ids)s))
-                              AND status IN (5, 6);
+                              AND status IN (5, 6)
+                              AND date >= %(start)s
+                              AND date < %(end)s;
                             """,
-                            {"order_ids": list(order_to_match.keys())},
+                            {
+                                "order_ids": list(order_to_match.keys()),
+                                "start": start,
+                                "end": end,
+                            },
                         )
-                        venue_names: Dict[Any, List[str]] = {}
+                        venue_volume_by_match: Dict[Any, Dict[int, float]] = {}
                         for row in cursor.fetchall():
                             sell_order_id = row.get("sell_order_id")
                             buy_order_id = row.get("buy_order_id")
@@ -2307,18 +2526,24 @@ def get_all_orders(
                             else:
                                 venue_id = row.get("buyer_liquidity_source")
                             if venue_id in (None, 0):
-                                venue_name = "Unknown"
-                            else:
-                                venue_name = ORDER_VENUE_MAP.get(venue_id, "Unknown")
-                            names = venue_names.setdefault(match_id, [])
-                            if venue_name not in names:
-                                names.append(venue_name)
+                                continue
+                            match_usd = float(row.get("filled_value_usd") or 0)
+                            if match_usd <= 0:
+                                continue
+                            per_match = venue_volume_by_match.setdefault(match_id, {})
+                            per_match[venue_id] = per_match.get(venue_id, 0.0) + match_usd
                         venue_by_order = {}
-                        for match_id, names in venue_names.items():
-                            known_names = [name for name in names if name != "Unknown"]
-                            venue_by_order[match_id] = (
-                                " + ".join(known_names) if known_names else "Unknown"
-                            )
+                        for match_id, volumes in venue_volume_by_match.items():
+                            if not volumes:
+                                continue
+                            dom_venue_id = max(volumes.items(), key=lambda item: item[1])[0]
+                            venue_name = VENUE_MAP.get(dom_venue_id, "Unknown")
+                            if venue_name == "UNDEFINED":
+                                venue_name = "Unknown"
+                            venue_by_order[match_id] = {
+                                "venue": venue_name,
+                                "venue_id": dom_venue_id,
+                            }
 
             merged_orders: List[Dict[str, Any]] = []
             for row in orders:
@@ -2331,8 +2556,9 @@ def get_all_orders(
                 row["fee"] = row["network_fee_usd"]
                 row["exec_out_usd"] = core_row.get("exec_out_usd")
                 row["fee_usd"] = row.get("network_fee_usd", 0.0)
-                row["venue"] = venue_by_order.get(match_id) or "Unknown"
-                row["venue_id"] = row["venue"]
+                venue_info = venue_by_order.get(match_id)
+                row["venue"] = venue_info.get("venue") if venue_info else "Unknown"
+                row["venue_id"] = venue_info.get("venue_id") if venue_info else None
                 asset_in = row.get("asset_in")
                 asset_out = row.get("asset_out")
                 row["pair"] = (
@@ -2399,44 +2625,14 @@ def get_all_orders(
                 row["solver_fee_pct"] = solver_fee_pct
 
                 merged_orders.append(row)
-
-            pair_filter = pair.strip().lower() if pair else None
-            pair_slug_filter = pair_slug.strip().lower() if pair_slug else None
-            pair_slug_norm = None
-            if pair_slug_filter:
-                pair_slug_norm = (
-                    pair_slug_filter.replace("->", "-").replace("/", "-").replace(" ", "")
-                )
             venue_filter = venue.strip().lower() if venue else None
-            min_miss_value = float(min_miss) if min_miss is not None else None
             max_latency_value = int(max_latency) if max_latency is not None else None
 
             filtered_orders: List[Dict[str, Any]] = []
             for row in merged_orders:
-                if pair_slug_norm:
-                    pair_value = row.get("pair") or ""
-                    pair_norm = (
-                        pair_value.lower().replace("->", "-").replace("/", "-").replace(" ", "")
-                    )
-                    if pair_norm != pair_slug_norm:
-                        continue
-                elif pair_filter:
-                    pair_value = row.get("pair") or ""
-                    pair_slug = pair_value.lower()
-                    pair_label = (
-                        pair_slug.replace("->", "-").replace("/", "-").replace(" ", "")
-                    )
-                    pair_label = pair_label.replace("-", "/")
-                    if pair_filter not in pair_slug and pair_filter not in pair_label:
-                        continue
                 if venue_filter:
                     venue_value = (row.get("venue") or row.get("venue_id") or "").lower()
                     if venue_filter not in venue_value:
-                        continue
-                if min_miss_value is not None:
-                    miss = row.get("miss_pct")
-                    miss_value = None if miss is None else float(miss)
-                    if miss_value is None or abs(miss_value) < min_miss_value:
                         continue
                 if max_latency_value is not None:
                     latency = row.get("latency_ms")
@@ -2445,81 +2641,27 @@ def get_all_orders(
                         continue
                 filtered_orders.append(row)
 
-            sort_field = "time"
-            sort_direction = "desc"
-            if sort:
-                parts = sort.split("_", 1)
-                if len(parts) == 2:
-                    candidate_field, candidate_dir = parts
-                    if candidate_field in {
-                        "time",
-                        "pair",
-                        "order_id",
-                        "venue",
-                        "exec_out",
-                        "unfilled",
-                        "miss_pct",
-                        "solver_fee_pct",
-                        "latency_ms",
-                    } and candidate_dir in {"asc", "desc"}:
-                        sort_field = candidate_field
-                        sort_direction = candidate_dir
-
-            def to_number(value: Any) -> Optional[float]:
-                try:
-                    if value is None:
+            if sort_field in {"venue", "latency_ms"}:
+                def to_number(value: Any) -> Optional[float]:
+                    try:
+                        if value is None:
+                            return None
+                        return float(value)
+                    except (TypeError, ValueError):
                         return None
-                    return float(value)
-                except (TypeError, ValueError):
-                    return None
 
-            def get_sort_value(row: Dict[str, Any]) -> Any:
-                if sort_field == "time":
-                    return row.get("created_at")
-                if sort_field == "pair":
-                    return row.get("pair")
-                if sort_field == "order_id":
-                    return row.get("order_id")
-                if sort_field == "venue":
-                    return row.get("venue") or row.get("venue_id")
-                if sort_field == "exec_out":
-                    return to_number(row.get("exec_out"))
-                if sort_field == "unfilled":
-                    return to_number(row.get("unfilled"))
-                if sort_field == "miss_pct":
-                    return to_number(row.get("miss_pct"))
-                if sort_field == "solver_fee_pct":
-                    return to_number(row.get("solver_fee_pct"))
-                if sort_field == "latency_ms":
+                def get_sort_value(row: Dict[str, Any]) -> Any:
+                    if sort_field == "venue":
+                        return row.get("venue") or row.get("venue_id")
                     return to_number(row.get("latency_ms"))
-                return row.get("created_at")
 
-            filtered_orders.sort(
-                key=lambda r: (r.get("order_id") is None, r.get("order_id") or 0),
-                reverse=True,
-            )
-            if sort_direction == "asc":
                 filtered_orders.sort(
-                    key=lambda r: (get_sort_value(r) is None, get_sort_value(r))
+                    key=lambda r: (get_sort_value(r) is None, get_sort_value(r)),
+                    reverse=(sort_direction == "desc"),
                 )
-            else:
-                filtered_orders.sort(
-                    key=lambda r: (get_sort_value(r) is not None, get_sort_value(r)),
-                    reverse=True,
-                )
-
-            total_items = len(filtered_orders)
-            total_pages = math.ceil(total_items / page_size) if total_items else 0
-            if page < 1:
-                page = 1
-            if total_pages and page > total_pages:
-                page = total_pages
-            start_idx = (page - 1) * page_size
-            end_idx = start_idx + page_size
-            paged_orders = filtered_orders[start_idx:end_idx]
 
             return {
-                "orders": paged_orders,
+                "orders": filtered_orders,
                 "pagination": {
                     "page": page,
                     "page_size": page_size,
@@ -2621,6 +2763,7 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                         {"order_ids": order_ids},
                     )
                     venue_names: Dict[Any, List[str]] = {}
+                    venue_ids: Dict[Any, List[int]] = {}
                     for row in cursor.fetchall():
                         sell_order_id = row.get("sell_order_id")
                         buy_order_id = row.get("buy_order_id")
@@ -2636,6 +2779,10 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                             names = venue_names.setdefault(sell_order_id, [])
                             if venue_name not in names:
                                 names.append(venue_name)
+                            if venue_id not in (None, 0):
+                                ids = venue_ids.setdefault(sell_order_id, [])
+                                if venue_id not in ids:
+                                    ids.append(venue_id)
                         if buy_order_id in order_id_set:
                             venue_id = row.get("seller_liquidity_source")
                             if venue_id in (None, 0):
@@ -2648,12 +2795,19 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                             names = venue_names.setdefault(buy_order_id, [])
                             if venue_name not in names:
                                 names.append(venue_name)
+                            if venue_id not in (None, 0):
+                                ids = venue_ids.setdefault(buy_order_id, [])
+                                if venue_id not in ids:
+                                    ids.append(venue_id)
                     venue_by_order = {}
+                    venue_id_by_order: Dict[Any, Optional[int]] = {}
                     for order_id, names in venue_names.items():
                         known_names = [name for name in names if name != "Unknown"]
                         venue_by_order[order_id] = (
                             " + ".join(known_names) if known_names else "Unknown"
                         )
+                        ids = venue_ids.get(order_id, [])
+                        venue_id_by_order[order_id] = ids[0] if len(ids) == 1 else None
 
             hops: List[Dict[str, Any]] = []
             for row in core_rows:
@@ -2679,7 +2833,7 @@ def get_order_hops(root_id: int) -> List[Dict[str, Any]]:
                     "fee_usd": network_fee_usd,
                     "exec_out_usd": float(row.get("filled_value_usd") or 0),
                     "venue": venue_by_order.get(order_id) or "Unknown",
-                    "venue_id": venue_by_order.get(order_id) or "Unknown",
+                    "venue_id": venue_id_by_order.get(order_id),
                     "latency_ms": latency_ms,
                 }
                 hops.append(hop)
