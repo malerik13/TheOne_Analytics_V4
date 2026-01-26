@@ -804,3 +804,15 @@ Goal: Reshape OrderDetails into a clear two-column Details view with nested Matc
 - Changes: Introduced local section components, arranged Details content into a 2-column grid (Intent/Summary/KPIs left, Route/Execution Tree right), and moved Matches/Timeline into nested tabs; logs tab preserved.
 - How to verify: Open /order/{id} on mono+multi-hop; layout is 2-column on wide screens, single column on mobile; hop expansion works; Matches/Timeline tabs switch without errors.
 - Status: Implemented.
+
+## 2026-01-24 [Codex] Orders expand: derive hop Est/Miss and improve match Tx/Ext display
+Goal: Populate hop-level Est and Miss % in Orders expanded rows from detail payload when available, and show a meaningful Tx/Ext identifier in hop matches.
+- Changes: Added helpers to derive hop est_out and miss_pct from details_v2 route/legs; updated hop execution and miss rendering to use derived values; Tx/Ext now shows tx/ext fields or falls back to match.id.
+- How to verify: Expand order 107447; hop Est/Miss show when derivable; expand hop matches and confirm Tx/Ext is not always "—".
+- Status: Implemented.
+
+## 2026-01-24 [Codex] Orders: fix hop Est/Miss derivation from top-level quote_log_data
+Goal: Ensure hop-level Est/Miss derive from the real order detail payload (including top-level quote_log_data) with robust route-leg matching.
+- Changes: Read quote_log_data from top-level or details_v2; added pair/side matching for quote route legs with index fallback.
+- How to verify: Expand order 107447; hop Est/Miss populate when legs est_out is null; no crashes when quote_log_data missing.
+- Status: Implemented.

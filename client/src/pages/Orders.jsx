@@ -212,6 +212,118 @@ const formatPairSlug = (order) => {
   return String(raw).replace('->', '-').replace('/', '-').replace(/\s+/g, '')
 }
 
+const parseNumber = (value) => {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  return Number.isNaN(num) ? null : num
+}
+
+const getDetailLegs = (detail) => {
+  const legs = detail?.details_v2?.route?.legs
+  if (Array.isArray(legs)) return legs
+  const fallback = detail?.details_v2?.legs
+  return Array.isArray(fallback) ? fallback : []
+}
+
+const normalizePairKey = (raw) => {
+  if (!raw) return null
+  return String(raw)
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .replace('->', '-')
+    .replace('/', '-')
+}
+
+const findQuoteRouteLegForHop = (detail, hop, hopIndex) => {
+  const route =
+    detail?.quote_log_data?.estimate_res?.route ||
+    detail?.details_v2?.quote_log_data?.estimate_res?.route
+  if (!Array.isArray(route) || !route.length) return null
+  const hopPairKey = normalizePairKey(hop?.pair)
+  const hopSide = Number(hop?.side_id)
+  const matched = route.find((leg) => {
+    if (!leg || typeof leg !== 'object') return false
+    const legPairKey = normalizePairKey(leg?.pair_slug || leg?.pair)
+    const legSide = Number(leg?.side_id)
+    const pairMatch = hopPairKey && legPairKey && hopPairKey === legPairKey
+    const sideMatch = hopSide && legSide && hopSide === legSide
+    if (pairMatch && sideMatch) return true
+    if (pairMatch && !legSide && hopSide) return true
+    return false
+  })
+  if (matched) return matched
+  if (Number.isInteger(hopIndex) && route[hopIndex]) return route[hopIndex]
+  return null
+}
+
+const getRouteLegEstOut = (routeLeg) => {
+  if (!routeLeg || typeof routeLeg !== 'object') return null
+  const direct = parseNumber(
+    routeLeg.dest_amount ?? routeLeg.out_amount ?? routeLeg.amount_out ?? routeLeg.source_amount
+  )
+  if (direct != null) return direct
+  const sources = routeLeg.source || routeLeg.sources
+  if (sources && typeof sources === 'object') {
+    const entries = Array.isArray(sources) ? sources : Object.values(sources)
+    for (const entry of entries) {
+      const out = parseNumber(entry?.out_amount ?? entry?.out ?? entry?.dest_amount)
+      if (out != null) return out
+    }
+  }
+  return null
+}
+
+const getHopEstOut = (detail, hop, hopIndex) => {
+  if (!detail || !hop) return null
+  const hopId = hop?.order_id ?? hop?.id
+  const legs = getDetailLegs(detail)
+  if (legs.length) {
+    const leg =
+      legs.find((item) => Number(item?.hop_id ?? item?.order_id ?? item?.id) === Number(hopId)) ||
+      (Number.isInteger(hopIndex) ? legs[hopIndex] : null)
+    const estOut = parseNumber(leg?.est_out ?? leg?.estimated_out ?? leg?.estimate_out)
+    if (estOut != null) return estOut
+  }
+  const quoteLeg = findQuoteRouteLegForHop(detail, hop, hopIndex)
+  return getRouteLegEstOut(quoteLeg)
+}
+
+const getHopFilledRatio = (detail, hop, hopIndex) => {
+  const legs = getDetailLegs(detail)
+  const hopId = hop?.order_id ?? hop?.id
+  const leg =
+    legs.find((item) => Number(item?.hop_id ?? item?.order_id ?? item?.id) === Number(hopId)) ||
+    (Number.isInteger(hopIndex) ? legs[hopIndex] : null)
+  const spend = parseNumber(leg?.spend)
+  const unfilled = parseNumber(leg?.unfilled ?? hop?.unfilled)
+  if (spend != null && spend > 0 && unfilled != null) {
+    const ratio = (spend - unfilled) / spend
+    if (!Number.isNaN(ratio)) {
+      return Math.min(1, Math.max(0, ratio))
+    }
+  }
+  return null
+}
+
+const getHopMissPct = (detail, hop, estOut, hopIndex) => {
+  const fact = parseNumber(hop?.exec_out)
+  if (fact == null || estOut == null) return null
+  const filledRatio = getHopFilledRatio(detail, hop, hopIndex)
+  const adjustedEst = filledRatio != null ? estOut * filledRatio : estOut
+  if (!Number.isFinite(adjustedEst) || adjustedEst <= 0) return null
+  return (adjustedEst - fact) / adjustedEst
+}
+
+const getMatchTxLabel = (match) =>
+  match?.tx_hash ||
+  match?.tx ||
+  match?.external_order_id ||
+  match?.external_id ||
+  match?.ext_id ||
+  match?.trade_id ||
+  match?.id ||
+  null
+
 export function Orders() {
   const defaults = useMemo(() => defaultRange(), [])
   const [filters, setFilters] = useState(() => ({
@@ -344,7 +456,7 @@ export function Orders() {
       const hops = Array.isArray(tree?.hops) ? tree.hops : []
       setHopsCache((prev) => ({
         ...prev,
-        [rootId]: { status: 'success', data: hops, error: null },
+        [rootId]: { status: 'success', data: hops, error: null, detail: payload },
       }))
       const hopMatches = Array.isArray(tree?.hop_matches) ? tree.hop_matches : []
       if (hopMatches.length) {
@@ -369,7 +481,12 @@ export function Orders() {
         const payload = await res.json()
         setHopsCache((prev) => ({
           ...prev,
-          [rootId]: { status: 'success', data: payload?.orders || payload || [], error: null },
+          [rootId]: {
+            status: 'success',
+            data: payload?.orders || payload || [],
+            error: null,
+            detail: null,
+          },
         }))
       } catch (fallbackErr) {
         setHopsCache((prev) => ({
@@ -378,6 +495,7 @@ export function Orders() {
             status: 'error',
             data: [],
             error: fallbackErr?.message || 'Failed to load hops',
+            detail: null,
           },
         }))
       }
@@ -433,10 +551,12 @@ export function Orders() {
     })
   }
 
-  const renderExecution = (order, missBad) => (
+  const renderExecution = (order, missBad, estOverride = null) => (
     <div className="flex flex-wrap items-center gap-1 font-mono">
       <span className="text-muted-foreground">Est:</span>
-      <span className="text-foreground">{formatAmountStrict(order.raw_est)}</span>
+      <span className="text-foreground">
+        {formatAmountStrict(estOverride ?? order.raw_est)}
+      </span>
       <span className="text-muted-foreground">/</span>
       <span className={cn('text-foreground', missBad && 'text-destructive font-semibold')}>
         Fact: {formatAmountStrict(order.exec_out)}
@@ -828,11 +948,20 @@ export function Orders() {
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
-                                    {sortedHops.map((hop) => {
-                                      const hopMiss = Number(hop.miss_pct)
+                                    {sortedHops.map((hop, hopIndex) => {
+                                      const detail = hopsEntry?.detail
+                                      const hopEstOut = getHopEstOut(detail, hop, hopIndex)
+                                      const hopMissDerived = getHopMissPct(
+                                        detail,
+                                        hop,
+                                        hopEstOut,
+                                        hopIndex
+                                      )
+                                      const hopMissValue = hop.miss_pct ?? hopMissDerived
+                                      const hopMiss = parseNumber(hopMissValue)
                                       const hopLatency = Number(hop.latency_ms)
                                       const hopMissBad =
-                                        !Number.isNaN(hopMiss) && Math.abs(hopMiss) > 0.01
+                                        hopMiss != null && Math.abs(hopMiss) > 0.01
                                       const hopLatencyBad =
                                         !Number.isNaN(hopLatency) && hopLatency > 15000
                                       const hopId = hop.order_id
@@ -888,7 +1017,7 @@ export function Orders() {
                                               {hop.venue ?? hop.venue_id ?? 'Unknown'}
                                             </TableCell>
                                             <TableCell className="text-xs">
-                                              {renderExecution(hop, hopMissBad)}
+                                              {renderExecution(hop, hopMissBad, hopEstOut)}
                                             </TableCell>
                                             <TableCell className="text-xs text-foreground font-mono">
                                               {renderUnfilled(hop)}
@@ -901,7 +1030,7 @@ export function Orders() {
                                                   : 'text-foreground'
                                               )}
                                             >
-                                              {formatFractionToPercent(hop.miss_pct)}
+                                              {formatFractionToPercent(hopMissValue)}
                                             </TableCell>
                                             <TableCell
                                               className={cn(
@@ -1006,15 +1135,12 @@ export function Orders() {
                                                                 <TooltipTrigger asChild>
                                                                   <span>
                                                                     {formatIdSnippet(
-                                                                      match.tx_hash ||
-                                                                        match.external_order_id
+                                                                      getMatchTxLabel(match)
                                                                     )}
                                                                   </span>
                                                                 </TooltipTrigger>
                                                                 <TooltipContent className="text-xs">
-                                                                  {match.tx_hash ||
-                                                                    match.external_order_id ||
-                                                                    '—'}
+                                                                  {getMatchTxLabel(match) || '—'}
                                                                 </TooltipContent>
                                                               </Tooltip>
                                                             </TableCell>

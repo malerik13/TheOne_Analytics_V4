@@ -32,3 +32,16 @@ INFO:     127.0.0.1:65220 - "GET /api/v4/orders?start=2026-01-23T00%3A00%3A00.00
 INFO:     127.0.0.1:65252 - "GET /api/v4/orders?start=2026-01-23T00%3A00%3A00.000Z&end=2026-01-27T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
 INFO:     127.0.0.1:49226 - "GET /api/v4/orders/107447 HTTP/1.1" 200 OK
 INFO:     127.0.0.1:49326 - "GET /api/v4/orders/107447 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57711 - "GET /api/v4/pairs?period_a_start=2026-01-21T00%3A00%3A00.000Z&period_a_end=2026-01-24T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57709 - "GET /api/v4/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57711 - "GET /api/v4/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57721 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57709 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-21T00%3A00%3A00.000Z&end=2026-01-24T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57711 - "GET /api/v4/pairs/BNB-ETH/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57721 - "GET /api/v4/orders?pair_slug=BNB-ETH&start=2026-01-21T00%3A00%3A00.000Z&end=2026-01-24T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57711 - "GET /api/v4/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57735 - "GET /api/v4/orders?start=2026-01-23T00%3A00%3A00.000Z&end=2026-01-27T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57711 - "GET /api/v4/venues?period_start=2026-01-21T00%3A00%3A00.000Z&period_end=2026-01-24T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57741 - "GET /api/v4/orders?start=2026-01-23T00%3A00%3A00.000Z&end=2026-01-27T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57741 - "GET /api/v4/orders/107447 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57766 - "GET /api/v4/orders/107447 HTTP/1.1" 200 OK
