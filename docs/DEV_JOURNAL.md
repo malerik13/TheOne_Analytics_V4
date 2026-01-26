@@ -798,3 +798,9 @@ Goal: Rebuild OrderDetails page into clear sections (Intent/Quotes, Summary, Mat
 - Changes: Added normalizeOrderDetails, sectioned layout with Tabs + collapsible intent metadata, execution summary card, matches breakdown table, visual route block, timeline, and logs iframe placeholder; kept legacy behavior if details_v2 missing.
 - How to verify: Open /order/{id} for mono+multi-hop; sections render; logs tab placeholder shows when env missing; no runtime errors on legacy payloads.
 - Status: Implemented.
+
+## 2026-01-24 [Codex] Order Details UI: structured two-column layout + nested tabs
+Goal: Reshape OrderDetails into a clear two-column Details view with nested Matches/Timeline tabs while preserving existing behavior and fallbacks.
+- Changes: Introduced local section components, arranged Details content into a 2-column grid (Intent/Summary/KPIs left, Route/Execution Tree right), and moved Matches/Timeline into nested tabs; logs tab preserved.
+- How to verify: Open /order/{id} on mono+multi-hop; layout is 2-column on wide screens, single column on mobile; hop expansion works; Matches/Timeline tabs switch without errors.
+- Status: Implemented.
