@@ -4,6 +4,7 @@ import { addDays, format, subDays } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { FacetFilter } from '@/components/FacetFilter'
 import {
   Table,
   TableBody,
@@ -12,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 
@@ -33,6 +35,18 @@ const formatPercent = (value) => {
     return '—'
   }
   return `${Number(value).toFixed(3)}%`
+}
+
+const cryptoFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 6,
+})
+
+const formatCrypto = (value) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '—'
+  }
+  return cryptoFormatter.format(Number(value))
 }
 
 const defaultPeriod = () => {
@@ -68,6 +82,12 @@ export function LostDealsTab() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [offset, setOffset] = useState(0)
+  const [pairFilter, setPairFilter] = useState(() => {
+    const assetIn = searchParams.get('asset_in') || ''
+    const assetOut = searchParams.get('asset_out') || ''
+    return assetIn && assetOut ? `${assetIn}/${assetOut}` : ''
+  })
+  const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' })
   const limit = 200
 
   useEffect(() => {
@@ -77,6 +97,13 @@ export function LostDealsTab() {
         : initialPeriod
     )
   }, [initialPeriod])
+
+  useEffect(() => {
+    const assetIn = searchParams.get('asset_in') || ''
+    const assetOut = searchParams.get('asset_out') || ''
+    const nextPair = assetIn && assetOut ? `${assetIn}/${assetOut}` : ''
+    setPairFilter((prev) => (prev === nextPair ? prev : nextPair))
+  }, [searchParams])
 
   useEffect(() => {
     const nextParams = new URLSearchParams(searchParams)
@@ -89,18 +116,27 @@ export function LostDealsTab() {
 
   useEffect(() => {
     setOffset(0)
-  }, [period.start, period.end])
+  }, [period.start, period.end, pairFilter, sortConfig.key, sortConfig.direction])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
+      const selectedPair = pairFilter ? pairFilter.split('/') : []
+      const assetIn = selectedPair[0]
+      const assetOut = selectedPair[1]
       const params = new URLSearchParams({
         period_start: toStart(period.start).toISOString(),
         period_end: toEndExclusive(period.end).toISOString(),
         limit: String(limit),
         offset: String(offset),
+        sort_by: sortConfig.key,
+        sort_dir: sortConfig.direction,
       })
+      if (assetIn && assetOut) {
+        params.set('asset_in', assetIn)
+        params.set('asset_out', assetOut)
+      }
       const response = await fetch(`${API_BASE}/api/v4/lost-deals?${params.toString()}`)
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
@@ -112,13 +148,24 @@ export function LostDealsTab() {
     } finally {
       setLoading(false)
     }
-  }, [period.start, period.end, limit, offset])
+  }, [period.start, period.end, limit, offset, pairFilter, sortConfig.key, sortConfig.direction])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
   const deals = Array.isArray(data?.deals) ? data.deals : []
+  const pairOptions = useMemo(() => {
+    const optionsMap = new Map()
+    deals.forEach((deal) => {
+      if (!deal?.asset_in || !deal?.asset_out) return
+      const key = `${deal.asset_in}/${deal.asset_out}`
+      if (!optionsMap.has(key)) {
+        optionsMap.set(key, { value: key, label: key })
+      }
+    })
+    return Array.from(optionsMap.values()).sort((a, b) => a.label.localeCompare(b.label))
+  }, [deals])
   const pagination = data?.pagination || {}
   const totalItems = pagination.total_items ?? 0
   const hasNext = Boolean(pagination.has_next)
@@ -132,6 +179,35 @@ export function LostDealsTab() {
     if (hasNext) {
       setOffset((prev) => prev + limit)
     }
+  }
+
+  const handlePairChange = (value) => {
+    setPairFilter(value)
+    const nextParams = new URLSearchParams(searchParams)
+    if (value) {
+      const [assetIn, assetOut] = value.split('/')
+      nextParams.set('asset_in', assetIn)
+      nextParams.set('asset_out', assetOut)
+    } else {
+      nextParams.delete('asset_in')
+      nextParams.delete('asset_out')
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const sortIcon = (key) => {
+    if (sortConfig.key !== key) return ''
+    return sortConfig.direction === 'asc' ? '↑' : '↓'
+  }
+
+  const handleSort = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key !== key) {
+        return { key, direction: 'desc' }
+      }
+      if (prev.direction === 'desc') return { key, direction: 'asc' }
+      return { key, direction: 'desc' }
+    })
   }
 
   return (
@@ -201,6 +277,17 @@ export function LostDealsTab() {
             </Button>
           </div>
         </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap items-end gap-4">
+            <FacetFilter
+              label="Pair"
+              options={pairOptions}
+              value={pairFilter}
+              onChange={handlePairChange}
+              placeholder="All Pairs"
+            />
+          </div>
+        </CardContent>
         <CardContent>
           {error && (
             <div className="mb-4 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
@@ -216,20 +303,74 @@ export function LostDealsTab() {
               No lost deals found for this period.
             </div>
           ) : (
-            <Table className="table-auto">
-              <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-                <TableRow className="border-border/60">
-                  <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Time</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pair</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Winner</TableHead>
-                  <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Volume</TableHead>
-                  <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Fee (Current → Required)</TableHead>
-                  <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Gap %</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Status</TableHead>
-                </TableRow>
-              </TableHeader>
+            <TooltipProvider delayDuration={120}>
+              <Table className="table-auto">
+                <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
+                  <TableRow className="border-border/60">
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('time')}
+                        className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                      >
+                        <span>Time</span>
+                        <span className="text-[10px] text-muted-foreground">{sortIcon('time')}</span>
+                      </button>
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pair</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Winner</TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('volume')}
+                        className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                      >
+                        <span>Volume</span>
+                        <span className="text-[10px] text-muted-foreground">{sortIcon('volume')}</span>
+                      </button>
+                    </TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="cursor-help">Fee (Current → Required)</span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                          <div>Current Fee % = (original_fee / our_price) * 100</div>
+                          <div>Required Fee % = (required_fee / our_price) * 100</div>
+                          <div>required_fee = original_fee - gap_abs</div>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Our Estimate</TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Winner Fact</TableHead>
+                    <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => handleSort('gap')}
+                            className="inline-flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
+                          >
+                            <span>Gap %</span>
+                            <span className="text-[10px] text-muted-foreground">{sortIcon('gap')}</span>
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                          <div>gap_abs = winner_price - our_price</div>
+                          <div>gap_percent = (gap_abs / our_price) * 100</div>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
               <TableBody>
                 {deals.map((deal) => {
+                  const winnerFull = deal?.winner_id ?? '—'
+                  const winnerShort =
+                    winnerFull && winnerFull.length > 25
+                      ? `${winnerFull.slice(0, 25)}...`
+                      : winnerFull
                   const originalFee = Number(deal?.original_fee)
                   const requiredFee = Number(deal?.required_fee)
                   const ourPrice = Number(deal?.our_price)
@@ -254,13 +395,30 @@ export function LostDealsTab() {
                         {deal?.asset_in} / {deal?.asset_out}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {deal?.winner_id ?? '—'}
+                        {winnerFull && winnerFull !== '—' ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="cursor-help">{winnerShort}</span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                              {winnerFull}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          '—'
+                        )}
                       </TableCell>
                       <TableCell className="text-right text-sm text-foreground">
                         {formatCurrency(deal?.tx_volume_usd)}
                       </TableCell>
                       <TableCell className="text-right text-sm text-foreground">
                         {formatPercent(feePct)} → {formatPercent(requiredFeePct)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatCrypto(deal?.our_price)}
+                      </TableCell>
+                      <TableCell className="text-right text-sm text-foreground">
+                        {formatCrypto(deal?.winner_price)}
                       </TableCell>
                       <TableCell className="text-right text-sm text-foreground">
                         {formatPercent(deal?.gap_percent)}
@@ -281,7 +439,8 @@ export function LostDealsTab() {
                   )
                 })}
               </TableBody>
-            </Table>
+              </Table>
+            </TooltipProvider>
           )}
           <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
             <span>Page {page}</span>

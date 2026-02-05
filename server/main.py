@@ -266,9 +266,17 @@ def get_lost_deals_endpoint(
     offset: int = Query(0),
     asset_in: Optional[str] = Query(None),
     asset_out: Optional[str] = Query(None),
+    sort_by: str = Query("time"),
+    sort_dir: str = Query("desc"),
 ) -> Dict[str, Any]:
     limit = max(1, min(limit, 1000))
     offset = max(0, offset)
+    sort_by = sort_by.lower() if sort_by else "time"
+    sort_dir = sort_dir.lower() if sort_dir else "desc"
+    if sort_by not in {"time", "volume", "gap"}:
+        sort_by = "time"
+    if sort_dir not in {"asc", "desc"}:
+        sort_dir = "desc"
     data = get_lost_deals(
         period_start,
         period_end,
@@ -276,6 +284,8 @@ def get_lost_deals_endpoint(
         offset=offset,
         asset_in=asset_in,
         asset_out=asset_out,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
     )
     total_items = data.get("total", 0)
     total_pages = math.ceil(total_items / limit) if limit else 1

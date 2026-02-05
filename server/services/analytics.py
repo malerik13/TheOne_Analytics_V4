@@ -215,7 +215,7 @@ lost_deals AS (
 )
 """
 
-_SQL_LOST_DEALS_QUERY = _SQL_LOST_DEALS_BASE + """
+_SQL_LOST_DEALS_QUERY_BASE = _SQL_LOST_DEALS_BASE + """
 SELECT
     tx_hash,
     created_at,
@@ -231,9 +231,6 @@ SELECT
     required_fee,
     is_winnable
 FROM lost_deals
-ORDER BY created_at DESC
-LIMIT %(limit)s
-OFFSET %(offset)s;
 """
 
 _SQL_LOST_DEALS_COUNT = _SQL_LOST_DEALS_BASE + """
@@ -1377,11 +1374,24 @@ def get_lost_deals(
     offset: int,
     asset_in: Optional[str] = None,
     asset_out: Optional[str] = None,
+    sort_by: str = "time",
+    sort_dir: str = "desc",
 ) -> Dict[str, Any]:
     pools = get_pools()
     broker_pool = pools["broker_intents"]
     broker_conn = broker_pool.getconn()
     try:
+        sort_key = (sort_by or "time").lower()
+        sort_dir_key = (sort_dir or "desc").lower()
+        order_map = {
+            "time": "created_at",
+            "volume": "tx_volume_usd",
+            "gap": "gap_percent",
+        }
+        order_col = order_map.get(sort_key, "created_at")
+        order_dir = "ASC" if sort_dir_key == "asc" else "DESC"
+        order_clause = f"ORDER BY {order_col} {order_dir} NULLS LAST"
+
         params = {
             "start": start,
             "end": end,
@@ -1397,7 +1407,10 @@ def get_lost_deals(
             total = int(total_row.get("total") or 0)
 
         with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute(_SQL_LOST_DEALS_QUERY, params)
+            cursor.execute(
+                f"{_SQL_LOST_DEALS_QUERY_BASE}\n{order_clause}\nLIMIT %(limit)s\nOFFSET %(offset)s;",
+                params,
+            )
             deals = [dict(row) for row in cursor.fetchall()]
 
         return {"total": total, "deals": deals}

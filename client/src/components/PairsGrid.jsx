@@ -478,7 +478,7 @@ export function PairsGrid({
                       sortKey="sortFeeRoom"
                       onSort={onSort}
                       sortIcon={sortIcon}
-                      tooltip="Lost deals only: median gap (%) between winner amount_out and our last_success_quot_est_amount_out. Upper/Lower bounds are median original fee (%) vs required fee (%)."
+                      tooltip="Lost deals only. gap_abs = winner_price - our_price; gap_percent = (gap_abs / our_price) * 100. Upper/Lower show median original_fee% vs required_fee% (required_fee = original_fee - gap_abs)."
                     />
                   </TableHead>
                   <TableHead>

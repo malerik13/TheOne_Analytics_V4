@@ -1,133 +1,73 @@
 INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_V4']
 INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-INFO:     Started reloader process [26123] using StatReload
-INFO:     Started server process [26181]
-INFO:     Waiting for application startup.
-INFO:     Application startup complete.
+INFO:     Started reloader process [34573] using StatReload
+Process SpawnProcess-1:
 Traceback (most recent call last):
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1150, in get_pairs_metrics
-    cursor.execute(
-    ~~~~~~~~~~~~~~^
-        _SQL_FEE_ROOM_SUMMARY,
-        ^^^^^^^^^^^^^^^^^^^^^^
-    ...<6 lines>...
-        },
-        ^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/multiprocessing/process.py", line 313, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/_subprocess.py", line 80, in subprocess_started
+    target(sockets=sockets)
+    ~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/server.py", line 67, in run
+    return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/server.py", line 71, in serve
+    await self._serve(sockets)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/server.py", line 78, in _serve
+    config.load()
+    ~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/config.py", line 439, in load
+    self.loaded_app = import_from_string(self.app)
+                      ~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/importer.py", line 19, in import_from_string
+    module = importlib.import_module(module_str)
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 1026, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 15, in <module>
+    from server.services.analytics import (
+    ...<10 lines>...
     )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.errors.UndefinedFunction: function round(double precision, integer) does not exist
-LINE 60:     ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY gap_pe...
-             ^
-HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
-
-INFO:     127.0.0.1:52830 - "GET /api/v4/pairs?period_a_start=2026-02-02T00%3A00%3A00.000Z&period_a_end=2026-02-06T00%3A00%3A00.000Z HTTP/1.1" 500 Internal Server Error
-ERROR:    Exception in ASGI application
-Traceback (most recent call last):
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
-    result = await app(  # type: ignore[func-returns-value]
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        self.scope, self.receive, self.send
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
-    return await self.app(scope, receive, send)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
-    await super().__call__(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
-    await self.app(scope, receive, _send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
-    await self.simple_response(scope, receive, send, request_headers=headers)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
-    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
-    await route.handle(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
-    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
-    response = await f(request)
-               ^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
-    raw_response = await run_endpoint_function(
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<3 lines>...
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
-    return await run_in_threadpool(dependant.call, **values)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
-    return await anyio.to_thread.run_sync(func)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
-    return await get_async_backend().run_sync_in_worker_thread(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
-    return await future
-           ^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
-    result = context.run(func, *args)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 127, in get_pairs
-    period_a = get_pairs_metrics(period_a_start, period_a_end)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1150, in get_pairs_metrics
-    cursor.execute(
-    ~~~~~~~~~~~~~~^
-        _SQL_FEE_ROOM_SUMMARY,
-        ^^^^^^^^^^^^^^^^^^^^^^
-    ...<6 lines>...
-        },
-        ^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.errors.UndefinedFunction: function round(double precision, integer) does not exist
-LINE 60:     ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY gap_pe...
-             ^
-HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
-
-INFO:     127.0.0.1:52832 - "GET /api/v4/venues?period_start=2026-02-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52914 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52920 - "GET /api/v4/venues?period_start=2026-02-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1411
+    f\"{_SQL_LOST_DEALS_QUERY_BASE}\\n{order_clause}\\nLIMIT %(limit)s\\nOFFSET %(offset)s;\",\n+                params,\n+            )
+      ^
+SyntaxError: unexpected character after line continuation character
 WARNING:  StatReload detected changes in 'server/services/analytics.py'. Reloading...
-INFO:     Shutting down
-INFO:     Waiting for application shutdown.
-INFO:     Application shutdown complete.
-INFO:     Finished server process [26181]
-INFO:     Started server process [27525]
+INFO:     Started server process [34873]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:53367 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53432 - "GET /api/v4/pairs?period_a_start=2026-02-02T00%3A00%3A00.000Z&period_a_end=2026-02-06T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53581 - "GET /api/v4/venues?period_start=2026-01-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53580 - "GET /api/v4/pairs?period_a_start=2026-01-02T00%3A00%3A00.000Z&period_a_end=2026-02-06T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53983 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55082 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55115 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55583 - "GET /api/v4/venues?period_start=2026-01-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55596 - "GET /api/v4/venues?period_start=2026-01-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55585 - "GET /api/v4/pairs?period_a_start=2026-01-02T00%3A00%3A00.000Z&period_a_end=2026-02-06T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55694 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55701 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56043 - "GET /api/v4/venues?period_start=2025-12-02T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56049 - "GET /api/v4/venues?period_start=2025-12-01T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56047 - "GET /api/v4/pairs?period_a_start=2025-12-01T00%3A00%3A00.000Z&period_a_end=2026-02-06T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56087 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56089 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&asset_in=BNB&asset_out=ETH HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56093 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56114 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=gap&sort_dir=desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56123 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=gap&sort_dir=asc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56132 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=200&sort_by=gap&sort_dir=asc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56135 - "GET /api/v4/lost-deals?period_start=2026-02-03T00%3A00%3A00.000Z&period_end=2026-02-06T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=gap&sort_dir=asc HTTP/1.1" 200 OK

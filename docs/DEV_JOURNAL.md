@@ -842,3 +842,12 @@ Goal: Verify simulation endpoint and add the first Alpha Report UI page.
     - `client/src/App.jsx` + `client/src/components/DashboardLayout.jsx`: Added Lost Deals route + navigation tab.
 - **Notes**: Broker DB is read-only; views were not created. SQL logic runs via read-only queries.
 - **Status**: Implemented (needs server restart + UI build).
+
+## 2026-02-05 [Codex] [Lost Deals UI/UX Improvements]
+**Goal**: Add evidence columns, sorting, and pair filtering to Lost Deals tab.
+- **Changes**:
+    - `server/services/analytics.py`: Added safe server-side sorting for lost deals (time/volume/gap).
+    - `server/main.py`: Added `sort_by` and `sort_dir` params to `/api/v4/lost-deals`.
+    - `client/src/components/FacetFilter.jsx`: Added a lightweight FacetFilter component.
+    - `client/src/pages/analytics/LostDealsTab.jsx`: Added Our Estimate + Winner Fact columns, winner truncation with tooltip, pair filter, and sortable headers for Time/Volume/Gap.
+- **Status**: Implemented (needs server restart + UI refresh).
