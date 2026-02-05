@@ -423,6 +423,7 @@ export function OverviewPage({ showNetProfit = false }) {
         sortProfit,
         sortStatusDelta: displayWMeanDelta,
         sortRecFee: current.recommended_fee ?? null,
+        sortFeeRoom: current.fee_room_gap_percent ?? null,
         sortDomVenue: current.dominant_venue ?? 'UNKNOWN',
         sortVenueShare: current.dominant_venue_share ?? null,
       }

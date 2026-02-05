@@ -134,6 +134,11 @@ class PairMetrics(BaseModel):
     total_fees: Optional[Decimal] = None
     net_profit_usd: Optional[Decimal] = None
     recommended_fee: Optional[Decimal] = None
+    fee_room_gap_percent: Optional[Decimal] = None
+    fee_room_original_fee_percent: Optional[Decimal] = None
+    fee_room_required_fee_percent: Optional[Decimal] = None
+    fee_room_winnable_volume_usd: Optional[Decimal] = None
+    fee_room_total_lost_volume_usd: Optional[Decimal] = None
     is_anomaly: Optional[bool] = None
     anomaly_reasons: Optional[List[str]] = None
     dominant_venue: Optional[str] = None
@@ -197,6 +202,31 @@ class PairVenuesResponse(BaseModel):
     pair_key: Optional[str] = None
     venues: List[PairVenueMetrics]
     meta: Optional[Dict[str, Any]] = None
+
+
+class LostDealItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tx_hash: Optional[str] = None
+    created_at: Optional[datetime] = None
+    asset_in: Optional[str] = None
+    asset_out: Optional[str] = None
+    tx_volume_usd: Optional[Decimal] = None
+    winner_id: Optional[str] = None
+    winner_price: Optional[Decimal] = None
+    our_price: Optional[Decimal] = None
+    gap_abs: Optional[Decimal] = None
+    gap_percent: Optional[Decimal] = None
+    original_fee: Optional[Decimal] = None
+    required_fee: Optional[Decimal] = None
+    is_winnable: Optional[bool] = None
+
+
+class LostDealsResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    deals: List[LostDealItem]
+    pagination: PaginationMeta
 
 
 class PeriodWindow(BaseModel):

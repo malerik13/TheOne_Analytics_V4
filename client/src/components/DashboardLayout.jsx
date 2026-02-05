@@ -8,19 +8,25 @@ import { cn } from '@/lib/utils'
 const NAV_TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'orders', label: 'Orders' },
+  { value: 'lost-deals', label: 'Lost Deals' },
+  { value: 'reports', label: 'Alpha Report' },
   { value: 'settings', label: 'Settings' },
 ]
 
 const TAB_ROUTES = {
   overview: '/',
   orders: '/orders',
+  'lost-deals': '/lost-deals',
+  reports: '/reports/alpha',
   settings: '/settings',
 }
 
 const tabForPath = (pathname) => {
   if (pathname.startsWith('/settings')) return 'settings'
   if (pathname.startsWith('/orders')) return 'orders'
+  if (pathname.startsWith('/lost-deals')) return 'lost-deals'
   if (pathname.startsWith('/pair') || pathname.startsWith('/order')) return 'orders'
+  if (pathname.startsWith('/reports')) return 'reports'
   return 'overview'
 }
 

@@ -1,3 +1,4 @@
+import os
 from enum import IntEnum
 
 
@@ -81,3 +82,5 @@ class MotionType(IntEnum):
 ANOMALY_MISS_ABS_THRESHOLD = 0.01
 ANOMALY_LATENCY_MS_THRESHOLD = 15000
 ANOMALY_NEGATIVE_PROFIT_ENABLED = True
+
+OUR_SOLVER_ID = os.getenv("OUR_SOLVER_ID", "onedevsolver.near")

@@ -6,6 +6,8 @@ import { PairDetailsPage } from './pages/PairDetailsPage'
 import { OrderDetailsPage } from './pages/OrderDetailsPage'
 import { Orders } from './pages/Orders'
 import { Settings } from './pages/Settings'
+import { AlphaReportPage } from './pages/AlphaReportPage'
+import { LostDealsTab } from './pages/analytics/LostDealsTab'
 
 const SHOW_NET_PROFIT_KEY = 'theone.settings.showNetProfit'
 
@@ -29,6 +31,8 @@ function App() {
         <Routes>
           <Route path="/" element={<OverviewPage showNetProfit={showNetProfit} />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/lost-deals" element={<LostDealsTab />} />
+          <Route path="/reports/alpha" element={<AlphaReportPage />} />
           <Route
             path="/settings"
             element={

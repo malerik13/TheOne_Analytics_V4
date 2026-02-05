@@ -141,7 +141,7 @@ export function PairsGrid({
     : safePairs
   const netProfitVisible = Boolean(showNetProfit)
   const statusColumnCount = isCompareMode ? 1 : 0
-  const baseColumnCount = 11
+  const baseColumnCount = 12
   const columnCount = baseColumnCount + statusColumnCount - (netProfitVisible ? 0 : 1)
   const formatVenueOrderTypeCounts = (venue) => {
     const marketOrders = toCount(venue?.market_orders)
@@ -178,6 +178,13 @@ export function PairsGrid({
     const delta = current - base
     const sign = delta > 0 ? '+' : delta < 0 ? '-' : ''
     return `(${sign}${formatShare(Math.abs(delta))})`
+  }
+
+  const formatPercentValue = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return '—'
+    }
+    return `${Number(value).toFixed(3)}%`
   }
 
   const signedTone = (value) => {
@@ -268,7 +275,7 @@ export function PairsGrid({
     if (isCompareMode) {
       headers.push('P90 LATENCY Δ', 'VENUE SHARE Δ')
     }
-    headers.push('REC. FEE')
+    headers.push('FEE ROOM', 'REC. FEE')
     const rows = visiblePairs.map((pair) => {
       const current = pair?.current ?? pair?.period_a ?? {}
       const base = pair?.base ?? pair?.period_a ?? {}
@@ -302,6 +309,14 @@ export function PairsGrid({
         row.push(formatDeltaDisplay('p90_latency', base?.p90_latency, current?.p90_latency))
         row.push(formatShareDelta(base?.dominant_venue_share, current?.dominant_venue_share))
       }
+      const feeRoomUpper = current?.fee_room_original_fee_percent
+      const feeRoomLower = current?.fee_room_required_fee_percent
+      const feeRoomGap = current?.fee_room_gap_percent
+      let feeRoomLabel = formatPercentValue(feeRoomGap)
+      if (feeRoomUpper != null && feeRoomLower != null) {
+        feeRoomLabel = `${formatPercentValue(feeRoomUpper)} → ${formatPercentValue(feeRoomLower)}`
+      }
+      row.push(feeRoomLabel)
       row.push(formatPercent(pair?.recommended_fee))
       return row
     })
@@ -459,6 +474,15 @@ export function PairsGrid({
                   </TableHead>
                   <TableHead>
                     <SortableHeader
+                      label="Fee Room"
+                      sortKey="sortFeeRoom"
+                      onSort={onSort}
+                      sortIcon={sortIcon}
+                      tooltip="Lost deals only: median gap (%) between winner amount_out and our last_success_quot_est_amount_out. Upper/Lower bounds are median original fee (%) vs required fee (%)."
+                    />
+                  </TableHead>
+                  <TableHead>
+                    <SortableHeader
                       label="Rec. Fee"
                       sortKey="sortRecFee"
                       onSort={onSort}
@@ -527,6 +551,40 @@ export function PairsGrid({
                         : latencyNumber > 15000
                           ? 'text-destructive font-semibold'
                           : 'text-foreground'
+                    const feeRoomGap = current?.fee_room_gap_percent
+                    const feeRoomUpper = current?.fee_room_original_fee_percent
+                    const feeRoomLower = current?.fee_room_required_fee_percent
+                    const feeRoomWinnable = current?.fee_room_winnable_volume_usd
+                    const feeRoomLost = current?.fee_room_total_lost_volume_usd
+                    const feeRoomLostValue = Number(feeRoomLost)
+                    const hasLostDeals =
+                      Number.isFinite(feeRoomLostValue) && feeRoomLostValue > 0
+                    const feeRoomLowerNum = Number(feeRoomLower)
+                    const isFeeRoomWinnable =
+                      Number.isFinite(feeRoomLowerNum) && feeRoomLowerNum > 0
+                    const feeRoomTone = !hasLostDeals
+                      ? 'border-border/60 bg-muted/30 text-muted-foreground'
+                      : isFeeRoomWinnable
+                        ? 'border-success/40 bg-success/15 text-success'
+                        : 'border-destructive/40 bg-destructive/15 text-destructive'
+                    let feeRoomLabel = '—'
+                    if (!hasLostDeals) {
+                      feeRoomLabel = 'No Loss'
+                    } else if (feeRoomUpper != null && feeRoomLower != null) {
+                      feeRoomLabel = `${formatPercentValue(feeRoomUpper)} → ${formatPercentValue(feeRoomLower)}`
+                    } else if (feeRoomGap != null) {
+                      feeRoomLabel = `Room: ${formatPercentValue(feeRoomGap)}`
+                    }
+                    const feeRoomTooltip = !hasLostDeals
+                      ? 'No lost deals in selected period.'
+                      : `Gap: ${formatPercentValue(feeRoomGap)} • Current: ${formatPercentValue(
+                        feeRoomUpper
+                      )} • Target: ${formatPercentValue(
+                        feeRoomLower
+                      )} • Winnable: ${formatMetric(
+                        'volume_usd',
+                        feeRoomWinnable
+                      )}`
                     const isAnomaly = Boolean(pair?.is_anomaly)
                     const anomalyReasons = Array.isArray(pair?.anomaly_reasons)
                       ? pair.anomaly_reasons
@@ -718,6 +776,18 @@ export function PairsGrid({
                                 </span>
                               )}
                             </div>
+                          </TableCell>
+                          <TableCell>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge variant="outline" className={cn('px-3 py-1 text-xs', feeRoomTone)}>
+                                  {feeRoomLabel}
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs text-left text-xs leading-relaxed">
+                                {feeRoomTooltip}
+                              </TooltipContent>
+                            </Tooltip>
                           </TableCell>
                           <TableCell className="text-sm text-foreground">
                             {formatPercent(pair?.recommended_fee)}

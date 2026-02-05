@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -8,7 +9,9 @@ from server.constants import (
     ANOMALY_LATENCY_MS_THRESHOLD,
     ANOMALY_MISS_ABS_THRESHOLD,
     ANOMALY_NEGATIVE_PROFIT_ENABLED,
+    OUR_SOLVER_ID,
 )
+from server.routers import reports
 from server.services.analytics import (
     get_all_orders,
     get_order_detail,
@@ -17,6 +20,7 @@ from server.services.analytics import (
     get_pair_orders,
     get_pair_venues,
     get_pairs_metrics,
+    get_lost_deals,
     get_venues_compare,
     get_venues_summary,
 )
@@ -27,6 +31,7 @@ from server.schemas import (
     OrdersResponse,
     PairVenuesResponse,
     PairsResponse,
+    LostDealsResponse,
     VenuesCompareResponse,
     VenuesResponse,
 )
@@ -205,6 +210,20 @@ def get_pairs(
         "formula": "dominant_volume_usd / total_match_volume_usd",
         "note": "Compare delta uses baseline_contract (Period B - Period A).",
     }
+    fee_room_definition = {
+        "id": "fee_room_v1",
+        "solver_id": OUR_SOLVER_ID,
+        "scope": "Lost deals only: maker != solver_id (broker_intents.ni_tx_swap_stat).",
+        "our_price": "last_success_quot_est_amount_out",
+        "winner_price": "amount_out",
+        "gap_abs": "winner_price - our_price",
+        "gap_percent": "((winner_price - our_price) / our_price) * 100",
+        "original_fee": "hr_fee from quote_list_log entry with max hr_amount_out (success only).",
+        "required_fee": "original_fee - gap_abs",
+        "is_winnable": "required_fee > 0",
+        "units": "percent",
+        "rounding": "3 decimals",
+    }
     latency_definition = {
         "id": "latency_v0",
         "start": "the_one_core.orders.created_at",
@@ -234,6 +253,41 @@ def get_pairs(
             "latency_definition": latency_definition,
             "dominant_venue_definition": dominant_venue_definition,
             "dominant_venue_share_definition": dominant_venue_share_definition,
+            "fee_room_definition": fee_room_definition,
+        },
+    }
+
+
+@router_v4.get("/lost-deals", response_model=LostDealsResponse)
+def get_lost_deals_endpoint(
+    period_start: datetime = Query(...),
+    period_end: datetime = Query(...),
+    limit: int = Query(200),
+    offset: int = Query(0),
+    asset_in: Optional[str] = Query(None),
+    asset_out: Optional[str] = Query(None),
+) -> Dict[str, Any]:
+    limit = max(1, min(limit, 1000))
+    offset = max(0, offset)
+    data = get_lost_deals(
+        period_start,
+        period_end,
+        limit=limit,
+        offset=offset,
+        asset_in=asset_in,
+        asset_out=asset_out,
+    )
+    total_items = data.get("total", 0)
+    total_pages = math.ceil(total_items / limit) if limit else 1
+    page = (offset // limit) + 1
+    return {
+        "deals": data.get("deals", []),
+        "pagination": {
+            "page": page,
+            "page_size": limit,
+            "total_pages": total_pages,
+            "total_items": total_items,
+            "has_next": (offset + limit) < total_items,
         },
     }
 
@@ -456,6 +510,7 @@ def get_order(order_id: int) -> Dict[str, Any]:
 
 
 app.include_router(router_v4)
+app.include_router(reports.router, prefix="/api/v4/reports", tags=["Reports"])
 
 
 @app.get("/health")

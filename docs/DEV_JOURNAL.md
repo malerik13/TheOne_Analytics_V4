@@ -816,3 +816,29 @@ Goal: Ensure hop-level Est/Miss derive from the real order detail payload (inclu
 - Changes: Read quote_log_data from top-level or details_v2; added pair/side matching for quote route legs with index fallback.
 - How to verify: Expand order 107447; hop Est/Miss populate when legs est_out is null; no crashes when quote_log_data missing.
 - Status: Implemented.
+
+## 2026-02-04 [Codex] Alpha Report: simulation engine + draft reports router
+Goal: Add core execution simulation logic and a draft preview endpoint for Alpha Report comparisons.
+- Changes: Moved `server/schemas.py` into `server/schemas/__init__.py` to allow `server/schemas/simulation.py`; added `server/services/simulation.py` with Decimal-based VWAP walk + fee calc + comparison report; added `server/routers/reports.py` with POST `/api/v4/reports/simulate-preview`; wired router in `server/main.py`.
+- How to verify: POST `/api/v4/reports/simulate-preview` with mock payload to validate VWAP and fee behavior; import checks `from server.schemas import OrdersAllResponse` still pass.
+- Status: Implemented.
+
+## 2026-02-04 [Codex] Alpha Report: verification script + initial frontend page
+Goal: Verify simulation endpoint and add the first Alpha Report UI page.
+- Changes: Ran verify script against `/api/v4/reports/simulate-preview`; added `client/src/pages/AlphaReportPage.jsx` with mock book and winner card; added `/reports/alpha` route in `client/src/App.jsx`; added Alpha Report tab to `client/src/components/DashboardLayout.jsx`.
+- How to verify: Visit /reports/alpha, run simulation, confirm winner card renders and API call succeeds.
+- Status: Implemented.
+
+## 2026-02-05 [Codex] [Fee Room + Lost Deals v1]
+**Goal**: Add Fee Room to Pairs Grid and build Lost Deals tab using broker_intents `ni_tx_swap_stat` (read-only).
+- **Changes**:
+    - `server/constants.py`: Added `OUR_SOLVER_ID` (env override supported, default `onedevsolver.near`).
+    - `server/services/analytics.py`: Added SQL CTEs for lost deals + fee room summary (no DB writes). Merged fee-room aggregates into pair metrics. Added `get_lost_deals` API helper.
+    - `server/main.py`: Added `/api/v4/lost-deals` endpoint with pagination. Added `fee_room_definition` to pairs meta.
+    - `server/schemas/__init__.py`: Extended `PairMetrics` with fee-room fields. Added `LostDealItem` + `LostDealsResponse`.
+    - `client/src/components/PairsGrid.jsx`: Added Fee Room column with badge/tooltip + CSV export field.
+    - `client/src/pages/OverviewPage.jsx`: Added Fee Room sort key.
+    - `client/src/pages/analytics/LostDealsTab.jsx`: New Lost Deals table UI with date filter + pagination.
+    - `client/src/App.jsx` + `client/src/components/DashboardLayout.jsx`: Added Lost Deals route + navigation tab.
+- **Notes**: Broker DB is read-only; views were not created. SQL logic runs via read-only queries.
+- **Status**: Implemented (needs server restart + UI build).

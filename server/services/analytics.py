@@ -13,6 +13,7 @@ from server.constants import (
     OrderSide,
     OrderStatus,
     OrderType,
+    OUR_SOLVER_ID,
 )
 from server.database import get_pools
 
@@ -155,6 +156,111 @@ WHERE e.created_at >= %(start)s
   AND e.created_at < %(end)s
   AND e.status IN (5, 6)
   AND e.group_order_id IS NOT NULL;
+"""
+
+_SQL_LOST_DEALS_BASE = """
+WITH base AS (
+    SELECT
+        s.tx_hash,
+        s.created_at,
+        s.asset_in,
+        s.asset_out,
+        NULLIF(s.tx_volume_usd, '')::numeric AS tx_volume_usd,
+        s.maker AS winner_id,
+        NULLIF(s.amount_out, '')::numeric AS winner_price,
+        NULLIF(s.last_success_quot_est_amount_out, '')::numeric AS our_price,
+        s.quote_list_log
+    FROM public.ni_tx_swap_stat s
+    WHERE s.created_at >= %(start)s
+      AND s.created_at < %(end)s
+      AND s.maker IS NOT NULL
+      AND lower(s.maker) <> lower(%(our_solver_id)s)
+      AND (%(asset_in)s IS NULL OR s.asset_in = %(asset_in)s)
+      AND (%(asset_out)s IS NULL OR s.asset_out = %(asset_out)s)
+),
+fee_pick AS (
+    SELECT
+        b.*,
+        fee.original_fee
+    FROM base b
+    LEFT JOIN LATERAL (
+        SELECT
+            NULLIF(elem->>'hr_fee', '')::numeric AS original_fee
+        FROM jsonb_array_elements(b.quote_list_log) elem
+        WHERE COALESCE(elem->>'quote_response_error', '') = ''
+        ORDER BY NULLIF(elem->>'hr_amount_out', '')::numeric DESC NULLS LAST
+        LIMIT 1
+    ) fee ON TRUE
+),
+lost_deals AS (
+    SELECT
+        b.tx_hash,
+        b.created_at,
+        b.asset_in,
+        b.asset_out,
+        b.tx_volume_usd,
+        b.winner_id,
+        b.winner_price,
+        b.our_price,
+        (b.winner_price - b.our_price) AS gap_abs,
+        ROUND(((b.winner_price - b.our_price) / NULLIF(b.our_price, 0)) * 100.0, 3) AS gap_percent,
+        b.original_fee,
+        (b.original_fee - (b.winner_price - b.our_price)) AS required_fee,
+        COALESCE((b.original_fee - (b.winner_price - b.our_price)) > 0, FALSE) AS is_winnable,
+        (b.original_fee / NULLIF(b.our_price, 0)) * 100.0 AS original_fee_percent,
+        ((b.original_fee - (b.winner_price - b.our_price)) / NULLIF(b.our_price, 0)) * 100.0 AS required_fee_percent
+    FROM fee_pick b
+    WHERE b.winner_price IS NOT NULL
+      AND b.our_price IS NOT NULL
+)
+"""
+
+_SQL_LOST_DEALS_QUERY = _SQL_LOST_DEALS_BASE + """
+SELECT
+    tx_hash,
+    created_at,
+    asset_in,
+    asset_out,
+    tx_volume_usd,
+    winner_id,
+    winner_price,
+    our_price,
+    gap_abs,
+    gap_percent,
+    original_fee,
+    required_fee,
+    is_winnable
+FROM lost_deals
+ORDER BY created_at DESC
+LIMIT %(limit)s
+OFFSET %(offset)s;
+"""
+
+_SQL_LOST_DEALS_COUNT = _SQL_LOST_DEALS_BASE + """
+SELECT COUNT(*) AS total
+FROM lost_deals;
+"""
+
+_SQL_FEE_ROOM_SUMMARY = _SQL_LOST_DEALS_BASE + """
+SELECT
+    asset_in,
+    asset_out,
+    ROUND((percentile_cont(0.5) WITHIN GROUP (ORDER BY gap_percent))::numeric, 3) AS median_gap_percent,
+    ROUND(
+        (percentile_cont(0.5) WITHIN GROUP (ORDER BY original_fee_percent)
+        FILTER (WHERE original_fee_percent IS NOT NULL))::numeric,
+        3
+    ) AS median_original_fee_percent,
+    ROUND(
+        (percentile_cont(0.5) WITHIN GROUP (ORDER BY required_fee_percent)
+        FILTER (WHERE required_fee_percent IS NOT NULL))::numeric,
+        3
+    ) AS median_required_fee_percent,
+    SUM(CASE WHEN is_winnable THEN COALESCE(tx_volume_usd, 0) ELSE 0 END) AS winnable_volume_sum,
+    SUM(COALESCE(tx_volume_usd, 0)) AS total_lost_volume_sum
+FROM lost_deals
+WHERE gap_percent IS NOT NULL
+GROUP BY asset_in, asset_out;
 """
 
 _SQL_CORE_PAIR_STATS = f"""
@@ -1039,6 +1145,40 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 cursor.execute(_SQL_PAIR_GROUPS, {"start": start, "end": end})
                 pair_groups = cursor.fetchall()
 
+            fee_room_by_pair: Dict[tuple, Dict[str, Any]] = {}
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    _SQL_FEE_ROOM_SUMMARY,
+                    {
+                        "start": start,
+                        "end": end,
+                        "our_solver_id": OUR_SOLVER_ID,
+                        "asset_in": None,
+                        "asset_out": None,
+                    },
+                )
+                for row in cursor.fetchall():
+                    key = (row["asset_in"], row["asset_out"])
+                    fee_room_by_pair[key] = {
+                        "median_gap_percent": float(row["median_gap_percent"])
+                        if row["median_gap_percent"] is not None
+                        else None,
+                        "median_original_fee_percent": float(
+                            row["median_original_fee_percent"]
+                        )
+                        if row["median_original_fee_percent"] is not None
+                        else None,
+                        "median_required_fee_percent": float(
+                            row["median_required_fee_percent"]
+                        )
+                        if row["median_required_fee_percent"] is not None
+                        else None,
+                        "winnable_volume_sum": float(row["winnable_volume_sum"] or 0),
+                        "total_lost_volume_sum": float(
+                            row["total_lost_volume_sum"] or 0
+                        ),
+                    }
+
             pair_rows = [
                 row for row in pair_groups if row["group_order_id"] is not None
             ]
@@ -1126,6 +1266,16 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                         "dominant_venue_volume_usd": 0.0,
                     },
                 )
+                fee_room = fee_room_by_pair.get(
+                    key,
+                    {
+                        "median_gap_percent": None,
+                        "median_original_fee_percent": None,
+                        "median_required_fee_percent": None,
+                        "winnable_volume_sum": 0.0,
+                        "total_lost_volume_sum": 0.0,
+                    },
+                )
                 row["volume_usd"] = st["volume_usd"]
                 row["total_fees"] = st["total_fees"]
                 row["market_orders"] = st["market_orders"]
@@ -1136,6 +1286,17 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 row["total_match_volume_usd"] = venue_stats["total_match_volume_usd"]
                 row["dominant_venue_volume_usd"] = venue_stats[
                     "dominant_venue_volume_usd"
+                ]
+                row["fee_room_gap_percent"] = fee_room["median_gap_percent"]
+                row["fee_room_original_fee_percent"] = fee_room[
+                    "median_original_fee_percent"
+                ]
+                row["fee_room_required_fee_percent"] = fee_room[
+                    "median_required_fee_percent"
+                ]
+                row["fee_room_winnable_volume_usd"] = fee_room["winnable_volume_sum"]
+                row["fee_room_total_lost_volume_usd"] = fee_room[
+                    "total_lost_volume_sum"
                 ]
                 
                 # Net Profit Calculation
@@ -1184,6 +1345,64 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
     finally:
         broker_pool.putconn(broker_conn)
         core_pool.putconn(core_conn)
+
+
+def get_fee_room_summary(
+    start: datetime, end: datetime
+) -> List[Dict[str, Any]]:
+    pools = get_pools()
+    broker_pool = pools["broker_intents"]
+    broker_conn = broker_pool.getconn()
+    try:
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(
+                _SQL_FEE_ROOM_SUMMARY,
+                {
+                    "start": start,
+                    "end": end,
+                    "our_solver_id": OUR_SOLVER_ID,
+                    "asset_in": None,
+                    "asset_out": None,
+                },
+            )
+            return [dict(row) for row in cursor.fetchall()]
+    finally:
+        broker_pool.putconn(broker_conn)
+
+
+def get_lost_deals(
+    start: datetime,
+    end: datetime,
+    limit: int,
+    offset: int,
+    asset_in: Optional[str] = None,
+    asset_out: Optional[str] = None,
+) -> Dict[str, Any]:
+    pools = get_pools()
+    broker_pool = pools["broker_intents"]
+    broker_conn = broker_pool.getconn()
+    try:
+        params = {
+            "start": start,
+            "end": end,
+            "our_solver_id": OUR_SOLVER_ID,
+            "asset_in": asset_in,
+            "asset_out": asset_out,
+            "limit": limit,
+            "offset": offset,
+        }
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(_SQL_LOST_DEALS_COUNT, params)
+            total_row = cursor.fetchone() or {}
+            total = int(total_row.get("total") or 0)
+
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(_SQL_LOST_DEALS_QUERY, params)
+            deals = [dict(row) for row in cursor.fetchall()]
+
+        return {"total": total, "deals": deals}
+    finally:
+        broker_pool.putconn(broker_conn)
 
 
 def _percentile_cont(values: List[float], percentile: float) -> float | None:
