@@ -692,19 +692,23 @@ export function PairsGrid({
                       .filter((chain) => chain?.asset_in_chain || chain?.asset_out_chain)
                       .map((chain) => {
                         const key = `${chain.asset_in_chain ?? '—'}>${chain.asset_out_chain ?? '—'}`
+                        const count = Number(chain?.count ?? 0)
                         return {
                           key,
                           label: `${chain.asset_in_chain ?? '—'} → ${chain.asset_out_chain ?? '—'}`,
                           asset_in_chain: chain.asset_in_chain,
                           asset_out_chain: chain.asset_out_chain,
+                          hasData: chain?.has_data === true,
+                          count: Number.isFinite(count) ? count : 0,
                         }
                       })
+                    const activeChainOptions = chainOptions.filter((chain) => chain.hasData)
+                    const inactiveChainOptions = chainOptions.filter((chain) => !chain.hasData)
+                    const firstPreferredChain = activeChainOptions[0] || chainOptions[0] || null
                     const selectedChainKey =
-                      deepDiveSelections[pairKey] ||
-                      (chainOptions.length ? chainOptions[0].key : null)
-                    const selectedChain = chainOptions.find(
-                      (chain) => chain.key === selectedChainKey
-                    )
+                      deepDiveSelections[pairKey] || firstPreferredChain?.key || null
+                    const selectedChain =
+                      chainOptions.find((chain) => chain.key === selectedChainKey) || null
                     const deepDiveCacheKey =
                       pairKey && selectedChainKey && venuesPeriodStart && venuesPeriodEnd
                         ? `${pairKey}:${selectedChainKey}:${venuesPeriodStart}:${venuesPeriodEnd}`
@@ -722,8 +726,13 @@ export function PairsGrid({
                       if (willExpand && cacheKey && !venuesCache[cacheKey]) {
                         fetchVenues(pairKey, cacheKey)
                       }
-                      if (willExpand && deepDiveCacheKey && !deepDiveCache[deepDiveCacheKey]) {
-                        fetchDeepDive(pair, selectedChain, deepDiveCacheKey)
+                      const loadChain = selectedChain
+                      const loadCacheKey =
+                        pairKey && loadChain?.key && venuesPeriodStart && venuesPeriodEnd
+                          ? `${pairKey}:${loadChain.key}:${venuesPeriodStart}:${venuesPeriodEnd}`
+                          : null
+                      if (willExpand && loadChain && loadCacheKey && !deepDiveCache[loadCacheKey]) {
+                        fetchDeepDive(pair, loadChain, loadCacheKey)
                       }
                     }
                     const handleChainChange = (event) => {
@@ -1140,11 +1149,24 @@ export function PairsGrid({
                                         onChange={handleChainChange}
                                         className="h-8 rounded-md border border-border/60 bg-background px-2 text-xs text-foreground"
                                       >
-                                        {chainOptions.map((chain) => (
-                                          <option key={chain.key} value={chain.key}>
-                                            {chain.label}
-                                          </option>
-                                        ))}
+                                        {activeChainOptions.length > 0 && (
+                                          <optgroup label="Active Networks">
+                                            {activeChainOptions.map((chain) => (
+                                              <option key={chain.key} value={chain.key}>
+                                                {chain.label} ({formatNumber(chain.count)})
+                                              </option>
+                                            ))}
+                                          </optgroup>
+                                        )}
+                                        {inactiveChainOptions.length > 0 && (
+                                          <optgroup label="Inactive Networks">
+                                            {inactiveChainOptions.map((chain) => (
+                                              <option key={chain.key} value={chain.key}>
+                                                {chain.label} ({formatNumber(chain.count)})
+                                              </option>
+                                            ))}
+                                          </optgroup>
+                                        )}
                                       </select>
                                     ) : (
                                       <span className="text-xs text-muted-foreground">
@@ -1183,13 +1205,22 @@ export function PairsGrid({
                                               <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                                                 Count
                                               </TableHead>
-                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                              <TableHead
+                                                title="SUM(Gap% * Vol) / SUM(Vol). Shows the average price loss weighted by money."
+                                                className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                                              >
                                                 Weighted Gap
                                               </TableHead>
-                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                              <TableHead
+                                                title="The 90th percentile of execution slippage (Estimate - Fact) on WON deals only. If N/A, we haven't won enough deals on this route to calculate risk."
+                                                className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                                              >
                                                 Risk P90
                                               </TableHead>
-                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                              <TableHead
+                                                title="Total volume where (Original Fee - Gap) > 0.1%. Deals we could have won profitably."
+                                                className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                                              >
                                                 Winnable Vol
                                               </TableHead>
                                               <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">

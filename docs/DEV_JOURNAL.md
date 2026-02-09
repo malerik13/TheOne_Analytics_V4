@@ -862,3 +862,20 @@ Goal: Verify simulation endpoint and add the first Alpha Report UI page.
     - `client/src/pages/analytics/LostDealsTab.jsx`: Added Summary Cards, anomaly mode toggle, chain display in Pair column, and mode-aware fetch.
     - `client/src/components/PairsGrid.jsx`: Added deep-dive section in expanded rows with chain selector and unsafe highlighting.
 - **Status**: Implemented; not smoke-tested.
+
+## 2026-02-09 [Codex] [Venues Data Integrity + Deep Dive UX Defaults]
+**Goal**: Fix critical venues miss-metric integrity issues and align Lost Deals Deep Dive UX with explicit active/inactive network behavior and formula transparency.
+- **Backend**:
+    - `server/services/analytics.py`: Fixed venue estimate/exec matching for multi-hop by anchoring to final output token (`Order.To == asset_out`).
+    - `server/services/analytics.py`: Added outlier guard to exclude venue miss samples with `ABS(miss_percent) > 50.0` from aggregate metrics.
+    - `server/services/analytics.py`: Extended chain-pair payload aggregation with per-network `count` and `has_data`.
+    - `server/schemas/__init__.py`: Updated `PairMetrics.chain_pairs` typing to support enriched objects (`count`, `has_data`).
+- **Frontend**:
+    - `client/src/pages/OverviewPage.jsx`: Updated global defaults: Period A `[Today-2, Today]`, Period B `[Today-5, Today-3]`.
+    - `client/src/components/PairsGrid.jsx`: Split Deep Dive network selector into **Active Networks** and **Inactive Networks** using backend `has_data`; auto-select first Active network when available.
+    - `client/src/components/PairsGrid.jsx`: Added formula tooltips for Deep Dive headers (Weighted Gap, Risk P90, Winnable Vol).
+- **Business Rules Captured**:
+    - Outlier Filter: `ABS(miss_percent) > 50.0` is excluded from venue aggregates.
+    - Unit Matching Rule: `Order.To_Token == Transaction.Asset_Out`.
+    - UX Defaults: rolling 3-day Period A and active-first network selection.
+- **Status**: Implemented and build-validated.

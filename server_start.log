@@ -1,267 +1,76 @@
 INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_V4']
 INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-INFO:     Started reloader process [7547] using StatReload
-INFO:     Started server process [7621]
+INFO:     Started reloader process [30595] using StatReload
+INFO:     Started server process [30650]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:55248 - "GET /api/v4/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55250 - "GET /api/v4/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55246 - "GET /api/v4/pairs?period_a_start=2026-02-04T00%3A00%3A00.000Z&period_a_end=2026-02-07T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55265 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55254 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-07T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55276 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55280 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55254 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55291 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ETH&asset_in_chain=ETH&asset_out_chain=OPTIMISM&group_by=bucket HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55290 - "GET /api/v4/pairs/USDC-%3EETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55301 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55302 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55301 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55305 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55310 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55310 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55313 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55321 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ETH&asset_in_chain=ETH&asset_out_chain=OPTIMISM&group_by=bucket HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55319 - "GET /api/v4/pairs/USDC-%3EETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55325 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55326 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55330 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55325 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55939 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55940 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55944 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55940 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55958 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55964 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55957 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55964 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55975 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55976 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55981 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:56147 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-Traceback (most recent call last):
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 2842, in get_all_orders
-    cursor.execute(_SQL_ORDER_IDS_COUNT, count_params)
-    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.OperationalError: server closed the connection unexpectedly
-	This probably means the server terminated abnormally
-	before or while processing the request.
-
-INFO:     127.0.0.1:60669 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 500 Internal Server Error
-ERROR:    Exception in ASGI application
-Traceback (most recent call last):
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
-    result = await app(  # type: ignore[func-returns-value]
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        self.scope, self.receive, self.send
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
-    return await self.app(scope, receive, send)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
-    await super().__call__(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
-    await self.app(scope, receive, _send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
-    await self.simple_response(scope, receive, send, request_headers=headers)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
-    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
-    await route.handle(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
-    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
-    response = await f(request)
-               ^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
-    raw_response = await run_endpoint_function(
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<3 lines>...
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
-    return await run_in_threadpool(dependant.call, **values)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
-    return await anyio.to_thread.run_sync(func)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
-    return await get_async_backend().run_sync_in_worker_thread(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
-    return await future
-           ^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
-    result = context.run(func, *args)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 501, in get_orders
-    return get_all_orders(
-        start=start,
-    ...<8 lines>...
-        max_latency=max_latency,
-    )
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 2842, in get_all_orders
-    cursor.execute(_SQL_ORDER_IDS_COUNT, count_params)
-    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.OperationalError: server closed the connection unexpectedly
-	This probably means the server terminated abnormally
-	before or while processing the request.
-
-Traceback (most recent call last):
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1749, in get_pair_venues
-    cursor.execute(
-    ~~~~~~~~~~~~~~^
-        """
-        ^^^
-    ...<16 lines>...
-        {"group_ids": list(group_ids)},
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.OperationalError: server closed the connection unexpectedly
-	This probably means the server terminated abnormally
-	before or while processing the request.
-
-INFO:     127.0.0.1:60670 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 500 Internal Server Error
-ERROR:    Exception in ASGI application
-Traceback (most recent call last):
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/protocols/http/h11_impl.py", line 410, in run_asgi
-    result = await app(  # type: ignore[func-returns-value]
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        self.scope, self.receive, self.send
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 60, in __call__
-    return await self.app(scope, receive, send)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/applications.py", line 1135, in __call__
-    await super().__call__(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/applications.py", line 107, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
-    await self.app(scope, receive, _send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 93, in __call__
-    await self.simple_response(scope, receive, send, request_headers=headers)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/cors.py", line 144, in simple_response
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
-    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 716, in __call__
-    await self.middleware_stack(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 736, in app
-    await route.handle(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/routing.py", line 290, in handle
-    await self.app(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 115, in app
-    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
-    raise exc
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
-    await app(scope, receive, sender)
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 101, in app
-    response = await f(request)
-               ^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 355, in app
-    raw_response = await run_endpoint_function(
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<3 lines>...
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/fastapi/routing.py", line 245, in run_endpoint_function
-    return await run_in_threadpool(dependant.call, **values)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/starlette/concurrency.py", line 32, in run_in_threadpool
-    return await anyio.to_thread.run_sync(func)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/to_thread.py", line 61, in run_sync
-    return await get_async_backend().run_sync_in_worker_thread(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2525, in run_sync_in_worker_thread
-    return await future
-           ^^^^^^^^^^^^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 986, in run
-    result = context.run(func, *args)
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/main.py", line 400, in get_pair_venue_breakdown
-    venues, meta = get_pair_venues(
-                   ~~~~~~~~~~~~~~~^
-        asset_in, asset_out, period_start, period_end, debug, limit
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/yaroslavqa/Documents/TheOne_Analytics_V4/server/services/analytics.py", line 1749, in get_pair_venues
-    cursor.execute(
-    ~~~~~~~~~~~~~~^
-        """
-        ^^^
-    ...<16 lines>...
-        {"group_ids": list(group_ids)},
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/psycopg2/extras.py", line 236, in execute
-    return super().execute(query, vars)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-psycopg2.OperationalError: server closed the connection unexpectedly
-	This probably means the server terminated abnormally
-	before or while processing the request.
-
-INFO:     127.0.0.1:60678 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60685 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60678 - "GET /api/v4/orders?pair_slug=USDC-ETH&start=2026-02-07T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
-INFO:     127.0.0.1:60685 - "GET /api/v4/pairs/USDC-ETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61533 - "GET /api/v4/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61540 - "GET /api/v4/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61535 - "GET /api/v4/pairs?period_a_start=2026-02-04T00%3A00%3A00.000Z&period_a_end=2026-02-07T00%3A00%3A00.000Z HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61547 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ZEC&asset_in_chain=ARBITRUM&asset_out_chain=ZEC&group_by=bucket HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61546 - "GET /api/v4/pairs/USDC-%3EZEC/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61566 - "GET /api/v4/pairs/USDC-%3EETH/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61567 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ETH&asset_in_chain=ETH&asset_out_chain=OPTIMISM&group_by=bucket HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61623 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&asset_in=USDT&asset_out=ETH&asset_in_chain=NEAR&asset_out_chain=ARBITRUM&group_by=bucket HTTP/1.1" 200 OK
-INFO:     127.0.0.1:61622 - "GET /api/v4/pairs/USDT-%3EETH/venues?period_start=2026-02-04T00%3A00%3A00.000Z&period_end=2026-02-07T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64673 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64709 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64719 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64711 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64723 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ETH&asset_in_chain=ARBITRUM&asset_out_chain=ARBITRUM&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64722 - "GET /api/v4/pairs/USDC-%3EETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64730 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=ETH&asset_in_chain=ETH&asset_out_chain=ETH&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64740 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=ZEC&asset_out=SOL&asset_in_chain=ZEC&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64739 - "GET /api/v4/pairs/ZEC-%3ESOL/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64764 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=SOL&asset_in_chain=ARBITRUM&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64763 - "GET /api/v4/pairs/USDC-%3ESOL/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64772 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=ETH&asset_out=USDC&asset_in_chain=ARBITRUM&asset_out_chain=ARBITRUM&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64771 - "GET /api/v4/pairs/ETH-%3EUSDC/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64785 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=ETH&asset_out=USDC&asset_in_chain=ETH&asset_out_chain=ETH&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64856 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64856 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64858 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64872 - "GET /api/v4/venues?period_start=2026-02-08T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64883 - "GET /api/v4/venues?period_start=2026-02-08T00%3A00%3A00.000Z&period_end=2026-02-09T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64881 - "GET /api/v4/pairs?period_a_start=2026-02-08T00%3A00%3A00.000Z&period_a_end=2026-02-09T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65328 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65328 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65330 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65352 - "GET /api/v4/orders?start=2026-02-06T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65500 - "GET /api/v4/orders?start=2026-02-06T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49182 - "GET /api/v4/orders/113008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49189 - "GET /api/v4/orders/113008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49220 - "GET /api/v4/orders?pair_slug=ETH-USDT&start=2026-02-06T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49221 - "GET /api/v4/pairs/ETH-USDT/venues?period_start=2026-02-06T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49233 - "GET /api/v4/orders?pair_slug=ETH-USDT&start=2026-02-06T00%3A00%3A00.000Z&end=2026-02-10T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49220 - "GET /api/v4/pairs/ETH-USDT/venues?period_start=2026-02-06T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49260 - "GET /api/v4/orders/113008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49271 - "GET /api/v4/orders/113008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49324 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=BNB&asset_out=ETH&asset_in_chain=BSC&asset_out_chain=ARBITRUM&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49323 - "GET /api/v4/pairs/BNB-%3EETH/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49424 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=BNB&asset_out=ETH&asset_in_chain=BSC&asset_out_chain=ETH&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49428 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=BNB&asset_out=ETH&asset_in_chain=BSC&asset_out_chain=BASE&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49439 - "GET /api/v4/venues?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49437 - "GET /api/v4/pairs?period_a_start=2026-01-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49523 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49523 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49522 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49534 - "GET /api/v4/venues?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49530 - "GET /api/v4/pairs?period_a_start=2026-01-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49558 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=BNB&asset_out=SOL&asset_in_chain=BSC&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49557 - "GET /api/v4/pairs/BNB-%3ESOL/venues?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49569 - "GET /api/v4/pairs/USDT-%3ESOL/venues?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49570 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDT&asset_out=SOL&asset_in_chain=ARBITRUM&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49578 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDT&asset_out=SOL&asset_in_chain=ETH&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49592 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49591 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49612 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=SOL&asset_in_chain=ARBITRUM&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49611 - "GET /api/v4/pairs/USDC-%3ESOL/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49619 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=SOL&asset_in_chain=ETH&asset_out_chain=SOL&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49624 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=USDT&asset_in_chain=ARBITRUM&asset_out_chain=APTOS&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49623 - "GET /api/v4/pairs/USDC-%3EUSDT/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49638 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=USDT&asset_in_chain=ARBITRUM&asset_out_chain=BSC&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49703 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49710 - "GET /api/v4/venues?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49701 - "GET /api/v4/pairs?period_a_start=2026-02-07T00%3A00%3A00.000Z&period_a_end=2026-02-10T00%3A00%3A00.000Z HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49706 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49701 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49701 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=volume&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49744 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=volume&sort_dir=desc&mode=standard&asset_in=USDT&asset_out=SOL HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49744 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=volume&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49803 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=volume&sort_dir=desc&mode=standard&asset_in=USDC&asset_out=USDT HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49834 - "GET /api/v4/analytics/lost-deals/deep-dive?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&asset_in=USDC&asset_out=USDT&asset_in_chain=ARBITRUM&asset_out_chain=APTOS&group_by=bucket HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49833 - "GET /api/v4/pairs/USDC-%3EUSDT/venues?period_start=2026-01-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49874 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49884 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK

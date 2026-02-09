@@ -61,6 +61,10 @@ Strict rule:
 - If no won samples exist for the exact network key, `Risk P90 = NULL` (shown as `N/A` / `—`).
 - **No fallback** to generic pair-level risk.
 
+### Venues Data Cleaning Rules
+- **Outlier Filter**: Any venue execution with `ABS(miss_percent) > 50.0` (5000%) is automatically excluded from aggregate stats to prevent skewing.
+- **Unit Mismatch Fix**: Execution matching logic strictly enforces `Order.To_Token == Transaction.Asset_Out` to handle multi-hop swaps correctly.
+
 ### Winnable Status
 - ✅ **Safe**: `Weighted Gap > Risk P90` **and** `Potential Yield > 0.1%`
 - ⚠️ **Unsafe**: `Weighted Gap < Risk P90`
@@ -78,3 +82,6 @@ Strict rule:
 ### UI Behavior Contract
 - **Loading** state is explicit (`Loading deep dive...`).
 - **No data** for risk remains explicit (`N/A` / `—`) and is not interpreted as zero.
+- **Date Defaults**: Global Period A defaults to `[Today-2, Today]` (rolling 3-day window); Period B defaults to `[Today-5, Today-3]`.
+- **Network Selector**: Deep Dive networks are grouped into **Active** (`has_data=true`) and **Inactive** (`has_data=false`), and the first Active network is auto-selected when available.
+- **Tooltips**: Deep Dive table headers expose formulas in UI tooltips (Weighted Gap, Risk P90, Winnable Vol).

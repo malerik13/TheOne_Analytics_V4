@@ -71,10 +71,10 @@ const readDateParam = (params, key, fallback) => {
 
 const defaultPeriods = () => {
   const today = new Date()
-  const periodBEnd = format(today, 'yyyy-MM-dd')
-  const periodBStart = format(subDays(today, 2), 'yyyy-MM-dd')
-  const periodAEnd = format(subDays(today, 3), 'yyyy-MM-dd')
-  const periodAStart = format(subDays(today, 5), 'yyyy-MM-dd')
+  const periodAEnd = format(today, 'yyyy-MM-dd')
+  const periodAStart = format(subDays(today, 2), 'yyyy-MM-dd')
+  const periodBEnd = format(subDays(today, 3), 'yyyy-MM-dd')
+  const periodBStart = format(subDays(today, 5), 'yyyy-MM-dd')
   return {
     periodA: { start: periodAStart, end: periodAEnd },
     periodB: { start: periodBStart, end: periodBEnd },

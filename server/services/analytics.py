@@ -31,6 +31,7 @@ VENUE_MAP = {
 }
 
 MAX_ORDER_IDS = 5000
+MAX_ABS_VENUE_MISS = 50.0
 
 ORDER_VENUE_MAP = {
     5: "Binance",
@@ -159,17 +160,59 @@ WHERE e.created_at >= %(start)s
 """
 
 _SQL_PAIR_CHAINS = """
+WITH pair_map AS (
+    SELECT DISTINCT
+        pm.asset_in,
+        pm.asset_out
+    FROM unnest(
+        %(asset_ins)s::text[],
+        %(asset_outs)s::text[]
+    ) AS pm(asset_in, asset_out)
+),
+all_chain_pairs AS (
+    SELECT
+        s.asset_in,
+        s.asset_out,
+        s.asset_in_chain,
+        s.asset_out_chain
+    FROM public.ni_tx_swap_stat s
+    JOIN pair_map pm
+      ON pm.asset_in = s.asset_in
+     AND pm.asset_out = s.asset_out
+    WHERE s.asset_in IS NOT NULL
+      AND s.asset_out IS NOT NULL
+    GROUP BY s.asset_in, s.asset_out, s.asset_in_chain, s.asset_out_chain
+),
+period_counts AS (
+    SELECT
+        s.asset_in,
+        s.asset_out,
+        s.asset_in_chain,
+        s.asset_out_chain,
+        COUNT(*)::bigint AS chain_count
+    FROM public.ni_tx_swap_stat s
+    JOIN pair_map pm
+      ON pm.asset_in = s.asset_in
+     AND pm.asset_out = s.asset_out
+    WHERE s.created_at >= %(start)s
+      AND s.created_at < %(end)s
+      AND s.asset_in IS NOT NULL
+      AND s.asset_out IS NOT NULL
+    GROUP BY s.asset_in, s.asset_out, s.asset_in_chain, s.asset_out_chain
+)
 SELECT
-    s.asset_in,
-    s.asset_out,
-    s.asset_in_chain,
-    s.asset_out_chain
-FROM public.ni_tx_swap_stat s
-WHERE s.created_at >= %(start)s
-  AND s.created_at < %(end)s
-  AND s.asset_in IS NOT NULL
-  AND s.asset_out IS NOT NULL
-GROUP BY s.asset_in, s.asset_out, s.asset_in_chain, s.asset_out_chain;
+    ac.asset_in,
+    ac.asset_out,
+    ac.asset_in_chain,
+    ac.asset_out_chain,
+    COALESCE(pc.chain_count, 0) AS chain_count
+FROM all_chain_pairs ac
+LEFT JOIN period_counts pc
+  ON pc.asset_in = ac.asset_in
+ AND pc.asset_out = ac.asset_out
+ AND pc.asset_in_chain IS NOT DISTINCT FROM ac.asset_in_chain
+ AND pc.asset_out_chain IS NOT DISTINCT FROM ac.asset_out_chain
+ORDER BY ac.asset_in, ac.asset_out, ac.asset_in_chain, ac.asset_out_chain;
 """
 
 _SQL_LOST_DEALS_BASE = """
@@ -1112,6 +1155,7 @@ _SQL_PAIR_VENUE_ESTIMATES = """
 WITH base AS (
     SELECT DISTINCT ON (e.group_order_id)
         e.group_order_id::bigint AS group_order_id,
+        e.asset_out,
         e.orders_data,
         e.quote_log_data,
         e.created_at
@@ -1124,7 +1168,6 @@ WITH base AS (
 legs AS (
     SELECT
         b.group_order_id,
-        od.ord - 1 AS leg_index,
         CASE
             WHEN (od.elem->>'ID') ~ '^[0-9]+$' THEN (od.elem->>'ID')::bigint
             ELSE NULL
@@ -1140,23 +1183,23 @@ legs AS (
     FROM base b
     JOIN LATERAL jsonb_array_elements(COALESCE(b.orders_data, '[]'::jsonb))
         WITH ORDINALITY AS od(elem, ord) ON TRUE
+    WHERE upper(COALESCE(od.elem->>'To', '')) = upper(COALESCE(b.asset_out, ''))
 ),
 routes AS (
     SELECT
         b.group_order_id,
-        rt.ord - 1 AS leg_index,
         rt.elem AS route_elem
     FROM base b
     JOIN LATERAL jsonb_array_elements(
         COALESCE(b.quote_log_data #> '{estimate_res,route}', '[]'::jsonb)
     ) WITH ORDINALITY AS rt(elem, ord) ON TRUE
+    WHERE upper(COALESCE(rt.elem->>'dest_token_symbol', '')) = upper(COALESCE(b.asset_out, ''))
 ),
 joined AS (
     SELECT l.hop_id, l.from_id, l.to_id, r.route_elem
     FROM legs l
     JOIN routes r
       ON r.group_order_id = l.group_order_id
-     AND r.leg_index = l.leg_index
     WHERE l.hop_id IS NOT NULL
 )
 SELECT
@@ -1290,17 +1333,38 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 cursor.execute(_SQL_PAIR_GROUPS, {"start": start, "end": end})
                 pair_groups = cursor.fetchall()
 
-            chain_pairs_by_pair: Dict[tuple, List[Dict[str, str]]] = {}
-            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                cursor.execute(_SQL_PAIR_CHAINS, {"start": start, "end": end})
-                for row in cursor.fetchall():
-                    key = (row["asset_in"], row["asset_out"])
-                    chain_pairs_by_pair.setdefault(key, []).append(
+            chain_pairs_by_pair: Dict[tuple, List[Dict[str, Any]]] = {}
+            metric_pairs = sorted(
+                {
+                    (row["asset_in"], row["asset_out"])
+                    for row in metrics_rows
+                    if row.get("asset_in") and row.get("asset_out")
+                }
+            )
+            if metric_pairs:
+                metric_asset_ins = [pair[0] for pair in metric_pairs]
+                metric_asset_outs = [pair[1] for pair in metric_pairs]
+                with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                    cursor.execute(
+                        _SQL_PAIR_CHAINS,
                         {
-                            "asset_in_chain": row.get("asset_in_chain"),
-                            "asset_out_chain": row.get("asset_out_chain"),
-                        }
+                            "start": start,
+                            "end": end,
+                            "asset_ins": metric_asset_ins,
+                            "asset_outs": metric_asset_outs,
+                        },
                     )
+                    for row in cursor.fetchall():
+                        key = (row["asset_in"], row["asset_out"])
+                        count = int(row.get("chain_count") or 0)
+                        chain_pairs_by_pair.setdefault(key, []).append(
+                            {
+                                "asset_in_chain": row.get("asset_in_chain"),
+                                "asset_out_chain": row.get("asset_out_chain"),
+                                "count": count,
+                                "has_data": count > 0,
+                            }
+                        )
 
             fee_room_by_pair: Dict[tuple, Dict[str, Any]] = {}
             with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -2055,79 +2119,82 @@ def get_pair_venues(
                                         reason = "invalid_target"
                                     else:
                                         miss_pct = (target_out - actual_out) / target_out
-                                        venue_miss_values.setdefault(venue_name, []).append(miss_pct)
-                                        venue_miss_total_count[venue_name] = (
-                                            venue_miss_total_count.get(venue_name, 0) + 1
-                                        )
-                                        if (target_out - actual_out) > 0:
-                                            venue_miss_neg_count[venue_name] = (
-                                                venue_miss_neg_count.get(venue_name, 0) + 1
+                                        if abs(miss_pct) > MAX_ABS_VENUE_MISS:
+                                            reason = "outlier"
+                                        else:
+                                            venue_miss_values.setdefault(venue_name, []).append(miss_pct)
+                                            venue_miss_total_count[venue_name] = (
+                                                venue_miss_total_count.get(venue_name, 0) + 1
                                             )
-                                        weight = match_usd
-                                        network_fee_usd = row.get("network_fee_usd")
-                                        if network_fee_usd is not None:
-                                            try:
-                                                weight = max(match_usd - float(network_fee_usd), 0.0)
-                                            except (TypeError, ValueError):
-                                                weight = match_usd
-                                        if weight > 0:
-                                            venue_miss_weighted_sum[venue_name] = (
-                                                venue_miss_weighted_sum.get(venue_name, 0.0)
-                                                + weight * miss_pct
-                                            )
-                                            venue_miss_weighted_volume[venue_name] = (
-                                                venue_miss_weighted_volume.get(venue_name, 0.0)
-                                                + weight
-                                            )
-                                        if debug:
-                                            samples = miss_samples_by_venue.setdefault(venue_name, [])
-                                            abs_miss = abs(miss_pct)
-                                            sample = {
-                                                "venue": venue_name,
-                                                "match_id": match_id,
-                                                "hop_order_id": order_id,
-                                                "side_id": side_id,
-                                                "fill_amount": fill_amount,
-                                                "fill_value": fill_value,
-                                                "fee_amount": fee_amount,
-                                                "fee_currency_id": fee_currency_id,
-                                                "from_id": from_id,
-                                                "to_id": to_id,
-                                                "fee_applied_in": fee_amount is not None
-                                                and fee_amount > 0
-                                                and fee_currency_id is not None
-                                                and fee_currency_id == from_id
-                                                and side_id == OrderSide.BID.value,
-                                                "fee_applied_out": fee_amount is not None
-                                                and fee_amount > 0
-                                                and fee_currency_id is not None
-                                                and fee_currency_id == to_id
-                                                and side_id == OrderSide.ASK.value,
-                                                "est_price": est_price,
-                                                "actual_in": actual_in,
-                                                "actual_out": actual_out,
-                                                "target_out": target_out,
-                                                "miss_pct": miss_pct,
-                                                "weight_used": weight,
-                                                "_abs_miss": abs_miss,
-                                            }
-                                            if (
-                                                len(samples) < miss_sample_limit_per_venue
-                                                and miss_sample_total < miss_sample_limit_total
-                                            ):
-                                                samples.append(sample)
-                                                miss_sample_total += 1
-                                            else:
-                                                min_idx = None
-                                                min_abs = None
-                                                for idx, existing in enumerate(samples):
-                                                    existing_abs = existing.get("_abs_miss", 0)
-                                                    if min_abs is None or existing_abs < min_abs:
-                                                        min_abs = existing_abs
-                                                        min_idx = idx
-                                                if min_abs is not None and abs_miss > min_abs:
-                                                    samples[min_idx] = sample
-                                        computed = True
+                                            if (target_out - actual_out) > 0:
+                                                venue_miss_neg_count[venue_name] = (
+                                                    venue_miss_neg_count.get(venue_name, 0) + 1
+                                                )
+                                            weight = match_usd
+                                            network_fee_usd = row.get("network_fee_usd")
+                                            if network_fee_usd is not None:
+                                                try:
+                                                    weight = max(match_usd - float(network_fee_usd), 0.0)
+                                                except (TypeError, ValueError):
+                                                    weight = match_usd
+                                            if weight > 0:
+                                                venue_miss_weighted_sum[venue_name] = (
+                                                    venue_miss_weighted_sum.get(venue_name, 0.0)
+                                                    + weight * miss_pct
+                                                )
+                                                venue_miss_weighted_volume[venue_name] = (
+                                                    venue_miss_weighted_volume.get(venue_name, 0.0)
+                                                    + weight
+                                                )
+                                            if debug:
+                                                samples = miss_samples_by_venue.setdefault(venue_name, [])
+                                                abs_miss = abs(miss_pct)
+                                                sample = {
+                                                    "venue": venue_name,
+                                                    "match_id": match_id,
+                                                    "hop_order_id": order_id,
+                                                    "side_id": side_id,
+                                                    "fill_amount": fill_amount,
+                                                    "fill_value": fill_value,
+                                                    "fee_amount": fee_amount,
+                                                    "fee_currency_id": fee_currency_id,
+                                                    "from_id": from_id,
+                                                    "to_id": to_id,
+                                                    "fee_applied_in": fee_amount is not None
+                                                    and fee_amount > 0
+                                                    and fee_currency_id is not None
+                                                    and fee_currency_id == from_id
+                                                    and side_id == OrderSide.BID.value,
+                                                    "fee_applied_out": fee_amount is not None
+                                                    and fee_amount > 0
+                                                    and fee_currency_id is not None
+                                                    and fee_currency_id == to_id
+                                                    and side_id == OrderSide.ASK.value,
+                                                    "est_price": est_price,
+                                                    "actual_in": actual_in,
+                                                    "actual_out": actual_out,
+                                                    "target_out": target_out,
+                                                    "miss_pct": miss_pct,
+                                                    "weight_used": weight,
+                                                    "_abs_miss": abs_miss,
+                                                }
+                                                if (
+                                                    len(samples) < miss_sample_limit_per_venue
+                                                    and miss_sample_total < miss_sample_limit_total
+                                                ):
+                                                    samples.append(sample)
+                                                    miss_sample_total += 1
+                                                else:
+                                                    min_idx = None
+                                                    min_abs = None
+                                                    for idx, existing in enumerate(samples):
+                                                        existing_abs = existing.get("_abs_miss", 0)
+                                                        if min_abs is None or existing_abs < min_abs:
+                                                            min_abs = existing_abs
+                                                            min_idx = idx
+                                                    if min_abs is not None and abs_miss > min_abs:
+                                                        samples[min_idx] = sample
+                                            computed = True
                         if debug and not computed and venue_id_value not in (None, 0):
                             if reason == "missing_est":
                                 missing_est_price_count += 1
@@ -2136,6 +2203,8 @@ def get_pair_venues(
                             elif reason == "missing_side":
                                 missing_side_count += 1
                             elif reason == "invalid_target":
+                                invalid_target_out_count += 1
+                            elif reason == "outlier":
                                 invalid_target_out_count += 1
 
             results = []

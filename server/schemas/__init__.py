@@ -120,7 +120,7 @@ class PairMetrics(BaseModel):
 
     asset_in: Optional[str] = None
     asset_out: Optional[str] = None
-    chain_pairs: Optional[List[Dict[str, str]]] = None
+    chain_pairs: Optional[List[Dict[str, Any]]] = None
     total_orders: Optional[int] = None
     neg_rate: Optional[Decimal] = None
     miss_p90: Optional[Decimal] = None
