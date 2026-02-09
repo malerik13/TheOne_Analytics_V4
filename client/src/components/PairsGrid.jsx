@@ -135,6 +135,8 @@ export function PairsGrid({
 }) {
   const [expandedRows, setExpandedRows] = useState({})
   const [venuesCache, setVenuesCache] = useState({})
+  const [deepDiveCache, setDeepDiveCache] = useState({})
+  const [deepDiveSelections, setDeepDiveSelections] = useState({})
   const safePairs = Array.isArray(pairs) ? pairs : []
   const visiblePairs = showAnomaliesOnly
     ? safePairs.filter((pair) => pair?.is_anomaly)
@@ -185,6 +187,21 @@ export function PairsGrid({
       return '—'
     }
     return `${Number(value).toFixed(3)}%`
+  }
+
+  const formatGapPercent = (value) => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return '—'
+    }
+    return `${Number(value).toFixed(3)}%`
+  }
+
+  const toFiniteNumber = (value) => {
+    if (value === null || value === undefined) {
+      return null
+    }
+    const num = Number(value)
+    return Number.isFinite(num) ? num : null
   }
 
   const signedTone = (value) => {
@@ -252,8 +269,64 @@ export function PairsGrid({
     [venuesPeriodStart, venuesPeriodEnd]
   )
 
+  const fetchDeepDive = useCallback(
+    async (pair, chain, cacheKey) => {
+      if (!pair || !chain || !venuesPeriodStart || !venuesPeriodEnd) {
+        setDeepDiveCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'error',
+            data: null,
+            error: 'Missing pair/chain/period',
+          },
+        }))
+        return
+      }
+      setDeepDiveCache((prev) => ({
+        ...prev,
+        [cacheKey]: { status: 'loading', data: null, error: null },
+      }))
+      try {
+        const params = new URLSearchParams({
+          period_start: venuesPeriodStart,
+          period_end: venuesPeriodEnd,
+          asset_in: pair.asset_in,
+          asset_out: pair.asset_out,
+          asset_in_chain: chain.asset_in_chain,
+          asset_out_chain: chain.asset_out_chain,
+          group_by: 'bucket',
+        })
+        const res = await fetch(
+          `${API_BASE}/api/v4/analytics/lost-deals/deep-dive?${params.toString()}`
+        )
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const payload = await res.json()
+        setDeepDiveCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'success',
+            data: payload,
+            error: null,
+          },
+        }))
+      } catch {
+        setDeepDiveCache((prev) => ({
+          ...prev,
+          [cacheKey]: {
+            status: 'error',
+            data: null,
+            error: 'Failed to load deep dive',
+          },
+        }))
+      }
+    },
+    [venuesPeriodStart, venuesPeriodEnd]
+  )
+
   useEffect(() => {
     setExpandedRows({})
+    setDeepDiveCache({})
+    setDeepDiveSelections({})
   }, [venuesPeriodStart, venuesPeriodEnd])
 
   const handleExportCSV = () => {
@@ -612,12 +685,57 @@ export function PairsGrid({
                     const venueError = cacheEntry?.status === 'error' ? cacheEntry?.error : null
                     const emptyVenues =
                       cacheEntry?.status === 'success' && venues.length === 0
+                    const chainPairs = Array.isArray(current?.chain_pairs)
+                      ? current.chain_pairs
+                      : []
+                    const chainOptions = chainPairs
+                      .filter((chain) => chain?.asset_in_chain || chain?.asset_out_chain)
+                      .map((chain) => {
+                        const key = `${chain.asset_in_chain ?? '—'}>${chain.asset_out_chain ?? '—'}`
+                        return {
+                          key,
+                          label: `${chain.asset_in_chain ?? '—'} → ${chain.asset_out_chain ?? '—'}`,
+                          asset_in_chain: chain.asset_in_chain,
+                          asset_out_chain: chain.asset_out_chain,
+                        }
+                      })
+                    const selectedChainKey =
+                      deepDiveSelections[pairKey] ||
+                      (chainOptions.length ? chainOptions[0].key : null)
+                    const selectedChain = chainOptions.find(
+                      (chain) => chain.key === selectedChainKey
+                    )
+                    const deepDiveCacheKey =
+                      pairKey && selectedChainKey && venuesPeriodStart && venuesPeriodEnd
+                        ? `${pairKey}:${selectedChainKey}:${venuesPeriodStart}:${venuesPeriodEnd}`
+                        : null
+                    const deepDiveEntry = deepDiveCacheKey
+                      ? deepDiveCache[deepDiveCacheKey]
+                      : null
+                    const deepDiveLoading = deepDiveEntry?.status === 'loading'
+                    const deepDiveError = deepDiveEntry?.status === 'error' ? deepDiveEntry?.error : null
+                    const deepDiveGroups = deepDiveEntry?.data?.groups || {}
                     const handleToggle = () => {
                       if (!pairKey) return
                       const willExpand = !isExpanded
                       setExpandedRows((prev) => ({ ...prev, [pairKey]: willExpand }))
                       if (willExpand && cacheKey && !venuesCache[cacheKey]) {
                         fetchVenues(pairKey, cacheKey)
+                      }
+                      if (willExpand && deepDiveCacheKey && !deepDiveCache[deepDiveCacheKey]) {
+                        fetchDeepDive(pair, selectedChain, deepDiveCacheKey)
+                      }
+                    }
+                    const handleChainChange = (event) => {
+                      const nextKey = event.target.value
+                      setDeepDiveSelections((prev) => ({ ...prev, [pairKey]: nextKey }))
+                      const nextChain = chainOptions.find((chain) => chain.key === nextKey)
+                      const nextCacheKey =
+                        pairKey && nextKey && venuesPeriodStart && venuesPeriodEnd
+                          ? `${pairKey}:${nextKey}:${venuesPeriodStart}:${venuesPeriodEnd}`
+                          : null
+                      if (nextCacheKey && !deepDiveCache[nextCacheKey]) {
+                        fetchDeepDive(pair, nextChain, nextCacheKey)
                       }
                     }
                     return (
@@ -1011,6 +1129,124 @@ export function PairsGrid({
                                       })}
                                   </TableBody>
                                 </Table>
+                                <div className="mt-4 rounded-lg border border-border/60 bg-muted/20 p-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                      Deep Dive (Gap vs Risk P90)
+                                    </div>
+                                    {chainOptions.length > 0 ? (
+                                      <select
+                                        value={selectedChainKey ?? ''}
+                                        onChange={handleChainChange}
+                                        className="h-8 rounded-md border border-border/60 bg-background px-2 text-xs text-foreground"
+                                      >
+                                        {chainOptions.map((chain) => (
+                                          <option key={chain.key} value={chain.key}>
+                                            {chain.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">
+                                        No chain data
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-3">
+                                    {deepDiveLoading && (
+                                      <div className="text-xs text-muted-foreground">
+                                        Loading deep dive...
+                                      </div>
+                                    )}
+                                    {!deepDiveLoading && deepDiveError && (
+                                      <div className="text-xs text-destructive">
+                                        {deepDiveError}
+                                      </div>
+                                    )}
+                                    {!deepDiveLoading &&
+                                      !deepDiveError &&
+                                      selectedChain &&
+                                      Object.keys(deepDiveGroups).length === 0 && (
+                                        <div className="text-xs text-muted-foreground">
+                                          No deep dive data.
+                                        </div>
+                                      )}
+                                    {!deepDiveLoading &&
+                                      !deepDiveError &&
+                                      Object.keys(deepDiveGroups).length > 0 && (
+                                        <Table className="table-auto">
+                                          <TableHeader>
+                                            <TableRow className="border-border/60">
+                                              <TableHead className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Bucket
+                                              </TableHead>
+                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Count
+                                              </TableHead>
+                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Weighted Gap
+                                              </TableHead>
+                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Risk P90
+                                              </TableHead>
+                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Winnable Vol
+                                              </TableHead>
+                                              <TableHead className="text-right text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                                Min / Max
+                                              </TableHead>
+                                            </TableRow>
+                                          </TableHeader>
+                                          <TableBody>
+                                            {Object.entries(deepDiveGroups).map(([bucket, metrics]) => {
+                                              const weightedGap = toFiniteNumber(metrics?.weighted_mean_gap)
+                                              const riskP90 = toFiniteNumber(metrics?.avg_risk_p90)
+                                              const hasRiskP90 = riskP90 !== null
+                                              const isUnsafe =
+                                                weightedGap !== null &&
+                                                hasRiskP90 &&
+                                                weightedGap < riskP90
+                                              return (
+                                                <TableRow
+                                                  key={`${pairKey}-${bucket}`}
+                                                  className={cn(
+                                                    'border-border/60',
+                                                    isUnsafe && 'bg-destructive/10'
+                                                  )}
+                                                >
+                                                  <TableCell className="text-xs text-foreground">
+                                                    <div className="flex items-center gap-2">
+                                                      <span>{bucket}</span>
+                                                      {metrics?.low_data && (
+                                                        <Badge variant="outline" className="text-[10px]">
+                                                          Low Data
+                                                        </Badge>
+                                                      )}
+                                                    </div>
+                                                  </TableCell>
+                                                  <TableCell className="text-right text-xs text-foreground">
+                                                    {formatNumber(metrics?.count)}
+                                                  </TableCell>
+                                                  <TableCell className="text-right text-xs text-foreground">
+                                                    {formatGapPercent(metrics?.weighted_mean_gap)}
+                                                  </TableCell>
+                                                  <TableCell className="text-right text-xs text-foreground">
+                                                    {hasRiskP90 ? formatGapPercent(metrics?.avg_risk_p90) : 'N/A'}
+                                                  </TableCell>
+                                                  <TableCell className="text-right text-xs text-foreground">
+                                                    {formatMetric('volume_usd', metrics?.winnable_vol_usd)}
+                                                  </TableCell>
+                                                  <TableCell className="text-right text-xs text-foreground">
+                                                    {formatGapPercent(metrics?.min_gap)} / {formatGapPercent(metrics?.max_gap)}
+                                                  </TableCell>
+                                                </TableRow>
+                                              )
+                                            })}
+                                          </TableBody>
+                                        </Table>
+                                      )}
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           </TableCell>

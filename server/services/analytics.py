@@ -158,13 +158,29 @@ WHERE e.created_at >= %(start)s
   AND e.group_order_id IS NOT NULL;
 """
 
+_SQL_PAIR_CHAINS = """
+SELECT
+    s.asset_in,
+    s.asset_out,
+    s.asset_in_chain,
+    s.asset_out_chain
+FROM public.ni_tx_swap_stat s
+WHERE s.created_at >= %(start)s
+  AND s.created_at < %(end)s
+  AND s.asset_in IS NOT NULL
+  AND s.asset_out IS NOT NULL
+GROUP BY s.asset_in, s.asset_out, s.asset_in_chain, s.asset_out_chain;
+"""
+
 _SQL_LOST_DEALS_BASE = """
 WITH base AS (
     SELECT
         s.tx_hash,
         s.created_at,
+        s.asset_in_chain,
         s.asset_in,
         s.asset_out,
+        s.asset_out_chain,
         NULLIF(s.tx_volume_usd, '')::numeric AS tx_volume_usd,
         s.maker AS winner_id,
         NULLIF(s.amount_out, '')::numeric AS winner_price,
@@ -177,6 +193,8 @@ WITH base AS (
       AND lower(s.maker) <> lower(%(our_solver_id)s)
       AND (%(asset_in)s IS NULL OR s.asset_in = %(asset_in)s)
       AND (%(asset_out)s IS NULL OR s.asset_out = %(asset_out)s)
+      AND (%(asset_in_chain)s IS NULL OR s.asset_in_chain = %(asset_in_chain)s)
+      AND (%(asset_out_chain)s IS NULL OR s.asset_out_chain = %(asset_out_chain)s)
 ),
 fee_pick AS (
     SELECT
@@ -196,8 +214,10 @@ lost_deals AS (
     SELECT
         b.tx_hash,
         b.created_at,
+        b.asset_in_chain,
         b.asset_in,
         b.asset_out,
+        b.asset_out_chain,
         b.tx_volume_usd,
         b.winner_id,
         b.winner_price,
@@ -219,8 +239,10 @@ _SQL_LOST_DEALS_QUERY_BASE = _SQL_LOST_DEALS_BASE + """
 SELECT
     tx_hash,
     created_at,
+    asset_in_chain,
     asset_in,
     asset_out,
+    asset_out_chain,
     tx_volume_usd,
     winner_id,
     winner_price,
@@ -233,9 +255,25 @@ SELECT
 FROM lost_deals
 """
 
-_SQL_LOST_DEALS_COUNT = _SQL_LOST_DEALS_BASE + """
+_SQL_LOST_DEALS_COUNT_BASE = _SQL_LOST_DEALS_BASE + """
 SELECT COUNT(*) AS total
-FROM lost_deals;
+FROM lost_deals
+"""
+
+_SQL_LOST_DEALS_SUMMARY = _SQL_LOST_DEALS_BASE + """
+SELECT
+    SUM(CASE WHEN gap_percent <= 2.0 THEN COALESCE(tx_volume_usd, 0) ELSE 0 END) AS total_lost_volume_usd,
+    SUM(
+        CASE
+            WHEN gap_percent <= 2.0 AND required_fee > 0 THEN COALESCE(tx_volume_usd, 0)
+            ELSE 0
+        END
+    ) AS winnable_volume_usd,
+    COUNT(CASE WHEN gap_percent > 2.0 THEN 1 END) AS anomalies_count,
+    SUM(CASE WHEN gap_percent > 2.0 THEN COALESCE(tx_volume_usd, 0) ELSE 0 END) AS anomalies_volume_usd,
+    COUNT(CASE WHEN gap_percent <= 2.0 THEN 1 END) AS standard_count
+FROM lost_deals
+WHERE gap_percent IS NOT NULL;
 """
 
 _SQL_FEE_ROOM_SUMMARY = _SQL_LOST_DEALS_BASE + """
@@ -258,6 +296,116 @@ SELECT
 FROM lost_deals
 WHERE gap_percent IS NOT NULL
 GROUP BY asset_in, asset_out;
+"""
+
+_SQL_LOST_DEALS_DEEP_DIVE_BASE = _SQL_LOST_DEALS_BASE + """
+, won_swaps AS (
+    SELECT DISTINCT
+        s.tx_hash,
+        s.asset_in,
+        s.asset_out
+    FROM public.ni_tx_swap_stat s
+    WHERE s.created_at >= %(start)s
+      AND s.created_at < %(end)s
+      AND s.tx_hash IS NOT NULL
+      AND s.asset_in = %(asset_in)s
+      AND s.asset_out = %(asset_out)s
+      AND s.asset_in_chain = %(asset_in_chain)s
+      AND s.asset_out_chain = %(asset_out_chain)s
+      AND lower(s.maker) IN (
+          lower(%(our_solver_id)s),
+          lower(split_part(%(our_solver_id)s, '.', 1))
+      )
+),
+bench_expanded AS (
+    SELECT
+        el.id AS log_id,
+        el.tx_hash,
+        el.asset_in,
+        el.asset_out,
+        (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        jsonb_array_elements(el.orders_data) AS od
+    FROM public.enriched_quote_logs el
+    JOIN won_swaps ws
+        ON ws.tx_hash = el.tx_hash
+       AND ws.asset_in = el.asset_in
+       AND ws.asset_out = el.asset_out
+    WHERE el.created_at >= %(start)s
+      AND el.created_at < %(end)s
+      AND el.status IN (5, 6)
+      AND el.tx_hash IS NOT NULL
+),
+bench_input AS (
+    SELECT
+        log_id,
+        tx_hash,
+        asset_in,
+        asset_out,
+        raw_est,
+        SUM((od->>'Spend')::numeric) AS spend,
+        SUM((od->>'UnfilledAmount')::numeric) AS unfilled
+    FROM bench_expanded
+    WHERE od->>'From' = asset_in
+    GROUP BY log_id, tx_hash, asset_in, asset_out, raw_est
+),
+bench_output AS (
+    SELECT
+        log_id,
+        tx_hash,
+        asset_in,
+        asset_out,
+        SUM(
+            CASE
+                WHEN od->>'OrderSide' = 'BID' THEN (od->>'FilledAmount')::numeric
+                ELSE (od->>'FilledValue')::numeric
+            END
+        ) AS exec_out
+    FROM bench_expanded
+    WHERE od->>'To' = asset_out
+    GROUP BY log_id, tx_hash, asset_in, asset_out
+),
+bench_calc AS (
+    SELECT
+        i.log_id,
+        i.tx_hash,
+        i.raw_est,
+        i.spend,
+        i.unfilled,
+        o.exec_out,
+        (i.spend - i.unfilled) / NULLIF(i.spend, 0) AS filled_ratio,
+        i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) AS target_est,
+        (i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) - o.exec_out)
+            / NULLIF(i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)), 0) AS miss_pct
+    FROM bench_input i
+    JOIN bench_output o
+        ON o.log_id = i.log_id
+),
+risk_profile AS (
+    SELECT
+        percentile_cont(0.9) WITHIN GROUP (ORDER BY miss_pct) * 100.0 AS risk_p90
+    FROM bench_calc
+    WHERE miss_pct IS NOT NULL
+),
+filtered AS (
+    SELECT
+        ld.*
+    FROM lost_deals ld
+    WHERE ld.gap_percent IS NOT NULL
+      AND ld.gap_percent <= 2.0
+),
+bucketed AS (
+    SELECT
+        *,
+        CASE
+            WHEN tx_volume_usd >= 1000000 THEN '1m+'
+            WHEN tx_volume_usd >= 100000 THEN '100k-1m'
+            WHEN tx_volume_usd >= 10000 THEN '10k-100k'
+            WHEN tx_volume_usd >= 1000 THEN '1k-10k'
+            WHEN tx_volume_usd >= 0 THEN '0-1k'
+            ELSE 'unknown'
+        END AS volume_bucket
+    FROM filtered
+)
 """
 
 _SQL_CORE_PAIR_STATS = f"""
@@ -1142,6 +1290,18 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 cursor.execute(_SQL_PAIR_GROUPS, {"start": start, "end": end})
                 pair_groups = cursor.fetchall()
 
+            chain_pairs_by_pair: Dict[tuple, List[Dict[str, str]]] = {}
+            with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(_SQL_PAIR_CHAINS, {"start": start, "end": end})
+                for row in cursor.fetchall():
+                    key = (row["asset_in"], row["asset_out"])
+                    chain_pairs_by_pair.setdefault(key, []).append(
+                        {
+                            "asset_in_chain": row.get("asset_in_chain"),
+                            "asset_out_chain": row.get("asset_out_chain"),
+                        }
+                    )
+
             fee_room_by_pair: Dict[tuple, Dict[str, Any]] = {}
             with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute(
@@ -1152,6 +1312,8 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                         "our_solver_id": OUR_SOLVER_ID,
                         "asset_in": None,
                         "asset_out": None,
+                        "asset_in_chain": None,
+                        "asset_out_chain": None,
                     },
                 )
                 for row in cursor.fetchall():
@@ -1284,6 +1446,7 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                 row["dominant_venue_volume_usd"] = venue_stats[
                     "dominant_venue_volume_usd"
                 ]
+                row["chain_pairs"] = chain_pairs_by_pair.get(key, [])
                 row["fee_room_gap_percent"] = fee_room["median_gap_percent"]
                 row["fee_room_original_fee_percent"] = fee_room[
                     "median_original_fee_percent"
@@ -1360,6 +1523,8 @@ def get_fee_room_summary(
                     "our_solver_id": OUR_SOLVER_ID,
                     "asset_in": None,
                     "asset_out": None,
+                    "asset_in_chain": None,
+                    "asset_out_chain": None,
                 },
             )
             return [dict(row) for row in cursor.fetchall()]
@@ -1374,8 +1539,11 @@ def get_lost_deals(
     offset: int,
     asset_in: Optional[str] = None,
     asset_out: Optional[str] = None,
+    asset_in_chain: Optional[str] = None,
+    asset_out_chain: Optional[str] = None,
     sort_by: str = "time",
     sort_dir: str = "desc",
+    mode: str = "standard",
 ) -> Dict[str, Any]:
     pools = get_pools()
     broker_pool = pools["broker_intents"]
@@ -1392,28 +1560,110 @@ def get_lost_deals(
         order_dir = "ASC" if sort_dir_key == "asc" else "DESC"
         order_clause = f"ORDER BY {order_col} {order_dir} NULLS LAST"
 
+        mode_key = (mode or "standard").lower()
+        if mode_key == "anomaly":
+            mode_filter = "gap_percent > 2.0"
+        else:
+            mode_filter = "gap_percent <= 2.0"
+        filter_clause = f"WHERE gap_percent IS NOT NULL AND {mode_filter}"
+
         params = {
             "start": start,
             "end": end,
             "our_solver_id": OUR_SOLVER_ID,
             "asset_in": asset_in,
             "asset_out": asset_out,
+            "asset_in_chain": asset_in_chain,
+            "asset_out_chain": asset_out_chain,
             "limit": limit,
             "offset": offset,
         }
         with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute(_SQL_LOST_DEALS_COUNT, params)
+            cursor.execute(
+                f"{_SQL_LOST_DEALS_COUNT_BASE}\n{filter_clause};",
+                params,
+            )
             total_row = cursor.fetchone() or {}
             total = int(total_row.get("total") or 0)
 
         with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(
-                f"{_SQL_LOST_DEALS_QUERY_BASE}\n{order_clause}\nLIMIT %(limit)s\nOFFSET %(offset)s;",
+                f"{_SQL_LOST_DEALS_QUERY_BASE}\n{filter_clause}\n{order_clause}\nLIMIT %(limit)s\nOFFSET %(offset)s;",
                 params,
             )
             deals = [dict(row) for row in cursor.fetchall()]
 
-        return {"total": total, "deals": deals}
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(_SQL_LOST_DEALS_SUMMARY, params)
+            summary_row = cursor.fetchone() or {}
+
+        return {"total": total, "deals": deals, "summary": summary_row}
+    finally:
+        broker_pool.putconn(broker_conn)
+
+
+def get_lost_deals_deep_dive(
+    start: datetime,
+    end: datetime,
+    asset_in: str,
+    asset_out: str,
+    asset_in_chain: Optional[str],
+    asset_out_chain: Optional[str],
+    group_by: str = "bucket",
+) -> List[Dict[str, Any]]:
+    pools = get_pools()
+    broker_pool = pools["broker_intents"]
+    broker_conn = broker_pool.getconn()
+    try:
+        group_key = (group_by or "bucket").lower()
+        if group_key == "competitor":
+            group_field = "winner_id"
+            order_clause = "ORDER BY total_volume_usd DESC NULLS LAST"
+        else:
+            group_field = "volume_bucket"
+            order_clause = (
+                "ORDER BY CASE volume_bucket "
+                "WHEN '0-1k' THEN 1 "
+                "WHEN '1k-10k' THEN 2 "
+                "WHEN '10k-100k' THEN 3 "
+                "WHEN '100k-1m' THEN 4 "
+                "WHEN '1m+' THEN 5 "
+                "ELSE 999 END ASC, volume_bucket ASC"
+            )
+
+        query = (
+            f"{_SQL_LOST_DEALS_DEEP_DIVE_BASE}\n"
+            "SELECT\n"
+            "    asset_in_chain,\n"
+            "    asset_out_chain,\n"
+            "    asset_in,\n"
+            "    asset_out,\n"
+            f"    {group_field} AS group_key,\n"
+            "    COUNT(*) AS count,\n"
+            "    SUM(COALESCE(tx_volume_usd, 0)) AS total_volume_usd,\n"
+            "    SUM(gap_percent * tx_volume_usd) / NULLIF(SUM(tx_volume_usd), 0) AS weighted_mean_gap,\n"
+            "    MAX(r.risk_p90) AS avg_risk_p90,\n"
+            "    SUM(CASE WHEN required_fee > 0 THEN COALESCE(tx_volume_usd, 0) ELSE 0 END) AS winnable_vol_usd,\n"
+            "    MIN(gap_percent) AS min_gap,\n"
+            "    MAX(gap_percent) AS max_gap\n"
+            "FROM bucketed\n"
+            "CROSS JOIN risk_profile r\n"
+            f"GROUP BY asset_in_chain, asset_out_chain, asset_in, asset_out, {group_field}\n"
+            f"{order_clause};"
+        )
+
+        params = {
+            "start": start,
+            "end": end,
+            "our_solver_id": OUR_SOLVER_ID,
+            "asset_in": asset_in,
+            "asset_out": asset_out,
+            "asset_in_chain": asset_in_chain,
+            "asset_out_chain": asset_out_chain,
+        }
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(query, params)
+            return [dict(row) for row in cursor.fetchall()]
     finally:
         broker_pool.putconn(broker_conn)
 

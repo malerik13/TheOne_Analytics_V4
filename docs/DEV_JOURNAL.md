@@ -851,3 +851,14 @@ Goal: Verify simulation endpoint and add the first Alpha Report UI page.
     - `client/src/components/FacetFilter.jsx`: Added a lightweight FacetFilter component.
     - `client/src/pages/analytics/LostDealsTab.jsx`: Added Our Estimate + Winner Fact columns, winner truncation with tooltip, pair filter, and sortable headers for Time/Volume/Gap.
 - **Status**: Implemented (needs server restart + UI refresh).
+
+## 2026-02-06 [Codex] [Lost Deals v2 Deep-Dive + Anomaly Filtering]
+**Goal**: Add deep-dive aggregation with volume buckets, anomaly filtering, and miss_p90 benchmarking; add UI summary cards and pair drill-down.
+- **Backend**:
+    - `server/services/analytics.py`: Extended lost-deals base to include chain fields, added summary query, anomaly filtering, deep-dive aggregation (bucket/competitor) with miss_p90 join on `tx_hash`, and chain-pair mapping for pairs.
+    - `server/main.py`: Added `/api/v4/analytics/lost-deals/deep-dive` endpoint and extended `/api/v4/lost-deals` with `mode` + chain filters + summary payload.
+    - `server/schemas/__init__.py`: Added deep-dive and summary response models; extended LostDealItem + PairMetrics.
+- **Frontend**:
+    - `client/src/pages/analytics/LostDealsTab.jsx`: Added Summary Cards, anomaly mode toggle, chain display in Pair column, and mode-aware fetch.
+    - `client/src/components/PairsGrid.jsx`: Added deep-dive section in expanded rows with chain selector and unsafe highlighting.
+- **Status**: Implemented; not smoke-tested.

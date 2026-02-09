@@ -11,7 +11,7 @@
 - **Stack:** FastAPI (Python 3.12, Pydantic v2, psycopg2 pools) + React/Vite (Shadcn UI).
 - **Data:** **Dual‑DB** (`broker_intents` + `the_one_core`) и **Split & Merge** (application‑side join, cross‑DB JOIN запрещён).
 - **API v4:** `/api/v4/*` (см. таблицу эндпоинтов ниже).
-- **UI:** Overview (Pairs) → Pair Details → Order Details (drill‑down).
+- **UI:** Overview (Pairs) → Pair Details → Order Details (drill‑down) + Lost Deals (competitive intel).
 - **Compare mode:** дельты считаются как **Period B − Period A** (см. `_merge_pair_metrics`).
 
 ---
@@ -24,16 +24,22 @@
 ./
   server/                       # backend (FastAPI)
     main.py                     # entrypoint: FastAPI app + /api/v4 routes
+    routers/                    # optional routers (currently reports only)
+      reports.py                # /api/v4/reports/*
     services/analytics.py       # SQL + агрегации + split/merge
-    schemas.py                  # Pydantic response models
+    services/simulation.py      # simulation endpoints/services
+    schemas/__init__.py         # Pydantic response models (primary)
+    schemas/simulation.py       # simulation schemas
     constants.py                # thresholds, enums, flags
     database.py                 # psycopg2 pools (broker + core)
     requirements.txt
 
   client/                       # frontend (React/Vite)
     src/
-      pages/                    # OverviewPage, PairDetailsPage, OrderDetailsPage, ...
+      pages/                    # OverviewPage, PairDetailsPage, OrderDetailsPage, Orders, Settings
+        analytics/              # LostDealsTab (competitive intelligence)
       components/               # PairsGrid, KpiHeader, DashboardLayout, RouteVisualizer, ui/*
+      components/FacetFilter.jsx# lightweight select filter (used in Lost Deals)
       metrics/metricsConfig.js  # source of truth для display/transform/delta
       App.jsx / main.jsx
     vite.config.js
@@ -109,6 +115,8 @@ npm run dev
 | GET | `/api/v4/orders/{order_id}/matches` | `get_order_matches_endpoint` | `OrderMatchesResponse` (legacy) |
 | GET | `/api/v4/orders/{order_id}` | `get_single_order_detail` | `OrderDetailResponse` |
 | GET | `/api/v4/order/{order_id}` | `get_order` | `OrderDetailResponse` (alias) |
+| GET | `/api/v4/lost-deals` | `get_lost_deals_endpoint` | `LostDealsResponse` |
+| GET | `/api/v4/analytics/lost-deals/deep-dive` | `get_lost_deals_deep_dive_endpoint` | `LostDealsDeepDiveResponse` |
 | GET | `/api/v4/debug/routes` | `debug_routes` | `list[route]` |
 | GET | `/health` | `health_check` | `dict` |
 
@@ -123,11 +131,13 @@ npm run dev
 - `PairDetailsPage`: `/api/v4/orders` (пагинация + сорт) + `/api/v4/pairs/{pair}/venues`.
 - `OrderDetailsPage`: `/api/v4/orders/{orderId}` (tree), карточки и матчи, `RouteVisualizer`.
 - `Orders.jsx`: `/api/v4/orders` (листинг) + expand via `/api/v4/orders/{id}` tree (fallback: `/hops` + `/matches`).
+- `LostDealsTab.jsx`: `/api/v4/lost-deals` (competitive intel: lost auctions, fee room drilldown).
 - `Settings.jsx`: локальные настройки (localStorage).
 
 ### Components
 - `PairsGrid`: таблица пар, сортировка, CSV export, фильтр аномалий.
 - `KpiHeader`: KPI карточки и tooltips.
+- `FacetFilter`: компактный select‑фильтр (используется в Lost Deals).
 - `metrics/metricsConfig.js`: **единый** источник display/transform/delta/status.
 
 ---
@@ -179,15 +189,27 @@ UI (OrderDetailsPage)
      -> UI cards + RouteVisualizer
 ```
 
+### 6.5 Lost Deals
+```
+UI (LostDealsTab)
+  -> GET /api/v4/lost-deals
+     -> server.main:get_lost_deals_endpoint
+        -> services.analytics:get_lost_deals
+           -> broker_intents.ni_tx_swap_stat (lost auctions + fee room)
+           -> optional join to enriched_quote_logs (benchmarking, deep-dive)
+  -> table render + filters
+```
+
 ---
 
 ## 7) “Where to change what” (cheat‑sheet)
 
 - **Метрики/агрегации (SQL + merge):** `server/services/analytics.py` (+ thresholds в `server/constants.py`).
-- **Контракты ответов (Pydantic):** `server/schemas.py`.
+- **Контракты ответов (Pydantic):** `server/schemas/__init__.py`.
 - **Compare semantics (дельты):** `server/main.py::_merge_pair_metrics`.
 - **UI transform/format/labels:** `client/src/metrics/metricsConfig.js`.
 - **Колонки/сортировки/CSV:** `client/src/components/PairsGrid.jsx`.
+- **Lost Deals UI:** `client/src/pages/analytics/LostDealsTab.jsx`.
 - **Pair Details (orders + venues):** `client/src/pages/PairDetailsPage.jsx`.
 - **Order Details UI:** `client/src/pages/OrderDetailsPage.jsx` (+ структура payload в backend).
 - **Venues summary/compare:** `server/services/analytics.py` + `server/main.py` endpoints.
@@ -201,9 +223,10 @@ UI (OrderDetailsPage)
 - default/hardcoded DB пароли в `server/database.py` — удалить, перевести на ENV.
 
 **P1 (quality):**
-- тесты не обнаружены → высокий риск регрессий.
+- тестов почти нет (есть только `tests/test_orders_schema.py`) → высокий риск регрессий.
 - логи ошибок подключения к БД в репо → проверить конфиги/обработку ошибок.
 - возможные потери данных, если `group_order_id` предполагался numeric.
+ - присутствует только `tests/test_orders_schema.py` → покрытие ограничено.
 
 **P2 (hygiene):**
 - `client/node_modules` и `client/dist` лежат в репо → убрать, настроить `.gitignore`.

@@ -88,6 +88,7 @@ export function LostDealsTab() {
     return assetIn && assetOut ? `${assetIn}/${assetOut}` : ''
   })
   const [sortConfig, setSortConfig] = useState({ key: 'time', direction: 'desc' })
+  const [mode, setMode] = useState('standard')
   const limit = 200
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export function LostDealsTab() {
 
   useEffect(() => {
     setOffset(0)
-  }, [period.start, period.end, pairFilter, sortConfig.key, sortConfig.direction])
+  }, [period.start, period.end, pairFilter, sortConfig.key, sortConfig.direction, mode])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -132,6 +133,7 @@ export function LostDealsTab() {
         offset: String(offset),
         sort_by: sortConfig.key,
         sort_dir: sortConfig.direction,
+        mode,
       })
       if (assetIn && assetOut) {
         params.set('asset_in', assetIn)
@@ -148,13 +150,14 @@ export function LostDealsTab() {
     } finally {
       setLoading(false)
     }
-  }, [period.start, period.end, limit, offset, pairFilter, sortConfig.key, sortConfig.direction])
+  }, [period.start, period.end, limit, offset, pairFilter, sortConfig.key, sortConfig.direction, mode])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
   const deals = Array.isArray(data?.deals) ? data.deals : []
+  const summary = data?.summary || {}
   const pairOptions = useMemo(() => {
     const optionsMap = new Map()
     deals.forEach((deal) => {
@@ -210,6 +213,12 @@ export function LostDealsTab() {
     })
   }
 
+  const isAnomalyMode = mode === 'anomaly'
+  const totalLostVol = summary?.total_lost_volume_usd
+  const winnableVol = summary?.winnable_volume_usd
+  const anomaliesCount = summary?.anomalies_count
+  const anomaliesVol = summary?.anomalies_volume_usd
+
   return (
     <div className="flex w-full flex-col gap-6">
       <header className="glass-panel grid-veil animate-rise rounded-3xl px-6 py-6 shadow-glow">
@@ -258,6 +267,48 @@ export function LostDealsTab() {
           </div>
         </div>
       </header>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Total Lost Vol</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 text-lg font-semibold text-foreground">
+            {formatCurrency(totalLostVol)}
+          </CardContent>
+        </Card>
+        <Card className="border-border/60 bg-card/90">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Winnable Vol</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 text-lg font-semibold text-foreground">
+            {formatCurrency(winnableVol)}
+          </CardContent>
+        </Card>
+        <Card
+          className={`border-border/60 bg-card/90 transition ${isAnomalyMode ? 'ring-1 ring-destructive/60' : 'hover:border-destructive/40'}`}
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Anomalies (&gt;2%)</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 flex items-center justify-between">
+            <div className="text-lg font-semibold text-foreground">
+              {anomaliesCount ?? '—'}
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setMode((prev) => (prev === 'anomaly' ? 'standard' : 'anomaly'))}
+            >
+              {isAnomalyMode ? 'Show All' : 'View'}
+            </Button>
+          </CardContent>
+          <CardContent className="pt-0 text-xs text-muted-foreground">
+            Vol: {formatCurrency(anomaliesVol)}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card className="border-border/60 bg-card/90 shadow-sm">
         <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -392,7 +443,12 @@ export function LostDealsTab() {
                           : '—'}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">
-                        {deal?.asset_in} / {deal?.asset_out}
+                        <div className="flex flex-col">
+                          <span>{deal?.asset_in} / {deal?.asset_out}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {deal?.asset_in_chain || '—'} → {deal?.asset_out_chain || '—'}
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {winnerFull && winnerFull !== '—' ? (

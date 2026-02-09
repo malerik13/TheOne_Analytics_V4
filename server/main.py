@@ -21,6 +21,7 @@ from server.services.analytics import (
     get_pair_venues,
     get_pairs_metrics,
     get_lost_deals,
+    get_lost_deals_deep_dive,
     get_venues_compare,
     get_venues_summary,
 )
@@ -31,6 +32,7 @@ from server.schemas import (
     OrdersResponse,
     PairVenuesResponse,
     PairsResponse,
+    LostDealsDeepDiveResponse,
     LostDealsResponse,
     VenuesCompareResponse,
     VenuesResponse,
@@ -266,8 +268,11 @@ def get_lost_deals_endpoint(
     offset: int = Query(0),
     asset_in: Optional[str] = Query(None),
     asset_out: Optional[str] = Query(None),
+    asset_in_chain: Optional[str] = Query(None),
+    asset_out_chain: Optional[str] = Query(None),
     sort_by: str = Query("time"),
     sort_dir: str = Query("desc"),
+    mode: str = Query("standard"),
 ) -> Dict[str, Any]:
     limit = max(1, min(limit, 1000))
     offset = max(0, offset)
@@ -277,6 +282,9 @@ def get_lost_deals_endpoint(
         sort_by = "time"
     if sort_dir not in {"asc", "desc"}:
         sort_dir = "desc"
+    mode = mode.lower() if mode else "standard"
+    if mode not in {"standard", "anomaly"}:
+        mode = "standard"
     data = get_lost_deals(
         period_start,
         period_end,
@@ -284,8 +292,11 @@ def get_lost_deals_endpoint(
         offset=offset,
         asset_in=asset_in,
         asset_out=asset_out,
+        asset_in_chain=asset_in_chain,
+        asset_out_chain=asset_out_chain,
         sort_by=sort_by,
         sort_dir=sort_dir,
+        mode=mode,
     )
     total_items = data.get("total", 0)
     total_pages = math.ceil(total_items / limit) if limit else 1
@@ -299,6 +310,64 @@ def get_lost_deals_endpoint(
             "total_items": total_items,
             "has_next": (offset + limit) < total_items,
         },
+        "summary": data.get("summary"),
+    }
+
+
+@router_v4.get(
+    "/analytics/lost-deals/deep-dive",
+    response_model=LostDealsDeepDiveResponse,
+)
+def get_lost_deals_deep_dive_endpoint(
+    period_start: datetime = Query(...),
+    period_end: datetime = Query(...),
+    asset_in: Optional[str] = Query(None),
+    asset_out: Optional[str] = Query(None),
+    asset_in_chain: Optional[str] = Query(None),
+    asset_out_chain: Optional[str] = Query(None),
+    group_by: str = Query("bucket"),
+) -> Dict[str, Any]:
+    if not asset_in or not asset_out or not asset_in_chain or not asset_out_chain:
+        raise HTTPException(
+            status_code=400,
+            detail="asset_in, asset_out, asset_in_chain, and asset_out_chain are required.",
+        )
+    group_by = group_by.lower() if group_by else "bucket"
+    if group_by not in {"bucket", "competitor"}:
+        raise HTTPException(status_code=400, detail="group_by must be bucket or competitor")
+
+    rows = get_lost_deals_deep_dive(
+        period_start,
+        period_end,
+        asset_in=asset_in,
+        asset_out=asset_out,
+        asset_in_chain=asset_in_chain,
+        asset_out_chain=asset_out_chain,
+        group_by=group_by,
+    )
+    groups: Dict[str, Any] = {}
+    for row in rows:
+        key = row.get("group_key")
+        if not key:
+            continue
+        count_value = int(row.get("count") or 0)
+        groups[str(key)] = {
+            "count": count_value,
+            "total_volume_usd": row.get("total_volume_usd"),
+            "weighted_mean_gap": row.get("weighted_mean_gap"),
+            "avg_risk_p90": row.get("avg_risk_p90"),
+            "winnable_vol_usd": row.get("winnable_vol_usd"),
+            "min_gap": row.get("min_gap"),
+            "max_gap": row.get("max_gap"),
+            "low_data": count_value < 10,
+        }
+    return {
+        "group_by": group_by,
+        "asset_in": asset_in,
+        "asset_out": asset_out,
+        "asset_in_chain": asset_in_chain,
+        "asset_out_chain": asset_out_chain,
+        "groups": groups,
     }
 
 

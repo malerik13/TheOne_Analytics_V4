@@ -120,6 +120,7 @@ class PairMetrics(BaseModel):
 
     asset_in: Optional[str] = None
     asset_out: Optional[str] = None
+    chain_pairs: Optional[List[Dict[str, str]]] = None
     total_orders: Optional[int] = None
     neg_rate: Optional[Decimal] = None
     miss_p90: Optional[Decimal] = None
@@ -209,8 +210,10 @@ class LostDealItem(BaseModel):
 
     tx_hash: Optional[str] = None
     created_at: Optional[datetime] = None
+    asset_in_chain: Optional[str] = None
     asset_in: Optional[str] = None
     asset_out: Optional[str] = None
+    asset_out_chain: Optional[str] = None
     tx_volume_usd: Optional[Decimal] = None
     winner_id: Optional[str] = None
     winner_price: Optional[Decimal] = None
@@ -222,11 +225,46 @@ class LostDealItem(BaseModel):
     is_winnable: Optional[bool] = None
 
 
+class LostDealsSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    total_lost_volume_usd: Optional[Decimal] = None
+    winnable_volume_usd: Optional[Decimal] = None
+    anomalies_count: Optional[int] = None
+    anomalies_volume_usd: Optional[Decimal] = None
+    standard_count: Optional[int] = None
+
+
 class LostDealsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     deals: List[LostDealItem]
     pagination: PaginationMeta
+    summary: Optional[LostDealsSummary] = None
+
+
+class LostDealsDeepDiveMetrics(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    count: int
+    total_volume_usd: Optional[Decimal] = None
+    weighted_mean_gap: Optional[Decimal] = None
+    avg_risk_p90: Optional[Decimal] = None
+    winnable_vol_usd: Optional[Decimal] = None
+    min_gap: Optional[Decimal] = None
+    max_gap: Optional[Decimal] = None
+    low_data: Optional[bool] = None
+
+
+class LostDealsDeepDiveResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    group_by: str
+    asset_in: str
+    asset_out: str
+    asset_in_chain: Optional[str] = None
+    asset_out_chain: Optional[str] = None
+    groups: Dict[str, LostDealsDeepDiveMetrics]
 
 
 class PeriodWindow(BaseModel):
