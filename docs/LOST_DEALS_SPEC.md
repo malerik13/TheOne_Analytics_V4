@@ -47,7 +47,7 @@ Required display order is numeric:
 \]
 
 ### Risk P90
-Risk is computed only from **won** deals where maker is our solver (`onedevsolver` identity), and only for the same network key.
+Risk is computed only from **won** deals where maker is our solver (`the1solver.near` identity by default; configurable via `OUR_SOLVER_ID`), and only for the same network key.
 
 Benchmarking method:
 - Link won swaps from `ni_tx_swap_stat` to `enriched_quote_logs` by `tx_hash`, with pair consistency (`asset_in`, `asset_out`).

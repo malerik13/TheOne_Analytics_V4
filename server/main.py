@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query
@@ -22,6 +22,7 @@ from server.services.analytics import (
     get_pairs_metrics,
     get_lost_deals,
     get_lost_deals_deep_dive,
+    get_lost_deals_routes,
     get_venues_compare,
     get_venues_summary,
 )
@@ -33,6 +34,7 @@ from server.schemas import (
     PairVenuesResponse,
     PairsResponse,
     LostDealsDeepDiveResponse,
+    LostDealsRoutesResponse,
     LostDealsResponse,
     VenuesCompareResponse,
     VenuesResponse,
@@ -311,6 +313,32 @@ def get_lost_deals_endpoint(
             "has_next": (offset + limit) < total_items,
         },
         "summary": data.get("summary"),
+    }
+
+
+@router_v4.get(
+    "/analytics/lost-deals/routes",
+    response_model=LostDealsRoutesResponse,
+)
+def get_lost_deals_routes_endpoint(
+    period: int = Query(3, ge=1, le=90),
+    chain_in: Optional[str] = Query(None),
+    chain_out: Optional[str] = Query(None),
+    competitor: Optional[str] = Query(None),
+) -> Dict[str, Any]:
+    period_end = datetime.now(timezone.utc)
+    period_start = period_end - timedelta(days=period)
+    competitor_key = (competitor or "").strip() or None
+    routes = get_lost_deals_routes(
+        period_start,
+        period_end,
+        chain_in=chain_in,
+        chain_out=chain_out,
+        competitor=competitor_key,
+    )
+    return {
+        "period": {"start": period_start, "end": period_end},
+        "routes": routes,
     }
 
 

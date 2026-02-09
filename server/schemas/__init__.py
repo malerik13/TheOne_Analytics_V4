@@ -267,6 +267,56 @@ class LostDealsDeepDiveResponse(BaseModel):
     groups: Dict[str, LostDealsDeepDiveMetrics]
 
 
+class LostDealsRouteMetrics(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    total_vol: Optional[Decimal] = None
+    winnable_vol: Optional[Decimal] = None
+    avg_yield: Optional[Decimal] = None
+    avg_gap: Optional[Decimal] = None
+    min_gap: Optional[Decimal] = None
+    max_gap: Optional[Decimal] = None
+    count: int
+    top_winner: Optional[str] = None
+    top_winner_share: Optional[Decimal] = None
+    risk_p90: Optional[Decimal] = None
+
+
+class LostDealsRouteBucket(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    bucket_id: int
+    bucket: str
+    vol: Optional[Decimal] = None
+    winnable_vol: Optional[Decimal] = None
+    avg_yield: Optional[Decimal] = None
+    avg_gap: Optional[Decimal] = None
+    min_gap: Optional[Decimal] = None
+    max_gap: Optional[Decimal] = None
+    count: int
+    top_winner: Optional[str] = None
+    top_winner_share: Optional[Decimal] = None
+    risk_p90: Optional[Decimal] = None
+    status: Optional[str] = None
+    is_low_data: bool
+
+
+class LostDealsRouteItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    route_key: str
+    route_meta: Dict[str, Optional[str]]
+    metrics: LostDealsRouteMetrics
+    buckets: List[LostDealsRouteBucket]
+
+
+class LostDealsRoutesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    period: "PeriodWindow"
+    routes: List[LostDealsRouteItem]
+
+
 class PeriodWindow(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

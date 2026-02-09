@@ -233,7 +233,17 @@ WITH base AS (
     WHERE s.created_at >= %(start)s
       AND s.created_at < %(end)s
       AND s.maker IS NOT NULL
-      AND lower(s.maker) <> lower(%(our_solver_id)s)
+      AND (
+          (
+              %(competitor)s IS NULL
+              AND lower(s.maker) <> lower(%(our_solver_id)s)
+              AND lower(s.maker) <> lower(split_part(%(our_solver_id)s, '.', 1))
+          )
+          OR (
+              %(competitor)s IS NOT NULL
+              AND lower(s.maker) = lower(%(competitor)s)
+          )
+      )
       AND (%(asset_in)s IS NULL OR s.asset_in = %(asset_in)s)
       AND (%(asset_out)s IS NULL OR s.asset_out = %(asset_out)s)
       AND (%(asset_in_chain)s IS NULL OR s.asset_in_chain = %(asset_in_chain)s)
@@ -449,6 +459,383 @@ bucketed AS (
         END AS volume_bucket
     FROM filtered
 )
+"""
+
+_SQL_LOST_DEALS_ROUTES = _SQL_LOST_DEALS_BASE + """
+, standard_deals AS (
+    SELECT
+        *
+    FROM lost_deals
+    WHERE gap_percent IS NOT NULL
+      AND gap_percent <= 2.0
+),
+bucket_defs AS (
+    SELECT 1 AS bucket_id, '0-1k'::text AS bucket_label
+    UNION ALL SELECT 2, '1k-10k'
+    UNION ALL SELECT 3, '10k-100k'
+    UNION ALL SELECT 4, '100k-1m'
+    UNION ALL SELECT 5, '1m+'
+),
+route_keys AS (
+    SELECT DISTINCT
+        sd.asset_in,
+        sd.asset_in_chain,
+        sd.asset_out,
+        sd.asset_out_chain
+    FROM standard_deals sd
+),
+route_bucket_grid AS (
+    SELECT
+        rk.asset_in,
+        rk.asset_in_chain,
+        rk.asset_out,
+        rk.asset_out_chain,
+        bd.bucket_id,
+        bd.bucket_label
+    FROM route_keys rk
+    CROSS JOIN bucket_defs bd
+),
+deal_bucketed AS (
+    SELECT
+        sd.*,
+        CASE
+            WHEN sd.tx_volume_usd >= 1000000 THEN 5
+            WHEN sd.tx_volume_usd >= 100000 THEN 4
+            WHEN sd.tx_volume_usd >= 10000 THEN 3
+            WHEN sd.tx_volume_usd >= 1000 THEN 2
+            WHEN sd.tx_volume_usd >= 0 THEN 1
+            ELSE NULL
+        END AS bucket_id
+    FROM standard_deals sd
+),
+route_agg AS (
+    SELECT
+        sd.asset_in,
+        sd.asset_in_chain,
+        sd.asset_out,
+        sd.asset_out_chain,
+        COUNT(*)::bigint AS deals_count,
+        SUM(COALESCE(sd.tx_volume_usd, 0)) AS total_lost_vol,
+        SUM(CASE WHEN sd.required_fee > 0 THEN COALESCE(sd.tx_volume_usd, 0) ELSE 0 END) AS winnable_vol,
+        SUM(sd.gap_percent * COALESCE(sd.tx_volume_usd, 0))
+            / NULLIF(SUM(COALESCE(sd.tx_volume_usd, 0)), 0) AS weighted_mean_gap,
+        SUM(
+            CASE
+                WHEN sd.required_fee_percent IS NOT NULL
+                    THEN sd.required_fee_percent * COALESCE(sd.tx_volume_usd, 0)
+                ELSE 0
+            END
+        ) / NULLIF(
+            SUM(
+                CASE
+                    WHEN sd.required_fee_percent IS NOT NULL
+                        THEN COALESCE(sd.tx_volume_usd, 0)
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS avg_yield,
+        MIN(sd.gap_percent) AS min_gap,
+        MAX(sd.gap_percent) AS max_gap
+    FROM standard_deals sd
+    GROUP BY sd.asset_in, sd.asset_in_chain, sd.asset_out, sd.asset_out_chain
+),
+route_winner_raw AS (
+    SELECT
+        sd.asset_in,
+        sd.asset_in_chain,
+        sd.asset_out,
+        sd.asset_out_chain,
+        sd.winner_id,
+        SUM(COALESCE(sd.tx_volume_usd, 0)) AS winner_vol
+    FROM standard_deals sd
+    GROUP BY sd.asset_in, sd.asset_in_chain, sd.asset_out, sd.asset_out_chain, sd.winner_id
+),
+route_winner_ranked AS (
+    SELECT
+        rwr.*,
+        ROW_NUMBER() OVER (
+            PARTITION BY rwr.asset_in, rwr.asset_in_chain, rwr.asset_out, rwr.asset_out_chain
+            ORDER BY rwr.winner_vol DESC, rwr.winner_id
+        ) AS rn
+    FROM route_winner_raw rwr
+),
+bucket_agg AS (
+    SELECT
+        db.asset_in,
+        db.asset_in_chain,
+        db.asset_out,
+        db.asset_out_chain,
+        db.bucket_id,
+        COUNT(*)::bigint AS deals_count,
+        SUM(COALESCE(db.tx_volume_usd, 0)) AS total_lost_vol,
+        SUM(CASE WHEN db.required_fee > 0 THEN COALESCE(db.tx_volume_usd, 0) ELSE 0 END) AS winnable_vol,
+        SUM(db.gap_percent * COALESCE(db.tx_volume_usd, 0))
+            / NULLIF(SUM(COALESCE(db.tx_volume_usd, 0)), 0) AS weighted_mean_gap,
+        SUM(
+            CASE
+                WHEN db.required_fee_percent IS NOT NULL
+                    THEN db.required_fee_percent * COALESCE(db.tx_volume_usd, 0)
+                ELSE 0
+            END
+        ) / NULLIF(
+            SUM(
+                CASE
+                    WHEN db.required_fee_percent IS NOT NULL
+                        THEN COALESCE(db.tx_volume_usd, 0)
+                    ELSE 0
+                END
+            ),
+            0
+        ) AS avg_yield,
+        MIN(db.gap_percent) AS min_gap,
+        MAX(db.gap_percent) AS max_gap
+    FROM deal_bucketed db
+    WHERE db.bucket_id IS NOT NULL
+    GROUP BY db.asset_in, db.asset_in_chain, db.asset_out, db.asset_out_chain, db.bucket_id
+),
+bucket_winner_raw AS (
+    SELECT
+        db.asset_in,
+        db.asset_in_chain,
+        db.asset_out,
+        db.asset_out_chain,
+        db.bucket_id,
+        db.winner_id,
+        SUM(COALESCE(db.tx_volume_usd, 0)) AS winner_vol
+    FROM deal_bucketed db
+    WHERE db.bucket_id IS NOT NULL
+    GROUP BY
+        db.asset_in,
+        db.asset_in_chain,
+        db.asset_out,
+        db.asset_out_chain,
+        db.bucket_id,
+        db.winner_id
+),
+bucket_winner_ranked AS (
+    SELECT
+        bwr.*,
+        ROW_NUMBER() OVER (
+            PARTITION BY
+                bwr.asset_in,
+                bwr.asset_in_chain,
+                bwr.asset_out,
+                bwr.asset_out_chain,
+                bwr.bucket_id
+            ORDER BY bwr.winner_vol DESC, bwr.winner_id
+        ) AS rn
+    FROM bucket_winner_raw bwr
+),
+won_swaps AS (
+    SELECT DISTINCT
+        s.tx_hash,
+        s.asset_in,
+        s.asset_in_chain,
+        s.asset_out,
+        s.asset_out_chain,
+        NULLIF(s.tx_volume_usd, '')::numeric AS tx_volume_usd
+    FROM public.ni_tx_swap_stat s
+    JOIN route_keys rk
+      ON rk.asset_in = s.asset_in
+     AND rk.asset_out = s.asset_out
+     AND rk.asset_in_chain IS NOT DISTINCT FROM s.asset_in_chain
+     AND rk.asset_out_chain IS NOT DISTINCT FROM s.asset_out_chain
+    WHERE s.created_at >= %(start)s
+      AND s.created_at < %(end)s
+      AND s.tx_hash IS NOT NULL
+      AND lower(s.maker) IN (
+          lower(%(our_solver_id)s),
+          lower(split_part(%(our_solver_id)s, '.', 1))
+      )
+),
+bench_expanded AS (
+    SELECT
+        el.id AS log_id,
+        ws.asset_in,
+        ws.asset_in_chain,
+        ws.asset_out,
+        ws.asset_out_chain,
+        ws.tx_volume_usd,
+        (el.quote_log_data->>'hr_est_amount_out')::numeric AS raw_est,
+        jsonb_array_elements(el.orders_data) AS od
+    FROM public.enriched_quote_logs el
+    JOIN won_swaps ws
+      ON ws.tx_hash = el.tx_hash
+     AND ws.asset_in = el.asset_in
+     AND ws.asset_out = el.asset_out
+    WHERE el.created_at >= %(start)s
+      AND el.created_at < %(end)s
+      AND el.status IN (5, 6)
+),
+bench_input AS (
+    SELECT
+        log_id,
+        asset_in,
+        asset_in_chain,
+        asset_out,
+        asset_out_chain,
+        tx_volume_usd,
+        raw_est,
+        SUM((od->>'Spend')::numeric) AS spend,
+        SUM((od->>'UnfilledAmount')::numeric) AS unfilled
+    FROM bench_expanded
+    WHERE od->>'From' = asset_in
+    GROUP BY
+        log_id,
+        asset_in,
+        asset_in_chain,
+        asset_out,
+        asset_out_chain,
+        tx_volume_usd,
+        raw_est
+),
+bench_output AS (
+    SELECT
+        log_id,
+        asset_in,
+        asset_in_chain,
+        asset_out,
+        asset_out_chain,
+        SUM(
+            CASE
+                WHEN od->>'OrderSide' = 'BID' THEN (od->>'FilledAmount')::numeric
+                ELSE (od->>'FilledValue')::numeric
+            END
+        ) AS exec_out
+    FROM bench_expanded
+    WHERE od->>'To' = asset_out
+    GROUP BY log_id, asset_in, asset_in_chain, asset_out, asset_out_chain
+),
+bench_calc AS (
+    SELECT
+        i.asset_in,
+        i.asset_in_chain,
+        i.asset_out,
+        i.asset_out_chain,
+        i.tx_volume_usd,
+        (i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)) - o.exec_out)
+            / NULLIF(i.raw_est * ((i.spend - i.unfilled) / NULLIF(i.spend, 0)), 0) AS miss_pct
+    FROM bench_input i
+    JOIN bench_output o
+      ON o.log_id = i.log_id
+),
+route_risk AS (
+    SELECT
+        bc.asset_in,
+        bc.asset_in_chain,
+        bc.asset_out,
+        bc.asset_out_chain,
+        percentile_cont(0.9) WITHIN GROUP (ORDER BY bc.miss_pct) * 100.0 AS risk_p90
+    FROM bench_calc bc
+    WHERE bc.miss_pct IS NOT NULL
+    GROUP BY bc.asset_in, bc.asset_in_chain, bc.asset_out, bc.asset_out_chain
+),
+bucket_risk AS (
+    SELECT
+        bc.asset_in,
+        bc.asset_in_chain,
+        bc.asset_out,
+        bc.asset_out_chain,
+        CASE
+            WHEN bc.tx_volume_usd >= 1000000 THEN 5
+            WHEN bc.tx_volume_usd >= 100000 THEN 4
+            WHEN bc.tx_volume_usd >= 10000 THEN 3
+            WHEN bc.tx_volume_usd >= 1000 THEN 2
+            WHEN bc.tx_volume_usd >= 0 THEN 1
+            ELSE NULL
+        END AS bucket_id,
+        percentile_cont(0.9) WITHIN GROUP (ORDER BY bc.miss_pct) * 100.0 AS risk_p90
+    FROM bench_calc bc
+    WHERE bc.miss_pct IS NOT NULL
+    GROUP BY
+        bc.asset_in,
+        bc.asset_in_chain,
+        bc.asset_out,
+        bc.asset_out_chain,
+        CASE
+            WHEN bc.tx_volume_usd >= 1000000 THEN 5
+            WHEN bc.tx_volume_usd >= 100000 THEN 4
+            WHEN bc.tx_volume_usd >= 10000 THEN 3
+            WHEN bc.tx_volume_usd >= 1000 THEN 2
+            WHEN bc.tx_volume_usd >= 0 THEN 1
+            ELSE NULL
+        END
+)
+SELECT
+    (
+        rbg.asset_in
+        || '_' || COALESCE(rbg.asset_in_chain, 'UNKNOWN')
+        || '->'
+        || rbg.asset_out
+        || '_' || COALESCE(rbg.asset_out_chain, 'UNKNOWN')
+    ) AS route_key,
+    rbg.asset_in,
+    rbg.asset_in_chain,
+    rbg.asset_out,
+    rbg.asset_out_chain,
+    ra.total_lost_vol AS route_total_lost_vol,
+    ra.winnable_vol AS route_winnable_vol,
+    ra.avg_yield AS route_avg_yield,
+    ra.weighted_mean_gap AS route_avg_gap,
+    ra.min_gap AS route_min_gap,
+    ra.max_gap AS route_max_gap,
+    ra.deals_count AS route_count,
+    rr.risk_p90 AS route_risk_p90,
+    rwr.winner_id AS route_top_winner,
+    (rwr.winner_vol / NULLIF(ra.total_lost_vol, 0)) AS route_top_winner_share,
+    rbg.bucket_id,
+    rbg.bucket_label,
+    COALESCE(ba.total_lost_vol, 0) AS bucket_total_lost_vol,
+    COALESCE(ba.winnable_vol, 0) AS bucket_winnable_vol,
+    ba.avg_yield AS bucket_avg_yield,
+    ba.weighted_mean_gap AS bucket_avg_gap,
+    ba.min_gap AS bucket_min_gap,
+    ba.max_gap AS bucket_max_gap,
+    COALESCE(ba.deals_count, 0) AS bucket_count,
+    bwr.winner_id AS bucket_top_winner,
+    (bwr.winner_vol / NULLIF(ba.total_lost_vol, 0)) AS bucket_top_winner_share,
+    COALESCE(br.risk_p90, rr.risk_p90) AS bucket_risk_p90
+FROM route_bucket_grid rbg
+JOIN route_agg ra
+  ON ra.asset_in = rbg.asset_in
+ AND ra.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND ra.asset_out = rbg.asset_out
+ AND ra.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+LEFT JOIN route_winner_ranked rwr
+  ON rwr.asset_in = rbg.asset_in
+ AND rwr.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND rwr.asset_out = rbg.asset_out
+ AND rwr.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+ AND rwr.rn = 1
+LEFT JOIN bucket_agg ba
+  ON ba.asset_in = rbg.asset_in
+ AND ba.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND ba.asset_out = rbg.asset_out
+ AND ba.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+ AND ba.bucket_id = rbg.bucket_id
+LEFT JOIN bucket_winner_ranked bwr
+  ON bwr.asset_in = rbg.asset_in
+ AND bwr.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND bwr.asset_out = rbg.asset_out
+ AND bwr.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+ AND bwr.bucket_id = rbg.bucket_id
+ AND bwr.rn = 1
+LEFT JOIN route_risk rr
+  ON rr.asset_in = rbg.asset_in
+ AND rr.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND rr.asset_out = rbg.asset_out
+ AND rr.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+LEFT JOIN bucket_risk br
+  ON br.asset_in = rbg.asset_in
+ AND br.asset_in_chain IS NOT DISTINCT FROM rbg.asset_in_chain
+ AND br.asset_out = rbg.asset_out
+ AND br.asset_out_chain IS NOT DISTINCT FROM rbg.asset_out_chain
+ AND br.bucket_id = rbg.bucket_id
+ORDER BY
+    ra.winnable_vol DESC NULLS LAST,
+    route_key,
+    rbg.bucket_id;
 """
 
 _SQL_CORE_PAIR_STATS = f"""
@@ -1378,6 +1765,7 @@ def get_pairs_metrics(start: datetime, end: datetime) -> List[Dict[str, Any]]:
                         "asset_out": None,
                         "asset_in_chain": None,
                         "asset_out_chain": None,
+                        "competitor": None,
                     },
                 )
                 for row in cursor.fetchall():
@@ -1589,6 +1977,7 @@ def get_fee_room_summary(
                     "asset_out": None,
                     "asset_in_chain": None,
                     "asset_out_chain": None,
+                    "competitor": None,
                 },
             )
             return [dict(row) for row in cursor.fetchall()]
@@ -1639,6 +2028,7 @@ def get_lost_deals(
             "asset_out": asset_out,
             "asset_in_chain": asset_in_chain,
             "asset_out_chain": asset_out_chain,
+            "competitor": None,
             "limit": limit,
             "offset": offset,
         }
@@ -1724,10 +2114,97 @@ def get_lost_deals_deep_dive(
             "asset_out": asset_out,
             "asset_in_chain": asset_in_chain,
             "asset_out_chain": asset_out_chain,
+            "competitor": None,
         }
         with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(query, params)
             return [dict(row) for row in cursor.fetchall()]
+    finally:
+        broker_pool.putconn(broker_conn)
+
+
+def get_lost_deals_routes(
+    start: datetime,
+    end: datetime,
+    chain_in: Optional[str] = None,
+    chain_out: Optional[str] = None,
+    competitor: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    pools = get_pools()
+    broker_pool = pools["broker_intents"]
+    broker_conn = broker_pool.getconn()
+    try:
+        params = {
+            "start": start,
+            "end": end,
+            "our_solver_id": OUR_SOLVER_ID,
+            "asset_in": None,
+            "asset_out": None,
+            "asset_in_chain": chain_in,
+            "asset_out_chain": chain_out,
+            "competitor": competitor,
+        }
+        with broker_conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(_SQL_LOST_DEALS_ROUTES, params)
+            rows = [dict(row) for row in cursor.fetchall()]
+
+        routes: Dict[str, Dict[str, Any]] = {}
+        for row in rows:
+            route_key = str(row.get("route_key"))
+            route = routes.get(route_key)
+            if route is None:
+                route_count = int(row.get("route_count") or 0)
+                route = {
+                    "route_key": route_key,
+                    "route_meta": {
+                        "in": row.get("asset_in"),
+                        "in_chain": row.get("asset_in_chain"),
+                        "out": row.get("asset_out"),
+                        "out_chain": row.get("asset_out_chain"),
+                    },
+                    "metrics": {
+                        "total_vol": row.get("route_total_lost_vol"),
+                        "winnable_vol": row.get("route_winnable_vol"),
+                        "avg_yield": row.get("route_avg_yield"),
+                        "avg_gap": row.get("route_avg_gap"),
+                        "min_gap": row.get("route_min_gap"),
+                        "max_gap": row.get("route_max_gap"),
+                        "count": route_count,
+                        "top_winner": row.get("route_top_winner"),
+                        "top_winner_share": row.get("route_top_winner_share"),
+                        "risk_p90": row.get("route_risk_p90"),
+                    },
+                    "buckets": [],
+                }
+                routes[route_key] = route
+
+            bucket_count = int(row.get("bucket_count") or 0)
+            bucket_avg_gap = row.get("bucket_avg_gap")
+            bucket_risk_p90 = row.get("bucket_risk_p90")
+            if bucket_avg_gap is not None and bucket_risk_p90 is not None:
+                status = "safe" if bucket_avg_gap > bucket_risk_p90 else "unsafe"
+            else:
+                status = "unknown"
+            route["buckets"].append(
+                {
+                    "bucket_id": int(row.get("bucket_id") or 0),
+                    "bucket": row.get("bucket_label"),
+                    "vol": row.get("bucket_total_lost_vol"),
+                    "winnable_vol": row.get("bucket_winnable_vol"),
+                    "avg_yield": row.get("bucket_avg_yield"),
+                    "avg_gap": bucket_avg_gap,
+                    "min_gap": row.get("bucket_min_gap"),
+                    "max_gap": row.get("bucket_max_gap"),
+                    "count": bucket_count,
+                    "top_winner": row.get("bucket_top_winner"),
+                    "top_winner_share": row.get("bucket_top_winner_share"),
+                    "risk_p90": bucket_risk_p90,
+                    "status": status,
+                    "is_low_data": bucket_count < 10,
+                }
+            )
+
+        return list(routes.values())
     finally:
         broker_pool.putconn(broker_conn)
 
