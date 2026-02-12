@@ -19,7 +19,8 @@ OUTPUT_PATH = Path("client/src/mock/data/realMockData.json")
 MAX_ORDERS = 5000
 MAX_LOST_DEALS = 12000
 ORDER_DETAILS_SAMPLE = 0
-PAIR_VENUES_TOP = 14
+EXTRA_ORDER_DETAIL_IDS = [115488]
+PAIR_VENUES_TOP = 200
 
 
 def to_jsonable(value: Any) -> Any:
@@ -161,13 +162,36 @@ def fetch_pair_venues(current_pairs: List[Dict[str, Any]], start: datetime, end:
 
 
 def fetch_order_details(order_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    if ORDER_DETAILS_SAMPLE <= 0:
-        return {}
-    details: Dict[str, Any] = {}
-    for row in order_rows[:ORDER_DETAILS_SAMPLE]:
-        oid = row.get("order_id")
-        if oid is None:
+    sample_ids: List[int] = []
+    if ORDER_DETAILS_SAMPLE > 0:
+        for row in order_rows[:ORDER_DETAILS_SAMPLE]:
+            oid = row.get("order_id")
+            if oid is None:
+                continue
+            try:
+                sample_ids.append(int(oid))
+            except Exception:
+                continue
+
+    for extra_id in EXTRA_ORDER_DETAIL_IDS:
+        try:
+            sample_ids.append(int(extra_id))
+        except Exception:
             continue
+
+    if not sample_ids:
+        return {}
+
+    unique_ids: List[int] = []
+    seen = set()
+    for oid in sample_ids:
+        if oid in seen:
+            continue
+        seen.add(oid)
+        unique_ids.append(oid)
+
+    details: Dict[str, Any] = {}
+    for oid in unique_ids:
         try:
             detail = get_order_detail(int(oid))
             details[str(oid)] = to_jsonable(detail)

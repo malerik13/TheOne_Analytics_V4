@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { fetchLive } from '@/lib/liveFetch'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const PAGE_SIZE = 50
@@ -368,7 +369,7 @@ export function Orders() {
   const [page, setPage] = useState(1)
   const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' })
   const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true) // Start true to prevent premature empty controls
   const [error, setError] = useState(null)
   const [pageInfo, setPageInfo] = useState({
     page: 1,
@@ -389,6 +390,18 @@ export function Orders() {
     setMatchesCache({})
   }, [orders])
 
+  useEffect(() => {
+    // Browser autofill can silently inject stale filters and hide all rows in demo mode.
+    setFilters((prev) => ({
+      ...prev,
+      pair: '',
+      venue: '',
+      minMiss: '',
+      maxLatency: '',
+    }))
+    setPage(1)
+  }, [])
+
 
   const updateFilter = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -401,10 +414,17 @@ export function Orders() {
     setPage(1)
   }
 
+  // Auto-reset logic: if the VERY FIRST load returns empty (likely due to browser autofill or stale persisted filters),
+  // we try to auto-reset once to show the user some data.
+  // We check `pageInfo.totalItems !== null` to ensure we actually got a response.
   useEffect(() => {
-    const isEmpty = !loading && !error && orders.length === 0 && (pageInfo.totalItems ?? 0) === 0
+    const hasLoaded = !loading && !error && pageInfo.totalItems !== null
+    const isEmpty = hasLoaded && orders.length === 0 && pageInfo.totalItems === 0
+
     if (!isEmpty) return
     if (firstEmptyAutoResetRef.current) return
+
+    console.log('[Orders] Auto-resetting filters due to empty initial state')
     firstEmptyAutoResetRef.current = true
     handleResetFilters()
   }, [loading, error, orders.length, pageInfo.totalItems])
@@ -429,7 +449,7 @@ export function Orders() {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`${API_BASE}/api/v4/orders?${params.toString()}`)
+        const res = await fetchLive(`${API_BASE}/api/v4/orders?${params.toString()}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
         const rows = payload?.orders || []
@@ -495,7 +515,7 @@ export function Orders() {
       [rootId]: { status: 'loading', data: [], error: null },
     }))
     try {
-      const res = await fetch(`${API_BASE}/api/v4/orders/${rootId}`)
+      const res = await fetchLive(`${API_BASE}/api/v4/orders/${rootId}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const payload = await res.json()
       const tree = payload?.tree
@@ -522,7 +542,7 @@ export function Orders() {
       }
     } catch (err) {
       try {
-        const res = await fetch(`${API_BASE}/api/v4/orders/${rootId}/hops`)
+        const res = await fetchLive(`${API_BASE}/api/v4/orders/${rootId}/hops`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
         setHopsCache((prev) => ({
@@ -566,7 +586,7 @@ export function Orders() {
       [hopId]: { status: 'loading', data: [], error: null },
     }))
     try {
-      const res = await fetch(`${API_BASE}/api/v4/orders/${hopId}/matches`)
+      const res = await fetchLive(`${API_BASE}/api/v4/orders/${hopId}/matches`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const payload = await res.json()
       const data = Array.isArray(payload?.matches) ? payload.matches : payload?.matches || []
@@ -677,6 +697,7 @@ export function Orders() {
                 <span>Start</span>
                 <Input
                   type="date"
+                  autoComplete="off"
                   value={filters.start}
                   onChange={(event) => updateFilter('start', event.target.value)}
                 />
@@ -685,6 +706,7 @@ export function Orders() {
                 <span>End</span>
                 <Input
                   type="date"
+                  autoComplete="off"
                   value={filters.end}
                   onChange={(event) => updateFilter('end', event.target.value)}
                 />
@@ -693,6 +715,7 @@ export function Orders() {
                 <span>Pair</span>
                 <Input
                   placeholder="USDT-ETH"
+                  autoComplete="off"
                   value={filters.pair}
                   onChange={(event) => updateFilter('pair', event.target.value)}
                 />
@@ -701,6 +724,7 @@ export function Orders() {
                 <span>Venue</span>
                 <Input
                   placeholder="Binance"
+                  autoComplete="off"
                   value={filters.venue}
                   onChange={(event) => updateFilter('venue', event.target.value)}
                 />
@@ -709,6 +733,7 @@ export function Orders() {
                 <span>Min Miss</span>
                 <Input
                   placeholder="0.01"
+                  autoComplete="off"
                   value={filters.minMiss}
                   onChange={(event) => updateFilter('minMiss', event.target.value)}
                 />
@@ -717,6 +742,7 @@ export function Orders() {
                 <span>Max Latency</span>
                 <Input
                   placeholder="15000"
+                  autoComplete="off"
                   value={filters.maxLatency}
                   onChange={(event) => updateFilter('maxLatency', event.target.value)}
                 />
@@ -834,404 +860,404 @@ export function Orders() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                  {orders.map((order) => {
-                    const miss = Number(order.miss_pct)
-                    const latency = Number(order.latency_ms)
-                    const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
-                    const latencyBad = !Number.isNaN(latency) && latency > 15000
-                    const isOutlier = missBad || latencyBad
-                    const rootId = order.root_id ?? order.group_order_id ?? order.order_id
-                    const isExpanded = Boolean(expandedRows[rootId])
-                    const hopsEntry = rootId ? hopsCache[rootId] : null
-                    const hopsLoading = hopsEntry?.status === 'loading'
-                    const hopsError = hopsEntry?.status === 'error' ? hopsEntry.error : null
-                    const hops =
-                      hopsEntry?.status === 'success' && Array.isArray(hopsEntry.data)
-                        ? hopsEntry.data
-                        : []
-                    const sortedHops = [...hops].sort((a, b) => {
-                      const aTime = a?.created_at ? new Date(a.created_at).getTime() : 0
-                      const bTime = b?.created_at ? new Date(b.created_at).getTime() : 0
-                      return aTime - bTime
-                    })
-                    const pairLabel = formatPairDirectional(order)
-                    const pairSlug = formatPairSlug(order)
-                    return (
-                      <Fragment key={order.order_id}>
-                        <TableRow
-                          className={cn('border-border/60', isOutlier && 'bg-amber-500/10')}
-                        >
-                          <TableCell className="text-sm text-foreground whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleRow(rootId)}
-                                disabled={!rootId}
-                                aria-expanded={isExpanded}
-                                aria-label="Toggle order hops"
-                                className={cn(
-                                  'inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
-                                )}
-                              >
-                                {isExpanded ? (
-                                  <ChevronDown className="h-4 w-4" />
-                                ) : (
-                                  <ChevronRight className="h-4 w-4" />
-                                )}
-                              </button>
-                              {pairSlug ? (
-                                <Link
-                                  to={`/pair/${pairSlug}`}
-                                  className="text-sm font-semibold text-foreground transition hover:text-primary"
+                    {orders.map((order) => {
+                      const miss = Number(order.miss_pct)
+                      const latency = Number(order.latency_ms)
+                      const missBad = !Number.isNaN(miss) && Math.abs(miss) > 0.01
+                      const latencyBad = !Number.isNaN(latency) && latency > 15000
+                      const isOutlier = missBad || latencyBad
+                      const rootId = order.root_id ?? order.group_order_id ?? order.order_id
+                      const isExpanded = Boolean(expandedRows[rootId])
+                      const hopsEntry = rootId ? hopsCache[rootId] : null
+                      const hopsLoading = hopsEntry?.status === 'loading'
+                      const hopsError = hopsEntry?.status === 'error' ? hopsEntry.error : null
+                      const hops =
+                        hopsEntry?.status === 'success' && Array.isArray(hopsEntry.data)
+                          ? hopsEntry.data
+                          : []
+                      const sortedHops = [...hops].sort((a, b) => {
+                        const aTime = a?.created_at ? new Date(a.created_at).getTime() : 0
+                        const bTime = b?.created_at ? new Date(b.created_at).getTime() : 0
+                        return aTime - bTime
+                      })
+                      const pairLabel = formatPairDirectional(order)
+                      const pairSlug = formatPairSlug(order)
+                      return (
+                        <Fragment key={order.order_id}>
+                          <TableRow
+                            className={cn('border-border/60', isOutlier && 'bg-amber-500/10')}
+                          >
+                            <TableCell className="text-sm text-foreground whitespace-nowrap">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleRow(rootId)}
+                                  disabled={!rootId}
+                                  aria-expanded={isExpanded}
+                                  aria-label="Toggle order hops"
+                                  className={cn(
+                                    'inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
+                                  )}
                                 >
-                                  {pairLabel}
+                                  {isExpanded ? (
+                                    <ChevronDown className="h-4 w-4" />
+                                  ) : (
+                                    <ChevronRight className="h-4 w-4" />
+                                  )}
+                                </button>
+                                {pairSlug ? (
+                                  <Link
+                                    to={`/pair/${pairSlug}`}
+                                    className="text-sm font-semibold text-foreground transition hover:text-primary"
+                                  >
+                                    {pairLabel}
+                                  </Link>
+                                ) : (
+                                  <span className="text-sm font-semibold text-foreground">
+                                    {pairLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              <div className="flex items-center gap-2">
+                                {isOutlier && (
+                                  <AlertTriangle className="h-3 w-3 text-amber-300" />
+                                )}
+                                <Link
+                                  to={`/order/${order.order_id}`}
+                                  className="underline-offset-2 hover:text-foreground hover:underline"
+                                >
+                                  {order.order_id}
                                 </Link>
-                              ) : (
-                                <span className="text-sm font-semibold text-foreground">
-                                  {pairLabel}
-                                </span>
+                                <button
+                                  type="button"
+                                  className="inline-flex h-5 w-5 items-center justify-center rounded border border-border/60 bg-muted/30 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+                                  onClick={(event) => {
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                    navigator.clipboard.writeText(String(order.order_id))
+                                  }}
+                                  aria-label="Copy order id"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm text-foreground whitespace-nowrap">
+                              {formatDate(order.created_at)}
+                            </TableCell>
+                            <TableCell className="text-sm text-foreground whitespace-nowrap">
+                              {formatClock(order.created_at)}
+                            </TableCell>
+                            <TableCell className="text-sm text-muted-foreground">
+                              {order.venue ?? order.venue_id ?? 'Unknown'}
+                            </TableCell>
+                            <TableCell className="text-sm text-foreground">
+                              {order.route ?? '—'}
+                            </TableCell>
+                            <TableCell className="text-sm text-foreground">
+                              {order.side || sideLabel(order.side_id)}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {renderExecution(order, missBad)}
+                            </TableCell>
+                            <TableCell className="text-sm text-foreground font-mono">
+                              {renderUnfilled(order)}
+                            </TableCell>
+                            <TableCell
+                              className={cn(
+                                'text-sm',
+                                missBad ? 'text-destructive font-semibold' : 'text-foreground'
                               )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-mono text-xs text-muted-foreground">
-                            <div className="flex items-center gap-2">
-                              {isOutlier && (
-                                <AlertTriangle className="h-3 w-3 text-amber-300" />
+                            >
+                              {formatFractionToPercent(order.miss_pct)}
+                            </TableCell>
+                            <TableCell
+                              className={cn(
+                                'text-sm',
+                                order.solver_fee_pct != null
+                                  ? 'text-foreground'
+                                  : 'text-muted-foreground'
                               )}
-                              <Link
-                                to={`/order/${order.order_id}`}
-                                className="underline-offset-2 hover:text-foreground hover:underline"
-                              >
-                                {order.order_id}
-                              </Link>
-                              <button
-                                type="button"
-                                className="inline-flex h-5 w-5 items-center justify-center rounded border border-border/60 bg-muted/30 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
-                                onClick={(event) => {
-                                  event.preventDefault()
-                                  event.stopPropagation()
-                                  navigator.clipboard.writeText(String(order.order_id))
-                                }}
-                                aria-label="Copy order id"
-                              >
-                                <Copy className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground whitespace-nowrap">
-                            {formatDate(order.created_at)}
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground whitespace-nowrap">
-                            {formatClock(order.created_at)}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {order.venue ?? order.venue_id ?? 'Unknown'}
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground">
-                            {order.route ?? '—'}
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground">
-                            {order.side || sideLabel(order.side_id)}
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {renderExecution(order, missBad)}
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground font-mono">
-                            {renderUnfilled(order)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              'text-sm',
-                              missBad ? 'text-destructive font-semibold' : 'text-foreground'
-                            )}
-                          >
-                            {formatFractionToPercent(order.miss_pct)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              'text-sm',
-                              order.solver_fee_pct != null
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
-                            )}
-                          >
-                            {renderFee(order)}
-                          </TableCell>
-                          <TableCell
-                            className={cn(
-                              'text-sm',
-                              latencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
-                            )}
-                          >
-                            {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}
-                          </TableCell>
-                        </TableRow>
-                        {isExpanded && (
-                          <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell colSpan={12} className="p-4">
-                              {hopsLoading && (
-                                <div className="text-sm text-muted-foreground">
-                                  Loading hops...
-                                </div>
+                            >
+                              {renderFee(order)}
+                            </TableCell>
+                            <TableCell
+                              className={cn(
+                                'text-sm',
+                                latencyBad ? 'text-amber-300 font-semibold' : 'text-foreground'
                               )}
-                              {hopsError && (
-                                <div className="text-sm text-destructive">{hopsError}</div>
-                              )}
-                              {!hopsLoading && !hopsError && sortedHops.length === 0 && (
-                                <div className="text-sm text-muted-foreground">
-                                  No hops found for this order.
-                                </div>
-                              )}
-                              {!hopsLoading && !hopsError && sortedHops.length > 0 && (
-                                <Table className="table-auto">
-                                  <TableHeader>
-                                    <TableRow className="border-border/60">
-                                      <TableHead className="text-xs">ID</TableHead>
-                                      <TableHead className="text-xs whitespace-nowrap">
-                                        Pair
-                                      </TableHead>
-                                      <TableHead className="text-xs">Side</TableHead>
-                                      <TableHead className="text-xs whitespace-nowrap">
-                                        Time
-                                      </TableHead>
-                                      <TableHead className="text-xs">Venue</TableHead>
-                                      <TableHead className="text-xs">Execution</TableHead>
-                                      <TableHead className="text-xs">Unfilled</TableHead>
-                                      <TableHead className="text-xs">Miss %</TableHead>
-                                      <TableHead className="text-xs">Fee ($)</TableHead>
-                                      <TableHead className="text-xs">Latency</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {sortedHops.map((hop, hopIndex) => {
-                                      const detail = hopsEntry?.detail
-                                      const hopEstOut = getHopEstOut(detail, hop, hopIndex)
-                                      const hopMissDerived = getHopMissPct(
-                                        detail,
-                                        hop,
-                                        hopEstOut,
-                                        hopIndex
-                                      )
-                                      const hopMissValue = hop.miss_pct ?? hopMissDerived
-                                      const hopMiss = parseNumber(hopMissValue)
-                                      const hopLatency = Number(hop.latency_ms)
-                                      const hopMissBad =
-                                        hopMiss != null && Math.abs(hopMiss) > 0.01
-                                      const hopLatencyBad =
-                                        !Number.isNaN(hopLatency) && hopLatency > 15000
-                                      const hopId = hop.order_id
-                                      const hopExpanded = Boolean(expandedHopRows[hopId])
-                                      const matchEntry = hopId ? matchesCache[hopId] : null
-                                      const matchesLoading = matchEntry?.status === 'loading'
-                                      const matchesError =
-                                        matchEntry?.status === 'error' ? matchEntry.error : null
-                                      const matches =
-                                        matchEntry?.status === 'success' &&
-                                        Array.isArray(matchEntry.data)
-                                          ? matchEntry.data
-                                          : []
-                                      return (
-                                        <Fragment key={hop.order_id}>
-                                          <TableRow className="border-border/60">
-                                            <TableCell className="text-xs text-muted-foreground">
-                                              <div className="flex items-center gap-2">
-                                                <button
-                                                  type="button"
-                                                  onClick={() => handleToggleHop(hopId)}
-                                                  disabled={!hopId}
-                                                  aria-expanded={hopExpanded}
-                                                  aria-label="Toggle hop matches"
-                                                  className={cn(
-                                                    'inline-flex h-5 w-5 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
-                                                  )}
-                                                >
-                                                  {hopExpanded ? (
-                                                    <ChevronDown className="h-3.5 w-3.5" />
-                                                  ) : (
-                                                    <ChevronRight className="h-3.5 w-3.5" />
-                                                  )}
-                                                </button>
-                                                <Link
-                                                  to={`/order/${hop.order_id}`}
-                                                  className="underline-offset-2 hover:text-foreground hover:underline"
-                                                >
-                                                  {hop.order_id}
-                                                </Link>
-                                              </div>
-                                            </TableCell>
-                                            <TableCell className="text-xs text-foreground whitespace-nowrap">
-                                              {formatPairDirectional(hop)}
-                                            </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground">
-                                              {sideLabel(hop.side_id)}
-                                            </TableCell>
-                                            <TableCell className="text-xs text-foreground whitespace-nowrap">
-                                              {formatTime(hop.created_at)}
-                                            </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground">
-                                              {hop.venue ?? hop.venue_id ?? 'Unknown'}
-                                            </TableCell>
-                                            <TableCell className="text-xs">
-                                              {renderExecution(hop, hopMissBad, hopEstOut)}
-                                            </TableCell>
-                                            <TableCell className="text-xs text-foreground font-mono">
-                                              {renderUnfilled(hop)}
-                                            </TableCell>
-                                            <TableCell
-                                              className={cn(
-                                                'text-xs',
-                                                hopMissBad
-                                                  ? 'text-destructive font-semibold'
-                                                  : 'text-foreground'
-                                              )}
-                                            >
-                                              {formatFractionToPercent(hopMissValue)}
-                                            </TableCell>
-                                            <TableCell
-                                              className={cn(
-                                                'text-xs',
-                                                hop.network_fee_usd != null
-                                                  ? 'text-foreground font-mono'
-                                                  : 'text-muted-foreground'
-                                              )}
-                                            >
-                                              {formatUsd(hop.network_fee_usd)}
-                                            </TableCell>
-                                            <TableCell
-                                              className={cn(
-                                                'text-xs',
-                                                hopLatencyBad
-                                                  ? 'text-amber-300 font-semibold'
-                                                  : 'text-foreground'
-                                              )}
-                                            >
-                                              {hop.latency_ms
-                                                ? `${Math.round(hop.latency_ms)} ms`
-                                                : '—'}
-                                            </TableCell>
-                                          </TableRow>
-                                          {hopExpanded && (
-                                            <TableRow className="border-border/60 bg-muted/10">
-                                              <TableCell colSpan={10} className="p-4">
-                                                {matchesLoading && (
-                                                  <div className="text-sm text-muted-foreground">
-                                                    Loading matches...
-                                                  </div>
-                                                )}
-                                                {matchesError && (
-                                                  <div className="text-sm text-destructive">
-                                                    {matchesError}
-                                                  </div>
-                                                )}
-                                                {!matchesLoading &&
-                                                  !matchesError &&
-                                                  matches.length === 0 && (
-                                                    <div className="text-sm text-muted-foreground">
-                                                      No matches recorded.
-                                                    </div>
-                                                  )}
-                                                {!matchesLoading &&
-                                                  !matchesError &&
-                                                  matches.length > 0 && (
-                                                    <Table className="table-auto">
-                                                      <TableHeader>
-                                                        <TableRow className="border-border/60">
-                                                          <TableHead className="text-xs">
-                                                            Time
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Venue
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Price
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Amount
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Value ($)
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Fee ($)
-                                                          </TableHead>
-                                                          <TableHead className="text-xs">
-                                                            Tx / Ext
-                                                          </TableHead>
-                                                        </TableRow>
-                                                      </TableHeader>
-                                                      <TableBody>
-                                                        {matches.map((match) => (
-                                                          <TableRow
-                                                            key={match.id ?? match.created_at}
-                                                            className="border-border/60"
-                                                          >
-                                                            <TableCell className="text-xs text-foreground">
-                                                              {formatTime(match.created_at)}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-muted-foreground">
-                                                              {match.venue ??
-                                                                match.venue_id ??
-                                                                'Unknown'}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-foreground font-mono">
-                                                              {formatAmountStrict(match.filled_price)}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-foreground font-mono">
-                                                              {formatAmountStrict(match.filled_amount)}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-foreground font-mono">
-                                                              {formatUsd(match.filled_value_usd)}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-foreground font-mono">
-                                                              {formatUsd(match.network_fee_usd)}
-                                                            </TableCell>
-                                                            <TableCell className="text-xs text-muted-foreground">
-                                                              <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                  <span>
-                                                                    {formatIdSnippet(
-                                                                      getMatchTxLabel(match)
-                                                                    )}
-                                                                  </span>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent className="text-xs">
-                                                                  {getMatchTxLabel(match) || '—'}
-                                                                </TooltipContent>
-                                                              </Tooltip>
-                                                            </TableCell>
-                                                          </TableRow>
-                                                        ))}
-                                                      </TableBody>
-                                                    </Table>
-                                                  )}
-                                              </TableCell>
-                                            </TableRow>
-                                          )}
-                                        </Fragment>
-                                      )
-                                    })}
-                                  </TableBody>
-                                </Table>
-                              )}
+                            >
+                              {order.latency_ms ? `${Math.round(order.latency_ms)} ms` : '—'}
                             </TableCell>
                           </TableRow>
-                        )}
-                      </Fragment>
-                    )
-                  })}
-                  {orders.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={12} className="text-sm text-muted-foreground">
-                        <div className="flex items-center justify-between gap-3">
-                          <span>No orders found for the selected range.</span>
-                          <Button type="button" variant="secondary" size="sm" onClick={handleResetFilters}>
-                            Reset Filters
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
+                          {isExpanded && (
+                            <TableRow className="border-border/60 bg-muted/10">
+                              <TableCell colSpan={12} className="p-4">
+                                {hopsLoading && (
+                                  <div className="text-sm text-muted-foreground">
+                                    Loading hops...
+                                  </div>
+                                )}
+                                {hopsError && (
+                                  <div className="text-sm text-destructive">{hopsError}</div>
+                                )}
+                                {!hopsLoading && !hopsError && sortedHops.length === 0 && (
+                                  <div className="text-sm text-muted-foreground">
+                                    No hops found for this order.
+                                  </div>
+                                )}
+                                {!hopsLoading && !hopsError && sortedHops.length > 0 && (
+                                  <Table className="table-auto">
+                                    <TableHeader>
+                                      <TableRow className="border-border/60">
+                                        <TableHead className="text-xs">ID</TableHead>
+                                        <TableHead className="text-xs whitespace-nowrap">
+                                          Pair
+                                        </TableHead>
+                                        <TableHead className="text-xs">Side</TableHead>
+                                        <TableHead className="text-xs whitespace-nowrap">
+                                          Time
+                                        </TableHead>
+                                        <TableHead className="text-xs">Venue</TableHead>
+                                        <TableHead className="text-xs">Execution</TableHead>
+                                        <TableHead className="text-xs">Unfilled</TableHead>
+                                        <TableHead className="text-xs">Miss %</TableHead>
+                                        <TableHead className="text-xs">Fee ($)</TableHead>
+                                        <TableHead className="text-xs">Latency</TableHead>
+                                      </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                      {sortedHops.map((hop, hopIndex) => {
+                                        const detail = hopsEntry?.detail
+                                        const hopEstOut = getHopEstOut(detail, hop, hopIndex)
+                                        const hopMissDerived = getHopMissPct(
+                                          detail,
+                                          hop,
+                                          hopEstOut,
+                                          hopIndex
+                                        )
+                                        const hopMissValue = hop.miss_pct ?? hopMissDerived
+                                        const hopMiss = parseNumber(hopMissValue)
+                                        const hopLatency = Number(hop.latency_ms)
+                                        const hopMissBad =
+                                          hopMiss != null && Math.abs(hopMiss) > 0.01
+                                        const hopLatencyBad =
+                                          !Number.isNaN(hopLatency) && hopLatency > 15000
+                                        const hopId = hop.order_id
+                                        const hopExpanded = Boolean(expandedHopRows[hopId])
+                                        const matchEntry = hopId ? matchesCache[hopId] : null
+                                        const matchesLoading = matchEntry?.status === 'loading'
+                                        const matchesError =
+                                          matchEntry?.status === 'error' ? matchEntry.error : null
+                                        const matches =
+                                          matchEntry?.status === 'success' &&
+                                            Array.isArray(matchEntry.data)
+                                            ? matchEntry.data
+                                            : []
+                                        return (
+                                          <Fragment key={hop.order_id}>
+                                            <TableRow className="border-border/60">
+                                              <TableCell className="text-xs text-muted-foreground">
+                                                <div className="flex items-center gap-2">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleToggleHop(hopId)}
+                                                    disabled={!hopId}
+                                                    aria-expanded={hopExpanded}
+                                                    aria-label="Toggle hop matches"
+                                                    className={cn(
+                                                      'inline-flex h-5 w-5 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:text-foreground hover:border-border/80 disabled:cursor-not-allowed disabled:opacity-40'
+                                                    )}
+                                                  >
+                                                    {hopExpanded ? (
+                                                      <ChevronDown className="h-3.5 w-3.5" />
+                                                    ) : (
+                                                      <ChevronRight className="h-3.5 w-3.5" />
+                                                    )}
+                                                  </button>
+                                                  <Link
+                                                    to={`/order/${hop.order_id}`}
+                                                    className="underline-offset-2 hover:text-foreground hover:underline"
+                                                  >
+                                                    {hop.order_id}
+                                                  </Link>
+                                                </div>
+                                              </TableCell>
+                                              <TableCell className="text-xs text-foreground whitespace-nowrap">
+                                                {formatPairDirectional(hop)}
+                                              </TableCell>
+                                              <TableCell className="text-xs text-muted-foreground">
+                                                {sideLabel(hop.side_id)}
+                                              </TableCell>
+                                              <TableCell className="text-xs text-foreground whitespace-nowrap">
+                                                {formatTime(hop.created_at)}
+                                              </TableCell>
+                                              <TableCell className="text-xs text-muted-foreground">
+                                                {hop.venue ?? hop.venue_id ?? 'Unknown'}
+                                              </TableCell>
+                                              <TableCell className="text-xs">
+                                                {renderExecution(hop, hopMissBad, hopEstOut)}
+                                              </TableCell>
+                                              <TableCell className="text-xs text-foreground font-mono">
+                                                {renderUnfilled(hop)}
+                                              </TableCell>
+                                              <TableCell
+                                                className={cn(
+                                                  'text-xs',
+                                                  hopMissBad
+                                                    ? 'text-destructive font-semibold'
+                                                    : 'text-foreground'
+                                                )}
+                                              >
+                                                {formatFractionToPercent(hopMissValue)}
+                                              </TableCell>
+                                              <TableCell
+                                                className={cn(
+                                                  'text-xs',
+                                                  hop.network_fee_usd != null
+                                                    ? 'text-foreground font-mono'
+                                                    : 'text-muted-foreground'
+                                                )}
+                                              >
+                                                {formatUsd(hop.network_fee_usd)}
+                                              </TableCell>
+                                              <TableCell
+                                                className={cn(
+                                                  'text-xs',
+                                                  hopLatencyBad
+                                                    ? 'text-amber-300 font-semibold'
+                                                    : 'text-foreground'
+                                                )}
+                                              >
+                                                {hop.latency_ms
+                                                  ? `${Math.round(hop.latency_ms)} ms`
+                                                  : '—'}
+                                              </TableCell>
+                                            </TableRow>
+                                            {hopExpanded && (
+                                              <TableRow className="border-border/60 bg-muted/10">
+                                                <TableCell colSpan={10} className="p-4">
+                                                  {matchesLoading && (
+                                                    <div className="text-sm text-muted-foreground">
+                                                      Loading matches...
+                                                    </div>
+                                                  )}
+                                                  {matchesError && (
+                                                    <div className="text-sm text-destructive">
+                                                      {matchesError}
+                                                    </div>
+                                                  )}
+                                                  {!matchesLoading &&
+                                                    !matchesError &&
+                                                    matches.length === 0 && (
+                                                      <div className="text-sm text-muted-foreground">
+                                                        No matches recorded.
+                                                      </div>
+                                                    )}
+                                                  {!matchesLoading &&
+                                                    !matchesError &&
+                                                    matches.length > 0 && (
+                                                      <Table className="table-auto">
+                                                        <TableHeader>
+                                                          <TableRow className="border-border/60">
+                                                            <TableHead className="text-xs">
+                                                              Time
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Venue
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Price
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Amount
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Value ($)
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Fee ($)
+                                                            </TableHead>
+                                                            <TableHead className="text-xs">
+                                                              Tx / Ext
+                                                            </TableHead>
+                                                          </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                          {matches.map((match) => (
+                                                            <TableRow
+                                                              key={match.id ?? match.created_at}
+                                                              className="border-border/60"
+                                                            >
+                                                              <TableCell className="text-xs text-foreground">
+                                                                {formatTime(match.created_at)}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-muted-foreground">
+                                                                {match.venue ??
+                                                                  match.venue_id ??
+                                                                  'Unknown'}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-foreground font-mono">
+                                                                {formatAmountStrict(match.filled_price)}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-foreground font-mono">
+                                                                {formatAmountStrict(match.filled_amount)}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-foreground font-mono">
+                                                                {formatUsd(match.filled_value_usd)}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-foreground font-mono">
+                                                                {formatUsd(match.network_fee_usd)}
+                                                              </TableCell>
+                                                              <TableCell className="text-xs text-muted-foreground">
+                                                                <Tooltip>
+                                                                  <TooltipTrigger asChild>
+                                                                    <span>
+                                                                      {formatIdSnippet(
+                                                                        getMatchTxLabel(match)
+                                                                      )}
+                                                                    </span>
+                                                                  </TooltipTrigger>
+                                                                  <TooltipContent className="text-xs">
+                                                                    {getMatchTxLabel(match) || '—'}
+                                                                  </TooltipContent>
+                                                                </Tooltip>
+                                                              </TableCell>
+                                                            </TableRow>
+                                                          ))}
+                                                        </TableBody>
+                                                      </Table>
+                                                    )}
+                                                </TableCell>
+                                              </TableRow>
+                                            )}
+                                          </Fragment>
+                                        )
+                                      })}
+                                    </TableBody>
+                                  </Table>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                    {orders.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={12} className="text-sm text-muted-foreground">
+                          <div className="flex items-center justify-between gap-3">
+                            <span>No orders found for the selected range.</span>
+                            <Button type="button" variant="secondary" size="sm" onClick={handleResetFilters}>
+                              Reset Filters
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
                 </Table>
               </div>
             )}

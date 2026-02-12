@@ -4,3 +4,72 @@ INFO:     Started reloader process [49402] using StatReload
 INFO:     Started server process [49462]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
+INFO:     127.0.0.1:53957 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53966 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53996 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54004 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54369 - "GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54377 - "GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54696 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54698 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=10&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54697 - "GET /api/v4/orders?start=2025-10-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=10&sort=time_desc&pair_slug=USDT-ETH&venue=BINANCE&min_miss=0.01&max_latency=15000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54707 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=3&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54811 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=3&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55425 - "GET /api/v4/pairs?period_a_start=2026-01-13T00:00:00.000Z&period_a_end=2026-02-12T23:59:59.999Z&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55689 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=BNB-ETH HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55693 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=BNB-SOL HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55697 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=BNB-USDC HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55706 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=BNB-USDT HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55710 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=BNB-ZEC HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55714 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=ETH-BNB HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55716 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=ETH-SOL HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56061 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=ETH-USDC HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56065 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=ETH-USDT HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56071 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=ETH-ZEC HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56073 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=SOL-BNB HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56076 - "GET /api/v4/orders?start=2026-01-13T00:00:00.000Z&end=2026-02-12T23:59:59.999Z&page=1&page_size=1&pair_slug=SOL-ETH HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60091 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60099 - "GET /api/v4/orders?start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60104 - "GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60107 - "GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-13T00%3A00%3A00.000Z&end=2026-02-13T00%3A00%3A00.000Z&page=1&page_size=50&sort=time_desc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60116 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63011 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63281 - "GET /api/v4/orders/115386 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63288 - "GET /api/v4/orders/104310 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63297 - "GET /api/v4/orders/106102 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63357 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63357 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63379 - "GET /api/v4/orders/115488 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_real_mock_data.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [49462]
+INFO:     Started server process [77414]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_real_mock_data.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [77414]
+INFO:     Started server process [83074]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_real_mock_data.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [83074]
+INFO:     Started server process [87783]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_real_mock_data.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [87783]
+INFO:     Started server process [99222]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.

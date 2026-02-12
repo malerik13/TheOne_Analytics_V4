@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardLayout } from './components/DashboardLayout'
 import { OverviewPage } from './pages/OverviewPage'
 import { PairDetailsPage } from './pages/PairDetailsPage'
 import { OrderDetailsPage } from './pages/OrderDetailsPage'
-import { Orders } from './pages/Orders'
 import { Settings } from './pages/Settings'
 import { AlphaReportPage } from './pages/AlphaReportPage'
 import { LostDealsTab } from './pages/analytics/LostDealsTab'
@@ -20,6 +19,7 @@ const readShowNetProfit = () => {
 }
 
 function App() {
+  const Router = import.meta.env.VITE_ROUTER_MODE === 'hash' ? HashRouter : BrowserRouter
   const [showNetProfit, setShowNetProfit] = useState(() => readShowNetProfit())
 
   useEffect(() => {
@@ -28,15 +28,16 @@ function App() {
   }, [showNetProfit])
 
   return (
-    <BrowserRouter>
+    <Router>
       <DashboardLayout>
         <Routes>
           <Route path="/" element={<OverviewPage showNetProfit={showNetProfit} />} />
-          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders" element={<Navigate to="/" replace />} />
           <Route path="/lost-deals" element={<LostDealsTab />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/updates" element={<UpdatesPage />} />
           <Route path="/reports/alpha" element={<AlphaReportPage />} />
+          <Route path="/order" element={<Navigate to="/" replace />} />
           <Route
             path="/settings"
             element={
@@ -56,7 +57,7 @@ function App() {
           />
         </Routes>
       </DashboardLayout>
-    </BrowserRouter>
+    </Router>
   )
 }
 

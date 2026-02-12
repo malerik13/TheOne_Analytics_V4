@@ -12,10 +12,12 @@ This folder provides an in-browser mock backend for `/api/v4/*` endpoints.
   - `cd client && npm run build`
 
 Mock mode is controlled by `VITE_USE_MOCK_API=1`.
+Orders/details are mocked by default in this mode. To force live DB orders while keeping other mock endpoints:
+- `VITE_USE_MOCK_API=1 VITE_MOCK_ORDERS=0 npm run dev`
 
 ## Where to edit demo data
 
-File: `client/src/mock/data/mockData.js`
+File: `client/src/mock/data/mockData.js` (currently re-exporting `realMockData.json`)
 
 Main sections:
 - `snapshots`: pair + venue metrics for date ranges.
@@ -26,9 +28,9 @@ Main sections:
 - `order_details`: full payloads for Order Details + hops/matches.
 
 Current mock coverage:
-- `root_orders`: 144 rows (about 5 weeks).
-- `lost_deals`: 140 rows (about 5 weeks).
-- `order_details`: generated for all root orders (drill-down works for every row).
+- `root_orders`: real-derived snapshot (thousands of rows).
+- `lost_deals`: real-derived snapshot (thousands of rows).
+- `order_details`: pinned real detail IDs + synthetic fallback for any other order ID.
 - `pairs` in Overview: base fixtures + synthetic pair generation in mock API (for denser Pairs Grid).
 
 ## Add your own date windows

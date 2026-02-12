@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { fetchLive } from '@/lib/liveFetch'
 import { formatMetric } from '@/metrics/metricsConfig'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
@@ -288,7 +289,7 @@ export function PairDetailsPage({ showNetProfit = false }) {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`${API_BASE}/api/v4/orders?${params.toString()}`)
+        const res = await fetchLive(`${API_BASE}/api/v4/orders?${params.toString()}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
         const rows = payload.orders || []

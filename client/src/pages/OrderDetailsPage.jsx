@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table'
 import { RouteVisualizer } from '@/components/RouteVisualizer'
 import { cn } from '@/lib/utils'
+import { fetchLive } from '@/lib/liveFetch'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const LOGS_BASE = import.meta.env.VITE_GRAFANA_LOKI_URL || ''
@@ -198,7 +199,7 @@ export function OrderDetailsPage({ showNetProfit = false }) {
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`${API_BASE}/api/v4/orders/${orderId}`)
+        const res = await fetchLive(`${API_BASE}/api/v4/orders/${orderId}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const payload = await res.json()
         setData(payload)

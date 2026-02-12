@@ -8,9 +8,11 @@
     "dev:mock": "VITE_USE_MOCK_API=1 vite",
     "build": "vite build",
     "build:mock": "VITE_USE_MOCK_API=1 vite build",
+    "build:pages": "VITE_USE_MOCK_API=1 VITE_ROUTER_MODE=hash vite build --base=./",
     "lint": "eslint .",
     "preview": "vite preview",
-    "preview:mock": "VITE_USE_MOCK_API=1 vite preview"
+    "preview:mock": "VITE_USE_MOCK_API=1 vite preview",
+    "preview:pages": "VITE_USE_MOCK_API=1 VITE_ROUTER_MODE=hash vite preview --strictPort --port 4173"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

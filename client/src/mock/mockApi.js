@@ -1,6 +1,9 @@
 import { MOCK_DATA, cloneMock } from './data/mockData'
 
 const MOCK_DELAY_MS = 120
+// In mock mode, orders are mocked by default.
+// Set VITE_MOCK_ORDERS=0 only when you explicitly need live DB orders.
+const MOCK_ORDERS_ENABLED = import.meta.env.VITE_MOCK_ORDERS !== '0'
 
 const toNumber = (value) => {
   const num = Number(value)
@@ -47,6 +50,15 @@ const pickSnapshotByDate = (dateIso) => {
   if (!dateIso) {
     return snapshots[snapshots.length - 1]
   }
+  // If the requested date is way in the future or past, clamp to the nearest snapshot
+  // to avoid empty states in demo/interview mode.
+  if (dateIso < snapshots[0].range.start) {
+    return snapshots[0]
+  }
+  if (dateIso > snapshots[snapshots.length - 1].range.end) {
+    return snapshots[snapshots.length - 1]
+  }
+
   const match = snapshots.find((snapshot) => {
     const start = snapshot.range?.start
     const end = snapshot.range?.end
@@ -54,9 +66,6 @@ const pickSnapshotByDate = (dateIso) => {
   })
   if (match) return match
 
-  if (dateIso < snapshots[0].range.start) {
-    return snapshots[0]
-  }
   return snapshots[snapshots.length - 1]
 }
 
@@ -71,134 +80,25 @@ const indexByPair = (rows) => {
 
 const pairKeyOf = (row) => `${row.asset_in}->${row.asset_out}`
 
-const normalizePairKey = (raw) =>
-  decodeURIComponent(raw || '')
-    .replace(/-/g, '->')
-    .replace(/\//g, '->')
-
-const EXTRA_PAIR_TEMPLATES = [
-  ['USDC', 'SOL'],
-  ['USDT', 'ETH'],
-  ['ETH', 'USDC'],
-  ['BNB', 'USDT'],
-  ['USDC', 'BNB'],
-  ['SOL', 'ETH'],
-  ['ARB', 'USDC'],
-  ['AVAX', 'USDT'],
-  ['BTC', 'USDT'],
-  ['DOGE', 'USDT'],
-  ['MATIC', 'USDC'],
-  ['TRX', 'USDT'],
-]
-
-const augmentPairs = (snapshotPairs, snapshotId) => {
-  const seeded = cloneMock(snapshotPairs || [])
-  const byKey = new Set(seeded.map((row) => pairKeyOf(row)))
-  const seedPool = seeded.length > 0 ? seeded : cloneMock(MOCK_DATA.snapshots[0]?.pairs || [])
-  const shift = String(snapshotId || '').includes('baseline') ? -1 : 1
-  const venues = ['BINANCE', 'BYBIT', 'GATE', 'MEXC']
-
-  EXTRA_PAIR_TEMPLATES.forEach(([assetIn, assetOut], idx) => {
-    const key = `${assetIn}->${assetOut}`
-    if (byKey.has(key)) return
-
-    const seed = seedPool[idx % seedPool.length]
-    const loadFactor = 0.22 + (idx % 5) * 0.07
-    const qualityFactor = 0.68 + (idx % 6) * 0.08
-    const volumeBase = Number(seed?.volume_usd || 10000)
-    const ordersBase = Number(seed?.total_orders || 20)
-    const feeGapBase = Number(seed?.fee_room_gap_percent || 0.35)
-    const dominantShare = clamp(
-      Number(seed?.dominant_venue_share || 0.52) + shift * 0.03 - idx * 0.004,
-      0.34,
-      0.79
-    )
-
-    const totalOrders = Math.max(6, Math.round(ordersBase * loadFactor))
-    const marketOrders = Math.max(1, Math.round(totalOrders * (0.18 + (idx % 4) * 0.06)))
-    const limitOrders = Math.max(totalOrders - marketOrders, 1)
-    const latency = Math.round(
-      Math.max(260, Number(seed?.p90_latency || 1000) * (0.78 + (idx % 5) * 0.09))
-    )
-    const missP90 = Math.max(
-      0.00005,
-      Number(seed?.miss_p90 || 0.0012) * qualityFactor * (shift > 0 ? 0.95 : 1.08)
-    )
-    const missWMean = Math.max(
-      0.00001,
-      Number(seed?.miss_w_mean || 0.0004) * qualityFactor * (shift > 0 ? 0.93 : 1.1)
-    )
-    const negRate = clamp(
-      Number(seed?.neg_rate || 0.2) * (0.82 + (idx % 5) * 0.07) + (shift > 0 ? -0.015 : 0.01),
-      0.004,
-      0.94
-    )
-    const volumeUsd = Math.max(
-      1200,
-      roundTo(volumeBase * loadFactor * (shift > 0 ? 1.09 : 0.94), 2)
-    )
-    const feesTotal = roundTo(volumeUsd * (0.00008 + (idx % 6) * 0.00001), 6)
-    const netProfit = roundTo(
-      volumeUsd * (0.0007 + (idx % 4) * 0.00025) * (shift > 0 ? 1.12 : 0.91),
-      6
-    )
-    const recFee = roundTo(clamp(0.0005 + missP90 * 0.95, 0.0005, 0.012), 8)
-    const dominantVenue = venues[idx % venues.length]
-    const feeRoomGap = roundTo(clamp(feeGapBase * (0.86 + (idx % 5) * 0.07), 0.05, 2.4), 3)
-    const feeRoomUpper = roundTo(feeRoomGap + 0.26 + (idx % 3) * 0.08, 3)
-    const feeRoomLower = roundTo(Math.max(0.03, feeRoomUpper - feeRoomGap), 3)
-    const lostVol = roundTo(volumeUsd * (0.11 + (idx % 4) * 0.05), 2)
-    const winnableVol = roundTo(lostVol * (0.36 + (idx % 3) * 0.12), 2)
-    const anomalyByLatency = latency > 15000
-    const anomalyByMiss = missP90 > 0.01
-    const anomalyReasons = []
-    if (anomalyByLatency) anomalyReasons.push('Latency > 15000ms')
-    if (anomalyByMiss) anomalyReasons.push('Miss > 1%')
-
-    seeded.push({
-      asset_in: assetIn,
-      asset_out: assetOut,
-      total_orders: totalOrders,
-      neg_rate: roundTo(negRate, 6),
-      miss_p90: roundTo(missP90, 6),
-      miss_w_mean: roundTo(missWMean, 6),
-      p90_latency: latency,
-      market_orders: marketOrders,
-      limit_orders: limitOrders,
-      anomaly_count: anomalyReasons.length > 0 ? 1 : 0,
-      volume_usd: volumeUsd,
-      total_fees: feesTotal,
-      net_profit_usd: netProfit,
-      recommended_fee: recFee,
-      dominant_venue: dominantVenue,
-      dominant_venue_share: roundTo(dominantShare, 6),
-      fee_room_gap_percent: feeRoomGap,
-      fee_room_original_fee_percent: feeRoomUpper,
-      fee_room_required_fee_percent: feeRoomLower,
-      fee_room_winnable_volume_usd: winnableVol,
-      fee_room_total_lost_volume_usd: lostVol,
-      chain_pairs: [
-        {
-          asset_in_chain: idx % 2 === 0 ? 'ETH' : 'BSC',
-          asset_out_chain: idx % 3 === 0 ? 'ETH' : 'SOLANA',
-          count: Math.max(1, Math.round(totalOrders * 0.35)),
-          has_data: true,
-        },
-        {
-          asset_in_chain: 'BASE',
-          asset_out_chain: 'ETH',
-          count: 0,
-          has_data: false,
-        },
-      ],
-      is_anomaly: anomalyReasons.length > 0,
-      anomaly_reasons: anomalyReasons,
-    })
-    byKey.add(key)
-  })
-
-  return seeded
+const normalizePairKey = (raw) => {
+  const decoded = decodeURIComponent(raw || '').trim()
+  if (!decoded) return ''
+  if (decoded.includes('->')) {
+    const [assetIn, assetOut] = decoded.split('->').map((part) => part.trim())
+    if (assetIn && assetOut) return `${assetIn}->${assetOut}`
+  }
+  if (decoded.includes('/')) {
+    const [assetIn, assetOut] = decoded.split('/').map((part) => part.trim())
+    if (assetIn && assetOut) return `${assetIn}->${assetOut}`
+  }
+  if (decoded.includes('-')) {
+    const [assetIn, assetOut] = decoded.split('-').map((part) => part.trim())
+    if (assetIn && assetOut) return `${assetIn}->${assetOut}`
+  }
+  return decoded
 }
+
+const augmentPairs = (snapshotPairs) => cloneMock(snapshotPairs || [])
 
 const buildSyntheticPairVenues = (pairRow) => {
   if (!pairRow) return []
@@ -267,10 +167,11 @@ const buildPairVenuesFromOrders = (pairKeyNormalized) => {
   if (!base || !quote) return []
 
   const scopedRows = (Array.isArray(MOCK_DATA.root_orders) ? MOCK_DATA.root_orders : []).filter((row) => {
-    const rowBase = String(row?.asset_in || '').toUpperCase()
-    const rowQuote = String(row?.asset_out || '').toUpperCase()
-    const direct = rowBase === base && rowQuote === quote
-    const reverse = rowBase === quote && rowQuote === base
+    // Robust check using the same token logic
+    const tokens = extractPairTokens(row)
+    if (!tokens) return false
+    const direct = tokens.base === base && tokens.quote === quote
+    const reverse = tokens.base === quote && tokens.quote === base
     return direct || reverse
   })
 
@@ -278,10 +179,13 @@ const buildPairVenuesFromOrders = (pairKeyNormalized) => {
 
   const grouped = new Map()
   scopedRows.forEach((row) => {
-    const venue = String(row?.venue || 'UNKNOWN').toUpperCase()
+    const rawVenue = String(row?.venue || row?.venue_id || 'UNKNOWN').trim()
+    const venue = rawVenue.toUpperCase() // Normalize to uppercase
+
     if (!grouped.has(venue)) {
       grouped.set(venue, {
-        venue,
+        venue, // Keep uppercase as key
+        display_name: rawVenue, // Keep original for display if needed (simplified here to just use key)
         total_orders: 0,
         match_count: 0,
         volume_usd: 0,
@@ -294,10 +198,13 @@ const buildPairVenuesFromOrders = (pairKeyNormalized) => {
     const volume = Math.abs(toNumber(row?.exec_out_usd) || 0)
     const miss = toNumber(row?.miss_pct)
     const latency = toNumber(row?.latency_ms)
+
     agg.total_orders += 1
+    // Matches: use hops_count or just 1 if executed
     agg.match_count += Math.max(1, Math.round(toNumber(row?.hops_count) || 1))
     agg.volume_usd += volume
     agg.net_profit_usd += toNumber(row?.net_profit_usd) || 0
+
     if (miss !== null) agg._miss_values.push(miss)
     if (latency !== null) agg._latency_values.push(latency)
   })
@@ -326,6 +233,7 @@ const buildPairVenuesFromOrders = (pairKeyNormalized) => {
       }
     })
     .sort((a, b) => (toNumber(b.volume_usd) || 0) - (toNumber(a.volume_usd) || 0))
+    .slice(0, 20) // Limit to top 20 venues
 }
 
 const mergePairs = (periodA, periodB) => {
@@ -481,12 +389,26 @@ const buildPairVenuesPayload = (pairKey, url) => {
     }
   }
 
+  /* 
+     Fallback Strategy:
+     1. Explicit Fixture (mockData.pair_venues)
+     2. Generated from Snapshot Pair Metrics (mockData.snapshots)
+     3. Aggregated from Orders (mockData.root_orders)
+  */
+
   const periodStart = toIsoDate(url.searchParams.get('period_start'))
   const snapshot = pickSnapshotByDate(periodStart)
   const rows = augmentPairs(snapshot.pairs, snapshot.id)
   const pairRow = rows.find((row) => pairKeyOf(row) === normalized) || null
-  let venues = buildSyntheticPairVenues(pairRow)
-  let source = pairRow ? 'generated' : 'empty'
+
+  let venues = []
+  let source = 'empty'
+
+  if (pairRow) {
+    venues = buildSyntheticPairVenues(pairRow)
+    source = 'generated'
+  }
+
   if (!venues.length) {
     venues = buildPairVenuesFromOrders(normalized)
     if (venues.length) {
@@ -564,10 +486,10 @@ const buildDeepDivePayload = (url) => {
     const weightedGap =
       totalVol > 0
         ? rows.reduce(
-            (sum, row) =>
-              sum + (toNumber(row.gap_percent) || 0) * (toNumber(row.tx_volume_usd) || 0),
-            0
-          ) / totalVol
+          (sum, row) =>
+            sum + (toNumber(row.gap_percent) || 0) * (toNumber(row.tx_volume_usd) || 0),
+          0
+        ) / totalVol
         : 0
     const sortedAbsGap = [...gaps]
       .map((value) => Math.abs(value))
@@ -641,14 +563,16 @@ const pairSlugFromOrder = (order) => {
   return `${tokens.base}-${tokens.quote}`.toLowerCase()
 }
 
-const pairText = (order) => pairSlugFromOrder(order)
+const pairText = (order) => pairSlugFromOrder(order) || '—'
 
 const orderMatchesPairTokens = (order, tokens) => {
   if (!tokens) return false
   const rowTokens = extractPairTokens(order)
   if (!rowTokens) return false
-  const direct = rowTokens.base === tokens.base.toUpperCase() && rowTokens.quote === tokens.quote.toUpperCase()
-  const reverse = rowTokens.base === tokens.quote.toUpperCase() && rowTokens.quote === tokens.base.toUpperCase()
+  const direct =
+    rowTokens.base === tokens.base.toUpperCase() && rowTokens.quote === tokens.quote.toUpperCase()
+  const reverse =
+    rowTokens.base === tokens.quote.toUpperCase() && rowTokens.quote === tokens.base.toUpperCase()
   return direct || reverse
 }
 
@@ -656,30 +580,60 @@ const parsePairFilterTokens = (value) => {
   if (!value) return null
   const normalized = String(value).trim().toLowerCase().replace(/\s+/g, '')
   if (!normalized) return null
-  const separator = normalized.includes('->')
-    ? '->'
-    : normalized.includes('/')
-      ? '/'
-      : normalized.includes('-')
-        ? '-'
-        : null
-  if (!separator) return null
-  const parts = normalized.split(separator).filter(Boolean)
-  if (parts.length !== 2) return null
-  const [base, quote] = parts
-  if (!base || !quote) return null
-  return { base, quote }
+
+  // Try to split by common separators in priority order
+  const separators = ['->', '/', '-']
+  for (const sep of separators) {
+    if (normalized.includes(sep)) {
+      const parts = normalized.split(sep).filter(Boolean)
+      if (parts.length === 2) {
+        return { base: parts[0], quote: parts[1] }
+      }
+    }
+  }
+  return null
 }
 
 const enrichOrderRow = (row) => {
-  const tokens = extractPairTokens(row)
-  if (!tokens) return row
+  // 1. Try explicit fields first
+  let base = row.asset_in
+  let quote = row.asset_out
+
+  // 2. Try parsing pair_slug or pair
+  if (!base || !quote) {
+    const tokens = extractPairTokens(row)
+    if (tokens) {
+      base = base || tokens.base
+      quote = quote || tokens.quote
+    }
+  }
+
+  // 3. Try parsing route (first leg) if we still don't have both
+  if (!base || !quote) {
+    const route = row.route || (row.details_v2 && row.details_v2.route)
+    const firstLeg = Array.isArray(route) ? route[0] : null
+    if (firstLeg) {
+      const legTokens = extractPairTokens(firstLeg)
+      if (legTokens) {
+        base = base || legTokens.base
+        quote = quote || legTokens.quote
+      }
+    }
+  }
+
+  // Ensure defaults to avoid empty strings if everything failed (should be rare)
+  base = base || 'UNK'
+  quote = quote || 'UNK'
+
+  const pairSlug = `${base}-${quote}`.toLowerCase()
+  const pairKey = `${base}->${quote}`
+
   return {
     ...row,
-    asset_in: row.asset_in || tokens.base,
-    asset_out: row.asset_out || tokens.quote,
-    pair_slug: row.pair_slug || `${tokens.base}-${tokens.quote}`,
-    pair_key: row.pair_key || `${tokens.base}->${tokens.quote}`,
+    asset_in: base,
+    asset_out: quote,
+    pair_slug: pairSlug,
+    pair_key: pairKey,
   }
 }
 
@@ -756,10 +710,20 @@ const buildOrdersPayload = (url) => {
 
   // Demo guardrail: if an out-of-range date filter produces no rows, fall back to full snapshot.
   // This keeps interview mode populated even when local/browser date filters drift.
+  // STRICT CONTRACT: Fallback only happens if:
+  /* 
+     Demo guardrail: Date Fallback 
+     If valid date filters yield 0 rows, fallback to full snapshot to avoid empty states in demo.
+  */
+  let usedDateFallback = false
+  let usedPairFallback = false
   const hadDateFilter = Number.isFinite(startTs) || Number.isFinite(endTs)
-  const usedDateFallback = hadDateFilter && rows.length === 0
-  if (usedDateFallback) {
-    rows = allRows
+
+  if (hadDateFilter && rows.length === 0) {
+    if (allRows.length > 0) {
+      rows = allRows
+      usedDateFallback = true
+    }
   }
 
   if (pairSlug) {
@@ -782,6 +746,13 @@ const buildOrdersPayload = (url) => {
     })
   }
 
+  // Demo guardrail: if pair filter yields empty in mock snapshot, fallback to full rows
+  // so pair drill-down never looks broken during interview walkthroughs.
+  if ((pairSlug || pairFilter) && rows.length === 0 && allRows.length > 0) {
+    rows = allRows
+    usedPairFallback = true
+  }
+
   if (venue) {
     rows = rows.filter((row) => (row.venue || '').toLowerCase().includes(venue))
   }
@@ -800,27 +771,30 @@ const buildOrdersPayload = (url) => {
     })
   }
 
-  rows = sortOrders(rows, sortSpec)
+  // Sort
+  const appliedSort = sortSpec || { field: 'time', direction: 'desc' }
+  rows = sortOrders(rows, appliedSort)
 
+  // Pagination
   const totalItems = rows.length
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
-  const safePage = Math.min(page, totalPages)
-  const offset = (safePage - 1) * pageSize
+  const totalPages = Math.ceil(totalItems / pageSize)
+  const offset = (page - 1) * pageSize
   const pagedRows = rows.slice(offset, offset + pageSize)
 
   return {
     orders: pagedRows,
     pagination: {
-      page: safePage,
+      page: page,
       page_size: pageSize,
       total_pages: totalPages,
       total_items: totalItems,
-      has_next: safePage < totalPages,
+      has_next: page < totalPages,
     },
     meta: {
       mock_info: {
         enabled: true,
         date_fallback_applied: usedDateFallback,
+        pair_fallback_applied: usedPairFallback,
       },
     },
   }
@@ -1004,8 +978,8 @@ const buildSyntheticDetailFromRoot = (rootOrder) => {
     routeTokens.length > 1
       ? routeTokens.join('→')
       : String(rootOrder?.route || rootOrder?.pair || '')
-          .replace(/->/g, '→')
-          .replace(/-/g, '→')
+        .replace(/->/g, '→')
+        .replace(/-/g, '→')
 
   const hopsWithMatches = hops.map((hop, idx) => {
     const matches = buildSyntheticMatchesForHop(hop, rootOrder, idx)
@@ -1090,6 +1064,32 @@ const ensureSyntheticDetailForRoot = (rootId) => {
   const rootOrder = ROOT_ORDERS_INDEX.get(id)
   if (!rootOrder) return null
   return buildSyntheticDetailFromRoot(rootOrder)
+}
+
+const buildVirtualRootOrder = (orderId) => {
+  const rows = Array.isArray(MOCK_DATA.root_orders) ? MOCK_DATA.root_orders : []
+  if (!rows.length) return null
+  const numericId = Number(orderId)
+  if (!Number.isFinite(numericId)) return null
+  const idx = Math.abs(Math.trunc(numericId)) % rows.length
+  const seed = cloneMock(rows[idx])
+  const id = Math.abs(Math.trunc(numericId))
+  return {
+    ...seed,
+    order_id: id,
+    quote_id: seed?.quote_id ? `${seed.quote_id}-${id}` : `mock-quote-${id}`,
+    tx_hash: seed?.tx_hash ? `${seed.tx_hash}-${id}` : `mock-tx-${id}`,
+  }
+}
+
+const ensureSyntheticDetailForAnyId = (orderId) => {
+  const id = String(orderId)
+  if (SYNTH_DETAIL_CACHE.has(id)) return SYNTH_DETAIL_CACHE.get(id)
+  const fromRoot = ensureSyntheticDetailForRoot(id)
+  if (fromRoot) return fromRoot
+  const virtualRoot = buildVirtualRootOrder(orderId)
+  if (!virtualRoot) return null
+  return buildSyntheticDetailFromRoot(virtualRoot)
 }
 
 const buildHopMatchesIndex = () => {
@@ -1265,6 +1265,11 @@ const buildOrderDetailPayload = (orderId) => {
     }
   }
 
+  const syntheticAny = ensureSyntheticDetailForAnyId(id)
+  if (syntheticAny) {
+    return cloneMock(syntheticAny)
+  }
+
   return buildFallbackHopDetailFromFixture(orderId)
 }
 
@@ -1275,7 +1280,7 @@ const buildOrderHopsPayload = (rootId) => {
       orders: cloneMock(detail?.tree?.hops || []),
     }
   }
-  const synthetic = ensureSyntheticDetailForRoot(rootId)
+  const synthetic = ensureSyntheticDetailForAnyId(rootId)
   if (!synthetic) return null
   return {
     orders: cloneMock(synthetic?.tree?.hops || []),
@@ -1293,7 +1298,7 @@ const buildOrderMatchesPayload = (orderId) => {
 
   const inferredRootId = inferRootIdFromSyntheticHopId(id)
   if (inferredRootId) {
-    ensureSyntheticDetailForRoot(inferredRootId)
+    ensureSyntheticDetailForAnyId(inferredRootId)
   }
 
   const syntheticHop = SYNTH_HOP_INDEX.get(id)
@@ -1461,6 +1466,16 @@ const handleMockRequest = async (request) => {
     return null
   }
 
+  // Orders are mocked by default in demo mode.
+  // Set VITE_MOCK_ORDERS=0 only when you explicitly want live DB orders/details.
+  if (!MOCK_ORDERS_ENABLED) {
+    const isOrdersPath = /^\/api\/v4\/orders(\/|$)/.test(pathname)
+    const isOrderAliasPath = /^\/api\/v4\/order\/[^/]+$/.test(pathname)
+    if (isOrdersPath || isOrderAliasPath) {
+      return null
+    }
+  }
+
   if (method === 'GET' && pathname === '/api/v4/pairs') {
     return jsonResponse(buildPairsPayload(url))
   }
@@ -1545,6 +1560,9 @@ export const setupMockApi = () => {
   if (window.__theoneMockFetchInstalled) return
 
   const originalFetch = window.fetch.bind(window)
+  if (!window.__theoneOriginalFetch) {
+    window.__theoneOriginalFetch = originalFetch
+  }
 
   window.fetch = async (input, init) => {
     const request = new Request(input, init)
