@@ -49,10 +49,23 @@ const formatCrypto = (value) => {
   return cryptoFormatter.format(Number(value))
 }
 
+const readMockRangeCurrent = () => {
+  if (typeof window === 'undefined') return null
+  const range = window.__theoneMockSnapshot?.range_current
+  const start = typeof range?.start === 'string' ? range.start.slice(0, 10) : null
+  const end = typeof range?.end === 'string' ? range.end.slice(0, 10) : null
+  if (!start || !end) return null
+  return { start, end }
+}
+
 const defaultPeriod = () => {
+  const mockRange = readMockRangeCurrent()
+  if (mockRange) {
+    return { start: mockRange.start, end: mockRange.end }
+  }
   const today = new Date()
   const periodEnd = format(today, 'yyyy-MM-dd')
-  const periodStart = format(subDays(today, 2), 'yyyy-MM-dd')
+  const periodStart = format(subDays(today, 30), 'yyyy-MM-dd')
   return { start: periodStart, end: periodEnd }
 }
 
@@ -289,7 +302,7 @@ export function LostDealsTab() {
           className={`border-border/60 bg-card/90 transition ${isAnomalyMode ? 'ring-1 ring-destructive/60' : 'hover:border-destructive/40'}`}
         >
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Anomalies (&gt;2%)</CardTitle>
+            <CardTitle className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Anomalies (&gt;1%)</CardTitle>
           </CardHeader>
           <CardContent className="pt-0 flex items-center justify-between">
             <div className="text-lg font-semibold text-foreground">
@@ -364,10 +377,11 @@ export function LostDealsTab() {
                         onClick={() => handleSort('time')}
                         className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition hover:text-foreground"
                       >
-                        <span>Time</span>
+                        <span>Date</span>
                         <span className="text-[10px] text-muted-foreground">{sortIcon('time')}</span>
                       </button>
                     </TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Time</TableHead>
                     <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pair</TableHead>
                     <TableHead className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Winner</TableHead>
                     <TableHead className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -439,7 +453,12 @@ export function LostDealsTab() {
                     >
                       <TableCell className="text-sm text-foreground">
                         {deal?.created_at
-                          ? format(new Date(deal.created_at), 'yyyy-MM-dd HH:mm')
+                          ? format(new Date(deal.created_at), 'yyyy-MM-dd')
+                          : '—'}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {deal?.created_at
+                          ? format(new Date(deal.created_at), 'HH:mm:ss')
                           : '—'}
                       </TableCell>
                       <TableCell className="text-sm text-foreground">

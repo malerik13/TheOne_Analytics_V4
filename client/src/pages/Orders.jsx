@@ -1,5 +1,5 @@
 import { addDays, format, subDays } from 'date-fns'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,9 +19,22 @@ import { cn } from '@/lib/utils'
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const PAGE_SIZE = 50
 
+const readMockRangeCurrent = () => {
+  if (typeof window === 'undefined') return null
+  const range = window.__theoneMockSnapshot?.range_current
+  const start = typeof range?.start === 'string' ? range.start.slice(0, 10) : null
+  const end = typeof range?.end === 'string' ? range.end.slice(0, 10) : null
+  if (!start || !end) return null
+  return { start, end }
+}
+
 const defaultRange = () => {
+  const mockRange = readMockRangeCurrent()
+  if (mockRange) {
+    return mockRange
+  }
   const today = new Date()
-  const start = subDays(today, 3)
+  const start = subDays(today, 30)
   return {
     start: format(start, 'yyyy-MM-dd'),
     end: format(today, 'yyyy-MM-dd'),
@@ -45,6 +58,18 @@ const formatTime = (iso) => {
   if (!iso) return '—'
   const date = new Date(iso)
   return format(date, 'yyyy-MM-dd HH:mm:ss')
+}
+
+const formatDate = (iso) => {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  return format(date, 'yyyy-MM-dd')
+}
+
+const formatClock = (iso) => {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  return format(date, 'HH:mm:ss')
 }
 
 const strictAmountFormatter = new Intl.NumberFormat('en-US', {
@@ -326,13 +351,19 @@ const getMatchTxLabel = (match) =>
 
 export function Orders() {
   const defaults = useMemo(() => defaultRange(), [])
+  const emptyFilters = useMemo(
+    () => ({
+      start: defaults.start,
+      end: defaults.end,
+      pair: '',
+      venue: '',
+      minMiss: '',
+      maxLatency: '',
+    }),
+    [defaults.end, defaults.start]
+  )
   const [filters, setFilters] = useState(() => ({
-    start: defaults.start,
-    end: defaults.end,
-    pair: '',
-    venue: '',
-    minMiss: '',
-    maxLatency: '',
+    ...emptyFilters,
   }))
   const [page, setPage] = useState(1)
   const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' })
@@ -350,6 +381,7 @@ export function Orders() {
   const [hopsCache, setHopsCache] = useState({})
   const [expandedHopRows, setExpandedHopRows] = useState({})
   const [matchesCache, setMatchesCache] = useState({})
+  const firstEmptyAutoResetRef = useRef(false)
 
   useEffect(() => {
     setExpandedRows({})
@@ -362,6 +394,20 @@ export function Orders() {
     setFilters((prev) => ({ ...prev, [key]: value }))
     setPage(1)
   }
+
+  const handleResetFilters = () => {
+    setFilters(emptyFilters)
+    setSortConfig({ key: 'created_at', direction: 'desc' })
+    setPage(1)
+  }
+
+  useEffect(() => {
+    const isEmpty = !loading && !error && orders.length === 0 && (pageInfo.totalItems ?? 0) === 0
+    if (!isEmpty) return
+    if (firstEmptyAutoResetRef.current) return
+    firstEmptyAutoResetRef.current = true
+    handleResetFilters()
+  }, [loading, error, orders.length, pageInfo.totalItems])
 
   useEffect(() => {
     if (!filters.start || !filters.end) {
@@ -676,6 +722,11 @@ export function Orders() {
                 />
               </label>
             </div>
+            <div className="mt-4 flex items-center justify-end">
+              <Button type="button" variant="secondary" size="sm" onClick={handleResetFilters}>
+                Reset Filters
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -723,12 +774,13 @@ export function Orders() {
                       </TableHead>
                       <TableHead className="whitespace-nowrap">
                         <SortableHeader
-                          label="Time"
+                          label="Date"
                           sortKey="created_at"
                           onSort={handleSort}
                           sortIcon={sortIcon}
                         />
                       </TableHead>
+                      <TableHead className="whitespace-nowrap">Time</TableHead>
                       <TableHead>
                         <SortableHeader
                           label="Venue"
@@ -867,7 +919,10 @@ export function Orders() {
                             </div>
                           </TableCell>
                           <TableCell className="text-sm text-foreground whitespace-nowrap">
-                            {formatTime(order.created_at)}
+                            {formatDate(order.created_at)}
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground whitespace-nowrap">
+                            {formatClock(order.created_at)}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             {order.venue ?? order.venue_id ?? 'Unknown'}
@@ -913,7 +968,7 @@ export function Orders() {
                         </TableRow>
                         {isExpanded && (
                           <TableRow className="border-border/60 bg-muted/10">
-                            <TableCell colSpan={11} className="p-4">
+                            <TableCell colSpan={12} className="p-4">
                               {hopsLoading && (
                                 <div className="text-sm text-muted-foreground">
                                   Loading hops...
@@ -1166,8 +1221,13 @@ export function Orders() {
                   })}
                   {orders.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={11} className="text-sm text-muted-foreground">
-                        No orders found for the selected range.
+                      <TableCell colSpan={12} className="text-sm text-muted-foreground">
+                        <div className="flex items-center justify-between gap-3">
+                          <span>No orders found for the selected range.</span>
+                          <Button type="button" variant="secondary" size="sm" onClick={handleResetFilters}>
+                            Reset Filters
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )}

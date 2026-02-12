@@ -10,6 +10,46 @@ We are using a `DEV_JOURNAL.md` to synchronize state between Antigravity (Google
 
 ---
 
+## 2026-02-12 [Codex] [Pair Drilldown Snapshot Reliability]
+**Goal**: Make Orders and Pair drill-down fully reliable in mock mode without live backend dependencies.
+- **Changes**:
+    - `client/src/mock/mockApi.js`: Added canonical pair parsing (`pair_slug` synthesis from `asset_in/asset_out/pair`) so `/api/v4/orders?pair_slug=...` works even when source rows do not have `pair_slug`.
+    - `client/src/mock/mockApi.js`: Updated pair filtering to match both directions (`A-B` and `B-A`) for robust drill-down and manual filters.
+    - `client/src/mock/mockApi.js`: Added `buildPairVenuesFromOrders` fallback so `/api/v4/pairs/{pair}/venues` returns venue snapshot data from `root_orders` when fixture/synthetic pair rows are missing.
+    - `client/src/pages/PairDetailsPage.jsx`: Default range now reads mock snapshot window (with 30d fallback) instead of hardcoded 3 days.
+    - `client/src/pages/Orders.jsx`: Added one-time auto-reset fallback when first load is empty (typically from browser autofilled filters), plus manual reset flow retained.
+- **Status**: Implemented.
+
+## 2026-02-12 [Codex] [Orders Empty Guardrail]
+**Goal**: Prevent empty Orders table in mock interview mode when date filters drift out of snapshot window.
+- **Changes**:
+    - `client/src/mock/mockApi.js`: Added date-filter fallback in `buildOrdersPayload` to return full snapshot rows when date slicing yields zero results; exposed `mock_info.date_fallback_applied`.
+- **Status**: Implemented.
+
+## 2026-02-12 [Codex] [Interview Demo Corrections]
+**Goal**: Fix ordering/documentation consistency and stabilize mock-first behavior on localhost.
+- **Changes**:
+    - `client/src/pages/UpdatesPage.jsx`: Enforced timeline order `newest -> oldest` with deterministic date sort.
+    - `client/src/pages/AboutPage.jsx`: Expanded Metric Formulas section to map formulas to explicit fields, including `fee_room_*`, `miss_w_mean`, and deep-dive `avg_risk_p90`.
+    - `client/src/pages/Orders.jsx` + `client/src/pages/analytics/LostDealsTab.jsx`: Default period now reads mock snapshot range to avoid empty tables when demo date drifts; Orders keeps default newest-first sorting.
+    - `client/src/main.jsx`: Enabled mock API by default (`VITE_USE_MOCK_API !== '0'`) for stable interview demo on `localhost:5173`.
+    - `client/src/pages/OverviewPage.jsx`: Fixed compare KPI aggregation (no double counting of A+B) and auto-swap date ranges on compare enable so `Period A` is older and `Period B` is newer.
+- **Status**: Implemented.
+
+## 2026-02-12 [Codex] [Real-Derived Mock Expansion + Demo Docs Tabs]
+**Goal**: Prepare interview-safe demo with large realistic mocked datasets, clear documentation tabs, and stable mock drill-down behavior.
+- **Changes**:
+    - `scripts/generate_real_mock_data.py`: Increased export caps to `MAX_ORDERS=5000`, `MAX_LOST_DEALS=12000`.
+    - `client/src/mock/data/realMockData.json`: Re-generated from real DB-derived analytics snapshot for last 30 days (`~8.0M` volume, `~4.8k` orders, `12000` lost deals).
+    - `client/src/mock/mockApi.js`: Added synthetic detail/hops/matches fallback generated from `root_orders` when `order_details` is empty; normalized anomaly threshold usage to `1%` for lost deals mode and summary.
+    - `client/src/pages/Orders.jsx`: Expanded default period to 30 days and split Date/Time columns in the main table.
+    - `client/src/pages/analytics/LostDealsTab.jsx`: Expanded default period to 30 days, added explicit Date/Time columns, and updated anomaly card label to `>1%`.
+    - `client/src/pages/AboutPage.jsx`: Added new About tab explaining each dashboard section, key formulas, and mock-data pipeline.
+    - `scripts/build_dev_journal_timeline.py` + `client/src/content/devJournalTimeline.json`: Added DEV_JOURNAL parser and generated timeline JSON.
+    - `client/src/pages/UpdatesPage.jsx`: Added readable timeline UI based on `DEV_JOURNAL.md` data.
+    - `client/src/components/DashboardLayout.jsx` + `client/src/App.jsx`: Added navigation and routes for `About` and `Updates`.
+- **Status**: Implemented.
+
 ## 2026-01-15 [Codex] [Pairs Dominant Venue]
 **Goal**: Add dominant venue + share on pairs grid without N+1 calls.
 - **Changes**:
@@ -879,3 +919,41 @@ Goal: Verify simulation endpoint and add the first Alpha Report UI page.
     - Unit Matching Rule: `Order.To_Token == Transaction.Asset_Out`.
     - UX Defaults: rolling 3-day Period A and active-first network selection.
 - **Status**: Implemented and build-validated.
+
+## 2026-02-12 [Codex] [Frontend Mock API Mode for Interview Demo]
+Goal: Run dashboard fully without backend/DB using static snapshots, while preserving ability to switch back to live API.
+- Changes:
+    - `client/src/mock/data/mockData.js`: Added fixture snapshots, venues, lost deals, orders, order details, hops/matches.
+    - `client/src/mock/mockApi.js`: Added in-browser fetch interceptor for `/api/v4/*` endpoints (pairs, venues, orders, details, deep-dive, lost-deals, simulate-preview).
+    - `client/src/main.jsx`: Added conditional mock bootstrap controlled by `VITE_USE_MOCK_API=1`.
+    - `client/package.json`: Added scripts `dev:mock`, `build:mock`, `preview:mock`.
+    - `client/src/mock/README.md`: Added instructions for enabling mock mode and adding new date windows/snapshots.
+- How to verify:
+    - `cd client && npm run dev:mock`
+    - Open Overview, Orders, Pair Details, Order Details, Lost Deals, and Alpha Report; all should work without backend.
+    - `cd client && npm run dev` keeps live backend path unchanged.
+- Status: Implemented.
+
+## 2026-02-12 [Codex] [Mock Data Scale-up to Monthly Window]
+Goal: Increase interview demo realism by extending mock coverage to about one month with larger Orders/Lost Deals datasets and full drill-down support.
+- Changes:
+    - `client/src/mock/data/mockData.js`: Expanded snapshots date ranges (`2026-01-15` -> `2026-03-15`) for month-long period selection.
+    - `client/src/mock/data/mockData.js`: Added generated monthly datasets `LOST_DEALS_MONTH` (140 rows) and `ROOT_ORDERS_MONTH` (144 rows).
+    - `client/src/mock/data/mockData.js`: Added synthetic detail builder so every generated root order has `order_details` + hops + matches.
+    - `client/src/mock/README.md`: Documented current mock volume and how to scale `days` constants.
+- How to verify:
+    - `cd client && npm run dev:mock` then open `/orders` and `/lost-deals`; pagination/filters should show much denser data.
+    - Open any order row and verify `/order/{id}` details render (no 404 in mock mode).
+- Status: Implemented.
+
+## 2026-02-12 [Codex] [Mock Pairs Grid Expansion + Period A 30d Default]
+Goal: Show more pairs in Overview and default Period A to the latest 30 days for interview demos.
+- Changes:
+    - `client/src/mock/mockApi.js`: Added synthetic pair expansion (`augmentPairs`) so `/api/v4/pairs` returns denser pair coverage.
+    - `client/src/mock/mockApi.js`: Added generated fallback for `/api/v4/pairs/{pair}/venues` when pair is synthetic (expanded rows still show venue metrics).
+    - `client/src/pages/OverviewPage.jsx`: Changed default Period A to `today-30 .. today`; Period B defaults to prior 30-day window.
+    - `client/src/mock/README.md`: Documented where synthetic pair generation lives.
+- How to verify:
+    - `cd client && npm run dev:mock` and open Overview.
+    - Pairs Grid should display significantly more pairs; default date range in Period A should be one month.
+- Status: Implemented.

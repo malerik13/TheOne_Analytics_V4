@@ -1,20 +1,6 @@
-INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_V4']
+INFO:     Will watch for changes in these directories: ['/Users/yaroslavqa/Documents/TheOne_Analytics_Demo']
 INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-INFO:     Started reloader process [39735] using StatReload
-INFO:     Started server process [39799]
-INFO:     Waiting for application startup.
-INFO:     Application startup complete.
-INFO:     127.0.0.1:52192 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52502 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
-INFO:     127.0.0.1:52609 - "GET /api/v4/lost-deals?period_start=2026-02-07T00%3A00%3A00.000Z&period_end=2026-02-10T00%3A00%3A00.000Z&limit=200&offset=0&sort_by=time&sort_dir=desc&mode=standard HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53762 - "GET /api/v4/analytics/lost-deals/routes HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53974 - "GET /api/v4/analytics/lost-deals/routes HTTP/1.1" 200 OK
-INFO:     127.0.0.1:53998 - "GET /api/v4/analytics/lost-deals/routes HTTP/1.1" 200 OK
-WARNING:  StatReload detected changes in 'server/constants.py'. Reloading...
-INFO:     Shutting down
-INFO:     Waiting for application shutdown.
-INFO:     Application shutdown complete.
-INFO:     Finished server process [39799]
-INFO:     Started server process [42659]
+INFO:     Started reloader process [49402] using StatReload
+INFO:     Started server process [49462]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.

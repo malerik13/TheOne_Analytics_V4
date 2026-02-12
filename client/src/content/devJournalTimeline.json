@@ -1,0 +1,1070 @@
+{
+  "entries": [
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Pair Drilldown Snapshot Reliability",
+      "goal": "Make Orders and Pair drill-down fully reliable in mock mode without live backend dependencies.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/mock/mockApi.js`: Added canonical pair parsing (`pair_slug` synthesis from `asset_in/asset_out/pair`) so `/api/v4/orders?pair_slug=...` works even when source rows do not have `pair_slug`.",
+        "`client/src/mock/mockApi.js`: Updated pair filtering to match both directions (`A-B` and `B-A`) for robust drill-down and manual filters.",
+        "`client/src/mock/mockApi.js`: Added `buildPairVenuesFromOrders` fallback so `/api/v4/pairs/{pair}/venues` returns venue snapshot data from `root_orders` when fixture/synthetic pair rows are missing.",
+        "`client/src/pages/PairDetailsPage.jsx`: Default range now reads mock snapshot window (with 30d fallback) instead of hardcoded 3 days.",
+        "`client/src/pages/Orders.jsx`: Added one-time auto-reset fallback when first load is empty (typically from browser autofilled filters), plus manual reset flow retained."
+      ],
+      "body_markdown": "**Goal**: Make Orders and Pair drill-down fully reliable in mock mode without live backend dependencies.\n- **Changes**:\n    - `client/src/mock/mockApi.js`: Added canonical pair parsing (`pair_slug` synthesis from `asset_in/asset_out/pair`) so `/api/v4/orders?pair_slug=...` works even when source rows do not have `pair_slug`.\n    - `client/src/mock/mockApi.js`: Updated pair filtering to match both directions (`A-B` and `B-A`) for robust drill-down and manual filters.\n    - `client/src/mock/mockApi.js`: Added `buildPairVenuesFromOrders` fallback so `/api/v4/pairs/{pair}/venues` returns venue snapshot data from `root_orders` when fixture/synthetic pair rows are missing.\n    - `client/src/pages/PairDetailsPage.jsx`: Default range now reads mock snapshot window (with 30d fallback) instead of hardcoded 3 days.\n    - `client/src/pages/Orders.jsx`: Added one-time auto-reset fallback when first load is empty (typically from browser autofilled filters), plus manual reset flow retained.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Orders Empty Guardrail",
+      "goal": "Prevent empty Orders table in mock interview mode when date filters drift out of snapshot window.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/mock/mockApi.js`: Added date-filter fallback in `buildOrdersPayload` to return full snapshot rows when date slicing yields zero results; exposed `mock_info.date_fallback_applied`."
+      ],
+      "body_markdown": "**Goal**: Prevent empty Orders table in mock interview mode when date filters drift out of snapshot window.\n- **Changes**:\n    - `client/src/mock/mockApi.js`: Added date-filter fallback in `buildOrdersPayload` to return full snapshot rows when date slicing yields zero results; exposed `mock_info.date_fallback_applied`.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Interview Demo Corrections",
+      "goal": "Fix ordering/documentation consistency and stabilize mock-first behavior on localhost.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/UpdatesPage.jsx`: Enforced timeline order `newest -> oldest` with deterministic date sort.",
+        "`client/src/pages/AboutPage.jsx`: Expanded Metric Formulas section to map formulas to explicit fields, including `fee_room_*`, `miss_w_mean`, and deep-dive `avg_risk_p90`.",
+        "`client/src/pages/Orders.jsx` + `client/src/pages/analytics/LostDealsTab.jsx`: Default period now reads mock snapshot range to avoid empty tables when demo date drifts; Orders keeps default newest-first sorting.",
+        "`client/src/main.jsx`: Enabled mock API by default (`VITE_USE_MOCK_API !== '0'`) for stable interview demo on `localhost:5173`.",
+        "`client/src/pages/OverviewPage.jsx`: Fixed compare KPI aggregation (no double counting of A+B) and auto-swap date ranges on compare enable so `Period A` is older and `Period B` is newer."
+      ],
+      "body_markdown": "**Goal**: Fix ordering/documentation consistency and stabilize mock-first behavior on localhost.\n- **Changes**:\n    - `client/src/pages/UpdatesPage.jsx`: Enforced timeline order `newest -> oldest` with deterministic date sort.\n    - `client/src/pages/AboutPage.jsx`: Expanded Metric Formulas section to map formulas to explicit fields, including `fee_room_*`, `miss_w_mean`, and deep-dive `avg_risk_p90`.\n    - `client/src/pages/Orders.jsx` + `client/src/pages/analytics/LostDealsTab.jsx`: Default period now reads mock snapshot range to avoid empty tables when demo date drifts; Orders keeps default newest-first sorting.\n    - `client/src/main.jsx`: Enabled mock API by default (`VITE_USE_MOCK_API !== '0'`) for stable interview demo on `localhost:5173`.\n    - `client/src/pages/OverviewPage.jsx`: Fixed compare KPI aggregation (no double counting of A+B) and auto-swap date ranges on compare enable so `Period A` is older and `Period B` is newer.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Real-Derived Mock Expansion + Demo Docs Tabs",
+      "goal": "Prepare interview-safe demo with large realistic mocked datasets, clear documentation tabs, and stable mock drill-down behavior.",
+      "status": "Implemented.",
+      "changes": [
+        "`scripts/generate_real_mock_data.py`: Increased export caps to `MAX_ORDERS=5000`, `MAX_LOST_DEALS=12000`.",
+        "`client/src/mock/data/realMockData.json`: Re-generated from real DB-derived analytics snapshot for last 30 days (`~8.0M` volume, `~4.8k` orders, `12000` lost deals).",
+        "`client/src/mock/mockApi.js`: Added synthetic detail/hops/matches fallback generated from `root_orders` when `order_details` is empty; normalized anomaly threshold usage to `1%` for lost deals mode and summary.",
+        "`client/src/pages/Orders.jsx`: Expanded default period to 30 days and split Date/Time columns in the main table.",
+        "`client/src/pages/analytics/LostDealsTab.jsx`: Expanded default period to 30 days, added explicit Date/Time columns, and updated anomaly card label to `>1%`.",
+        "`client/src/pages/AboutPage.jsx`: Added new About tab explaining each dashboard section, key formulas, and mock-data pipeline.",
+        "`scripts/build_dev_journal_timeline.py` + `client/src/content/devJournalTimeline.json`: Added DEV_JOURNAL parser and generated timeline JSON.",
+        "`client/src/pages/UpdatesPage.jsx`: Added readable timeline UI based on `DEV_JOURNAL.md` data."
+      ],
+      "body_markdown": "**Goal**: Prepare interview-safe demo with large realistic mocked datasets, clear documentation tabs, and stable mock drill-down behavior.\n- **Changes**:\n    - `scripts/generate_real_mock_data.py`: Increased export caps to `MAX_ORDERS=5000`, `MAX_LOST_DEALS=12000`.\n    - `client/src/mock/data/realMockData.json`: Re-generated from real DB-derived analytics snapshot for last 30 days (`~8.0M` volume, `~4.8k` orders, `12000` lost deals).\n    - `client/src/mock/mockApi.js`: Added synthetic detail/hops/matches fallback generated from `root_orders` when `order_details` is empty; normalized anomaly threshold usage to `1%` for lost deals mode and summary.\n    - `client/src/pages/Orders.jsx`: Expanded default period to 30 days and split Date/Time columns in the main table.\n    - `client/src/pages/analytics/LostDealsTab.jsx`: Expanded default period to 30 days, added explicit Date/Time columns, and updated anomaly card label to `>1%`.\n    - `client/src/pages/AboutPage.jsx`: Added new About tab explaining each dashboard section, key formulas, and mock-data pipeline.\n    - `scripts/build_dev_journal_timeline.py` + `client/src/content/devJournalTimeline.json`: Added DEV_JOURNAL parser and generated timeline JSON.\n    - `client/src/pages/UpdatesPage.jsx`: Added readable timeline UI based on `DEV_JOURNAL.md` data.\n    - `client/src/components/DashboardLayout.jsx` + `client/src/App.jsx`: Added navigation and routes for `About` and `Updates`.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Pairs Dominant Venue",
+      "goal": "Add dominant venue + share on pairs grid without N+1 calls.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added core SQL for match-volume dominance per pair and mapped venue + share into pair rows.",
+        "`server/schemas.py`: Added dominant venue fields and share to pair metrics + delta.",
+        "`server/main.py`: Added compare delta for dominant_venue_share.",
+        "`client/src/components/PairsGrid.jsx`: Added Dom Venue and Share columns + CSV export fields."
+      ],
+      "body_markdown": "**Goal**: Add dominant venue + share on pairs grid without N+1 calls.\n- **Changes**:\n    - `server/services/analytics.py`: Added core SQL for match-volume dominance per pair and mapped venue + share into pair rows.\n    - `server/schemas.py`: Added dominant venue fields and share to pair metrics + delta.\n    - `server/main.py`: Added compare delta for dominant_venue_share.\n    - `client/src/components/PairsGrid.jsx`: Added Dom Venue and Share columns + CSV export fields.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Dominant Venue Meta Contract",
+      "goal": "Document dominant venue + share semantics in /api/v4/pairs meta.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/main.py`: Added dominant_venue_definition and dominant_venue_share_definition to meta."
+      ],
+      "body_markdown": "**Goal**: Document dominant venue + share semantics in /api/v4/pairs meta.\n- **Changes**:\n    - `server/main.py`: Added dominant_venue_definition and dominant_venue_share_definition to meta.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Miss Allocation v1",
+      "goal": "Allocate order-level miss to venues proportionally by match USD volume.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added USD-proportional miss allocation in `get_pair_venues` (miss_w_mean/miss_p90/neg_rate).",
+        "**Caveat**: Uses implied USD price from match volume per solver order; values are approximate."
+      ],
+      "body_markdown": "**Goal**: Allocate order-level miss to venues proportionally by match USD volume.\n- **Changes**:\n    - `server/services/analytics.py`: Added USD-proportional miss allocation in `get_pair_venues` (miss_w_mean/miss_p90/neg_rate).\n- **Caveat**: Uses implied USD price from match volume per solver order; values are approximate.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "By Venue Orders Semantics",
+      "goal": "Align By Venue \"Orders\" count with solver orders used for miss metrics.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Use solver-order count when miss allocation exists; fallback to core order count otherwise.",
+        "`client/src/pages/PairDetailsPage.jsx`: Added tooltip clarifying solver-order semantics."
+      ],
+      "body_markdown": "**Goal**: Align By Venue \"Orders\" count with solver orders used for miss metrics.\n- **Changes**:\n    - `server/services/analytics.py`: Use solver-order count when miss allocation exists; fallback to core order count otherwise.\n    - `client/src/pages/PairDetailsPage.jsx`: Added tooltip clarifying solver-order semantics.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Orders Semantics Consistency",
+      "goal": "Ensure “Orders” consistently means solver orders (group_order_id) across the dashboard.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Set By Venue total_orders to solver-order count (core_orders kept for diagnostics).",
+        "`client/src/components/PairsGrid.jsx`: Clarified Orders tooltip as solver-order count.",
+        "`client/src/pages/PairDetailsPage.jsx`: Updated Orders tooltip to solver-order wording."
+      ],
+      "body_markdown": "**Goal**: Ensure “Orders” consistently means solver orders (group_order_id) across the dashboard.\n- **Changes**:\n    - `server/services/analytics.py`: Set By Venue total_orders to solver-order count (core_orders kept for diagnostics).\n    - `client/src/components/PairsGrid.jsx`: Clarified Orders tooltip as solver-order count.\n    - `client/src/pages/PairDetailsPage.jsx`: Updated Orders tooltip to solver-order wording.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Pairs Orders Solver-Only",
+      "goal": "Ensure /api/v4/pairs total_orders strictly counts solver orders (group_order_id).",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: total_orders now uses COUNT(DISTINCT group_order_id) in pair metrics."
+      ],
+      "body_markdown": "**Goal**: Ensure /api/v4/pairs total_orders strictly counts solver orders (group_order_id).\n- **Changes**:\n    - `server/services/analytics.py`: total_orders now uses COUNT(DISTINCT group_order_id) in pair metrics.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Overview Venues Orders Solver-Only",
+      "goal": "Ensure /api/v4/venues total_orders counts solver orders (group_order_id) only.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Venues summary uses solver-order mapping from enriched_quote_logs for total_orders."
+      ],
+      "body_markdown": "**Goal**: Ensure /api/v4/venues total_orders counts solver orders (group_order_id) only.\n- **Changes**:\n    - `server/services/analytics.py`: Venues summary uses solver-order mapping from enriched_quote_logs for total_orders.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Overview Venues Solver-Only Metrics",
+      "goal": "Ensure /api/v4/venues volume/matches/latency are solver-only.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Filtered venue stats to matches linked to solver core orders only."
+      ],
+      "body_markdown": "**Goal**: Ensure /api/v4/venues volume/matches/latency are solver-only.\n- **Changes**:\n    - `server/services/analytics.py`: Filtered venue stats to matches linked to solver core orders only.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venues Executed Matches Only",
+      "goal": "Count executed matches only (status 5/6) in venue metrics.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Filtered venue match queries to status IN (5, 6) for /venues and /pairs/{pair}/venues."
+      ],
+      "body_markdown": "**Goal**: Count executed matches only (status 5/6) in venue metrics.\n- **Changes**:\n    - `server/services/analytics.py`: Filtered venue match queries to status IN (5, 6) for /venues and /pairs/{pair}/venues.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Solver-Only Executed Matches",
+      "goal": "Apply solver-only + executed-only matches (5/6) to venues and dominant venue.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added status IN (5, 6) to dominant venue match aggregation."
+      ],
+      "body_markdown": "**Goal**: Apply solver-only + executed-only matches (5/6) to venues and dominant venue.\n- **Changes**:\n    - `server/services/analytics.py`: Added status IN (5, 6) to dominant venue match aggregation.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venues Semantics Meta",
+      "goal": "Document solver-only + executed-only venue semantics in API meta.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/main.py`: Added venues_definition to /api/v4/venues and /api/v4/venues/compare meta.",
+        "`server/schemas.py`: Added optional meta to VenuesResponse.",
+        "**Smoke**:",
+        "`curl \"http://localhost:8002/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z&limit=20\"`",
+        "Expect: no DEX rows if they only had FAILED matches; match_count/volume_usd reflect executed matches only."
+      ],
+      "body_markdown": "**Goal**: Document solver-only + executed-only venue semantics in API meta.\n- **Changes**:\n    - `server/main.py`: Added venues_definition to /api/v4/venues and /api/v4/venues/compare meta.\n    - `server/schemas.py`: Added optional meta to VenuesResponse.\n- **Smoke**:\n    - `curl \"http://localhost:8002/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z&limit=20\"`\n    - Expect: no DEX rows if they only had FAILED matches; match_count/volume_usd reflect executed matches only.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venues Summary Overview",
+      "goal": "Add venues summary endpoints and Overview table with compare latency delta.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added core-only venues summary/compare aggregation for match volume and latency.",
+        "`server/main.py`: Added `/api/v4/venues` and `/api/v4/venues/compare` endpoints with baseline/latency meta.",
+        "`server/schemas.py`: Added venues summary/compare response models.",
+        "`client/src/pages/OverviewPage.jsx`: Added Venues Summary table with sorting and latency delta in compare mode.",
+        "**Smoke**:",
+        "`/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.",
+        "Compare mode renders P90 latency delta line (Period B - Period A)."
+      ],
+      "body_markdown": "**Goal**: Add venues summary endpoints and Overview table with compare latency delta.\n- **Changes**:\n    - `server/services/analytics.py`: Added core-only venues summary/compare aggregation for match volume and latency.\n    - `server/main.py`: Added `/api/v4/venues` and `/api/v4/venues/compare` endpoints with baseline/latency meta.\n    - `server/schemas.py`: Added venues summary/compare response models.\n    - `client/src/pages/OverviewPage.jsx`: Added Venues Summary table with sorting and latency delta in compare mode.\n- **Smoke**:\n    - `/api/v4/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.\n    - Compare mode renders P90 latency delta line (Period B - Period A).\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venues Guardrails",
+      "goal": "Add top-N limiting, safe volume share, and latency cap for wide ranges.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/main.py`: Added `limit` query param (clamped 1..100) for venues endpoints.",
+        "`server/services/analytics.py`: Added MAX_ORDER_IDS guardrail for latency, and applied top-N slicing after volume_share calc.",
+        "`client/src/pages/OverviewPage.jsx` + `client/src/pages/PairDetailsPage.jsx`: Added “Top 20 by volume” hints and pass limit."
+      ],
+      "body_markdown": "**Goal**: Add top-N limiting, safe volume share, and latency cap for wide ranges.\n- **Changes**:\n    - `server/main.py`: Added `limit` query param (clamped 1..100) for venues endpoints.\n    - `server/services/analytics.py`: Added MAX_ORDER_IDS guardrail for latency, and applied top-N slicing after volume_share calc.\n    - `client/src/pages/OverviewPage.jsx` + `client/src/pages/PairDetailsPage.jsx`: Added “Top 20 by volume” hints and pass limit.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Order Detail Endpoint with Hybrid Join",
+      "goal": "Implement missing `GET /api/v4/orders/{order_id}` endpoint for forensic order analysis.",
+      "status": "**Implementation complete. Server restart required to activate new endpoint.**",
+      "changes": [
+        "`server/services/analytics.py`: Added `_SQL_ORDER_DETAIL_V2` query with Hybrid Join pattern `((o.group_id != 0 AND o.group_id = eql.group_order_id) OR (o.group_id = 0 AND o.id = eql.group_order_id))` to link `enriched_quote_logs` (broker_intents) with `orders` (the_one_core).",
+        "`server/services/analytics.py`: Added `_SQL_MATCHES` query to retrieve execution details from `matches` table.",
+        "`server/services/analytics.py`: Implemented `get_order_detail_v2` function with:",
+        "User net promise calculation from `hr_est_amount_out`",
+        "Target promise prorated by `filled_ratio`",
+        "Net profit formula: `exec_out_usd - (target_promise * price_ratio) - network_fee_usd`",
+        "Venue ID to name mapping (5→BINANCE, 6→BYBIT, 7→GATE, 8→MEXC, 1→UNI_V3)",
+        "Fallback logic for orders missing in enriched_quote_logs"
+      ],
+      "body_markdown": "**Goal**: Implement missing `GET /api/v4/orders/{order_id}` endpoint for forensic order analysis.\n- **Changes**:\n    - `server/services/analytics.py`: Added `_SQL_ORDER_DETAIL_V2` query with Hybrid Join pattern `((o.group_id != 0 AND o.group_id = eql.group_order_id) OR (o.group_id = 0 AND o.id = eql.group_order_id))` to link `enriched_quote_logs` (broker_intents) with `orders` (the_one_core).\n    - `server/services/analytics.py`: Added `_SQL_MATCHES` query to retrieve execution details from `matches` table.\n    - `server/services/analytics.py`: Implemented `get_order_detail_v2` function with:\n        - User net promise calculation from `hr_est_amount_out`\n        - Target promise prorated by `filled_ratio`\n        - Net profit formula: `exec_out_usd - (target_promise * price_ratio) - network_fee_usd`\n        - Venue ID to name mapping (5→BINANCE, 6→BYBIT, 7→GATE, 8→MEXC, 1→UNI_V3)\n        - Fallback logic for orders missing in enriched_quote_logs\n    - `server/main.py`: Added `/api/v4/orders/{order_id}` endpoint route.\n    - `server/main.py`: Updated imports to include `get_order_detail_v2`.\n- **Impact**: Frontend can now request detailed order forensics at `/api/v4/orders/{order_id}` with complete financial breakdown and venue-mapped matches.\n- **Status**: **Implementation complete. Server restart required to activate new endpoint.**"
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "SWAPP UI + API Bridge Stabilization",
+      "goal": "Restore frontend-backend connectivity, align UI with SWAPP/Shadcn, and reduce UI flicker.",
+      "status": null,
+      "changes": [
+        "`client/vite.config.js`: Added Vite alias support, Node path resolution, and proxy config (`/api` -> `localhost:8002` with changeOrigin and rewrite).",
+        "`client/jsconfig.json`: Added `@/*` alias mapping to `src`.",
+        "`client/components.json`: Set Shadcn style to `default` and base color to `slate`.",
+        "`client/tailwind.config.js`: Replaced legacy palette with SWAPP tokens, added `success` and `violet` aliases, updated font stack to Inter.",
+        "`client/src/index.css`: Overwrote with SWAPP CSS variables, Inter import, updated background utilities.",
+        "`client/src/components/ui/*`: Installed Shadcn components (table, card, badge, tooltip, skeleton, tabs, etc.).",
+        "`client/src/components/DashboardLayout.jsx`: Added layout with tabs and route-aware navigation.",
+        "`client/src/components/KpiHeader.jsx`: Added KPI header using Shadcn Card + Tooltip, profit color logic."
+      ],
+      "body_markdown": "**Goal**: Restore frontend-backend connectivity, align UI with SWAPP/Shadcn, and reduce UI flicker.\n- **Changes**:\n    - `client/vite.config.js`: Added Vite alias support, Node path resolution, and proxy config (`/api` -> `localhost:8002` with changeOrigin and rewrite).\n    - `client/jsconfig.json`: Added `@/*` alias mapping to `src`.\n    - `client/components.json`: Set Shadcn style to `default` and base color to `slate`.\n    - `client/tailwind.config.js`: Replaced legacy palette with SWAPP tokens, added `success` and `violet` aliases, updated font stack to Inter.\n    - `client/src/index.css`: Overwrote with SWAPP CSS variables, Inter import, updated background utilities.\n    - `client/src/components/ui/*`: Installed Shadcn components (table, card, badge, tooltip, skeleton, tabs, etc.).\n    - `client/src/components/DashboardLayout.jsx`: Added layout with tabs and route-aware navigation.\n    - `client/src/components/KpiHeader.jsx`: Added KPI header using Shadcn Card + Tooltip, profit color logic.\n    - `client/src/components/PairsGrid.jsx`: Rebuilt with Shadcn Table, added safe data guards and stable row keys.\n    - `client/src/pages/OverviewPage.jsx`: Refactored KPIs to `KpiHeader`, optimized fetch dependencies to reduce flicker.\n    - `client/src/pages/Orders.jsx` and `client/src/pages/Settings.jsx`: Added stub pages.\n    - `client/src/App.jsx`: Wrapped routes with `DashboardLayout` and added `/orders` and `/settings`.\n    - `client/src/pages/PairDetailsPage.jsx` and `client/src/pages/OrderDetailsPage.jsx`: Removed internal layout wrappers (handled in App).\n- **Impact**: Frontend now uses SWAPP/Shadcn components, proxying is stable, and data mapping is guarded against undefined payloads."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "PairsGrid Column Sizing",
+      "goal": "Reduce excessive column width in the Pairs table.",
+      "status": null,
+      "changes": [
+        "`client/src/components/PairsGrid.jsx`: Removed `min-w-*` constraints from table headers and switched the table to `table-auto` layout for content-sized columns."
+      ],
+      "body_markdown": "**Goal**: Reduce excessive column width in the Pairs table.\n- **Changes**:\n    - `client/src/components/PairsGrid.jsx`: Removed `min-w-*` constraints from table headers and switched the table to `table-auto` layout for content-sized columns.\n- **Impact**: Columns now size to content and avoid oversized spacing."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "PairsGrid Signed Metric Colors",
+      "goal": "Make negative Miss P90/W-Mean values visually obvious.",
+      "status": null,
+      "changes": [
+        "`client/src/components/PairsGrid.jsx`: Added signed color styling for Miss P90 and Miss W-Mean (negative = red, positive = green), including deltas in compare mode."
+      ],
+      "body_markdown": "**Goal**: Make negative Miss P90/W-Mean values visually obvious.\n- **Changes**:\n    - `client/src/components/PairsGrid.jsx`: Added signed color styling for Miss P90 and Miss W-Mean (negative = red, positive = green), including deltas in compare mode.\n- **Impact**: Minus values are clearly visible via red tint, plus values in green."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Drill-Down Routing & Pair/Order UX",
+      "goal": "Preserve date context across drill-down navigation and improve Pair/Order UX clarity.",
+      "status": null,
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Synced Period A/B and compare mode to URL query params (`a_start`, `a_end`, `b_start`, `b_end`, `compare`); added `pairLinkParams` for shareable navigation.",
+        "`client/src/components/PairsGrid.jsx`: Appended query params to pair links for date range persistence.",
+        "`client/src/pages/PairDetailsPage.jsx`: Rebuilt to read URL params, default to Current period in compare mode, added header metrics (Volume, Avg Slippage, Total Fee), and outlier highlighting with anomaly icon.",
+        "`client/src/components/OrderRouteVisualizer.jsx`: Added draft route visualization component for Order Details.",
+        "`client/src/pages/OrderDetailsPage.jsx`: Integrated `OrderRouteVisualizer`."
+      ],
+      "body_markdown": "**Goal**: Preserve date context across drill-down navigation and improve Pair/Order UX clarity.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Synced Period A/B and compare mode to URL query params (`a_start`, `a_end`, `b_start`, `b_end`, `compare`); added `pairLinkParams` for shareable navigation.\n    - `client/src/components/PairsGrid.jsx`: Appended query params to pair links for date range persistence.\n    - `client/src/pages/PairDetailsPage.jsx`: Rebuilt to read URL params, default to Current period in compare mode, added header metrics (Volume, Avg Slippage, Total Fee), and outlier highlighting with anomaly icon.\n    - `client/src/components/OrderRouteVisualizer.jsx`: Added draft route visualization component for Order Details.\n    - `client/src/pages/OrderDetailsPage.jsx`: Integrated `OrderRouteVisualizer`.\n- **Impact**: Date ranges no longer reset on drill-down; Pair details now reflect selected period with anomaly cues; Order details include a clear route summary."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Orders API Hybrid Join Fields",
+      "goal": "Extend `/api/v4/orders` with Hybrid Join fields for status, fees, and net profit.",
+      "status": null,
+      "changes": [
+        "`server/services/analytics.py`: Reworked `_SQL_ORDER_DRILLDOWN` to join `the_one_core.public.orders` using the Hybrid Join, add `status`, `network_fee_usd`, `exec_out_usd`, and compute `net_profit_usd` in SQL with NULL-safe fees.",
+        "`server/services/analytics.py`: Preserved SQL-derived fees when core lookup by order_id is missing; set `fee_usd`/`network_fee_usd` without overwriting.",
+        "`server/schemas.py`: Added `OrderListItem` and `OrdersResponse` Pydantic models (Pydantic v2).",
+        "`server/main.py`: Applied `response_model=OrdersResponse` to `/api/v4/orders`."
+      ],
+      "body_markdown": "**Goal**: Extend `/api/v4/orders` with Hybrid Join fields for status, fees, and net profit.\n- **Changes**:\n    - `server/services/analytics.py`: Reworked `_SQL_ORDER_DRILLDOWN` to join `the_one_core.public.orders` using the Hybrid Join, add `status`, `network_fee_usd`, `exec_out_usd`, and compute `net_profit_usd` in SQL with NULL-safe fees.\n    - `server/services/analytics.py`: Preserved SQL-derived fees when core lookup by order_id is missing; set `fee_usd`/`network_fee_usd` without overwriting.\n    - `server/schemas.py`: Added `OrderListItem` and `OrdersResponse` Pydantic models (Pydantic v2).\n    - `server/main.py`: Applied `response_model=OrdersResponse` to `/api/v4/orders`.\n- **Impact**: Orders list now surfaces core status, fees, exec_out_usd, and net_profit_usd via Hybrid Join."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Order Details Forensics View",
+      "goal": "Implement a forensic Order Details page using Shadcn UI.",
+      "status": null,
+      "changes": [
+        "`client/src/pages/OrderDetailsPage.jsx`: Rebuilt to use Shadcn Cards, Badges, Table, Separator, and Skeletons; added breadcrumbs and status badge logic; added financial forensics cards (Promise, Fact, Slippage, Net Profit) with proper color semantics.",
+        "`client/src/components/RouteVisualizer.jsx`: Added a route visualization component (Token A → venues → Token B) using Badges and arrows.",
+        "`client/src/components/ui/separator.jsx`: Added Shadcn Separator component.",
+        "`client/package.json`, `client/package-lock.json`: Added `@radix-ui/react-separator` dependency.",
+        "`client/src/components/OrderRouteVisualizer.jsx`: Removed in favor of `RouteVisualizer`."
+      ],
+      "body_markdown": "**Goal**: Implement a forensic Order Details page using Shadcn UI.\n- **Changes**:\n    - `client/src/pages/OrderDetailsPage.jsx`: Rebuilt to use Shadcn Cards, Badges, Table, Separator, and Skeletons; added breadcrumbs and status badge logic; added financial forensics cards (Promise, Fact, Slippage, Net Profit) with proper color semantics.\n    - `client/src/components/RouteVisualizer.jsx`: Added a route visualization component (Token A → venues → Token B) using Badges and arrows.\n    - `client/src/components/ui/separator.jsx`: Added Shadcn Separator component.\n    - `client/package.json`, `client/package-lock.json`: Added `@radix-ui/react-separator` dependency.\n    - `client/src/components/OrderRouteVisualizer.jsx`: Removed in favor of `RouteVisualizer`.\n- **Impact**: Order Details now matches PRD 5.3 intent, highlights net profit truth, and uses consistent Shadcn styling."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Frontend Stabilization",
+      "goal": "Stabilize API flow and reduce flicker.",
+      "status": null,
+      "changes": [
+        "`vite.config.js`: Updated proxy to correctly forward `/api` to `localhost:8002`.",
+        "`OverviewPage.jsx`: Optimized `fetchData` dependency array to use primitive date strings.",
+        "`PairsGrid.jsx`: Added specific null checks (`pair?.current ?? pair?.period_a`) to prevent crashes on empty data."
+      ],
+      "body_markdown": "**Goal**: Stabilize API flow and reduce flicker.\n- **Changes**:\n    - `vite.config.js`: Updated proxy to correctly forward `/api` to `localhost:8002`.\n    - `OverviewPage.jsx`: Optimized `fetchData` dependency array to use primitive date strings.\n    - `PairsGrid.jsx`: Added specific null checks (`pair?.current ?? pair?.period_a`) to prevent crashes on empty data.\n- **Impact**: Reduced unnecessary re-renders and fixed potential proxy issues.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "UI Refactor Planning",
+      "goal": "Align UI with SWAPP design system and Shadcn components.",
+      "status": null,
+      "changes": [
+        "**Analysis**:",
+        "Backend JSON structure verified against frontend requirements (perfect match).",
+        "`tailwind.config.js` and `index.css` verified as up-to-date.",
+        "**Next Steps**:"
+      ],
+      "body_markdown": "**Goal**: Align UI with SWAPP design system and Shadcn components.\n- **Analysis**:\n    - Backend JSON structure verified against frontend requirements (perfect match).\n    - `tailwind.config.js` and `index.css` verified as up-to-date.\n- **Next Steps**:\n    1.  Implement Stub Pages (`OrdersPage`, `SettingsPage`).\n    2.  Wire `DashboardLayout` in `App.jsx`.\n    3.  Refactor `OverviewPage` KPI cards to use Shadcn `Card` + `Tooltip`."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Environment Fix",
+      "goal": "Resolve \"Failed to load analytics data\" error.",
+      "status": "Dashboard fully functional.",
+      "changes": [
+        "**Root Cause**: `client/.env.local` was pointing to port `5182`, but backend runs on `8002`.",
+        "**Fix**: Updated `VITE_API_BASE` to `http://localhost:8002`.",
+        "**Status**: Dashboard fully functional.",
+        "Bug status: Fixed."
+      ],
+      "body_markdown": "**Goal**: Resolve \"Failed to load analytics data\" error.\n- **Root Cause**: `client/.env.local` was pointing to port `5182`, but backend runs on `8002`.\n- **Fix**: Updated `VITE_API_BASE` to `http://localhost:8002`.\n- **Status**: Dashboard fully functional.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "UI Refinement - Sidebar",
+      "goal": "Allow collapsing the sidebar to save screen space.",
+      "status": "Implemented.",
+      "changes": [
+        "`DashboardLayout.jsx`: Added `isCollapsed` state, dynamic width (64 -> 16), and Chevron toggle button. Hidden text content when collapsed.",
+        "`DashboardLayout.jsx` (Optimization): Reduced collapsed width to `w-4` (16px) and button size to `h-6 w-6`.",
+        "`DashboardLayout.jsx` (Default): Set sidebar to **collapsed** by default."
+      ],
+      "body_markdown": "**Goal**: Allow collapsing the sidebar to save screen space.\n- **Changes**:\n    - `DashboardLayout.jsx`: Added `isCollapsed` state, dynamic width (64 -> 16), and Chevron toggle button. Hidden text content when collapsed.\n    - `DashboardLayout.jsx` (Optimization): Reduced collapsed width to `w-4` (16px) and button size to `h-6 w-6`.\n    - `DashboardLayout.jsx` (Default): Set sidebar to **collapsed** by default.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "UI Refinement - Date Pickers",
+      "goal": "Compact the date picker layout to reduce whitespace.",
+      "status": "Implemented.",
+      "changes": [
+        "`OverviewPage.jsx`: Changed date picker containers to `w-fit` (fit content) and aligned inputs in a single horizontal row (`flex-row`). Added animation for Period B."
+      ],
+      "body_markdown": "**Goal**: Compact the date picker layout to reduce whitespace.\n- **Changes**:\n    - `OverviewPage.jsx`: Changed date picker containers to `w-fit` (fit content) and aligned inputs in a single horizontal row (`flex-row`). Added animation for Period B.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Period A/B Chronological Logic Swap",
+      "goal": "Align Period selection with human chronological reasoning (Past → Present).",
+      "status": null,
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Swapped Period A and Period B roles. Period A is now **Baseline (Past)**, Period B is now **Current (Present)**. Updated default date ranges accordingly (A = older dates, B = newer dates). Delta calculation remains `current - base` (B - A). KPI summary now reads from Period B. Updated UI labels to reflect new semantics.",
+        "`client/src/components/PairsGrid.jsx`: Renamed status badge for dropped pairs from `'No Data (A)'` to `'Dropped'` with destructive tone (red) to reflect that the pair existed in Baseline (A) but is missing in Current (B)."
+      ],
+      "body_markdown": "**Goal**: Align Period selection with human chronological reasoning (Past → Present).\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Swapped Period A and Period B roles. Period A is now **Baseline (Past)**, Period B is now **Current (Present)**. Updated default date ranges accordingly (A = older dates, B = newer dates). Delta calculation remains `current - base` (B - A). KPI summary now reads from Period B. Updated UI labels to reflect new semantics.\n    - `client/src/components/PairsGrid.jsx`: Renamed status badge for dropped pairs from `'No Data (A)'` to `'Dropped'` with destructive tone (red) to reflect that the pair existed in Baseline (A) but is missing in Current (B).\n- **Impact**: Users can now set up \"Before Fix (A)\" vs \"After Fix (B)\" comparisons intuitively. Positive deltas mean improvement in the current period.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Fix: Single Mode Empty Display",
+      "goal": "Resolve bug where Single mode displayed empty data (all dashes) after Period A/B swap.",
+      "status": null,
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Made current data selection conditional: `isCompareMode ? pair.period_b : pair.period_a`. Applied to both KPI summary (line 111) and enrichedPairs calculation (line 169)."
+      ],
+      "body_markdown": "**Goal**: Resolve bug where Single mode displayed empty data (all dashes) after Period A/B swap.\n- **Root Cause**: After swapping Period A/B logic, the code unconditionally read from `period_b` for current data. However, in Single mode (when `isCompareMode` is false), the API only returns data in `period_a`.\n- **Fix**:\n    - `client/src/pages/OverviewPage.jsx`: Made current data selection conditional: `isCompareMode ? pair.period_b : pair.period_a`. Applied to both KPI summary (line 111) and enrichedPairs calculation (line 169).\n- **Impact**: Single mode now correctly displays pair data. Compare mode continues to use period_b as current.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Backend Split-Merge Fix",
+      "goal": "Eliminate cross-database join crashes and stabilize order list/detail queries.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Removed cross-DB join from `_SQL_ORDER_DRILLDOWN`; now broker-only metrics are fetched first, then merged with core DB data in Python.",
+        "`server/services/analytics.py`: `get_pair_orders` now queries core orders separately (id/group_id), aggregates status/fees/exec_out_usd/latency, derives venue from matches, and computes `miss_pct` + `net_profit_usd` in application merge.",
+        "`server/services/analytics.py`: `get_order_detail_v2` now uses the same split-merge flow (intent -> core orders -> matches), avoiding cross-DB joins and aggregating core stats across multi-hop groups."
+      ],
+      "body_markdown": "**Goal**: Eliminate cross-database join crashes and stabilize order list/detail queries.\n- **Changes**:\n    - `server/services/analytics.py`: Removed cross-DB join from `_SQL_ORDER_DRILLDOWN`; now broker-only metrics are fetched first, then merged with core DB data in Python.\n    - `server/services/analytics.py`: `get_pair_orders` now queries core orders separately (id/group_id), aggregates status/fees/exec_out_usd/latency, derives venue from matches, and computes `miss_pct` + `net_profit_usd` in application merge.\n    - `server/services/analytics.py`: `get_order_detail_v2` now uses the same split-merge flow (intent -> core orders -> matches), avoiding cross-DB joins and aggregating core stats across multi-hop groups.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "Legacy Cleanup",
+      "goal": "Enforce single source of truth for order details and remove cross-DB legacy code.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Removed legacy `get_order_detail` and its cross-DB SQL; promoted former `get_order_detail_v2` to `get_order_detail`.",
+        "`server/services/analytics.py`: Removed unused SQL constants tied to legacy detail queries.",
+        "`server/main.py`: Updated imports and both order detail routes to call the new `get_order_detail`."
+      ],
+      "body_markdown": "**Goal**: Enforce single source of truth for order details and remove cross-DB legacy code.\n- **Changes**:\n    - `server/services/analytics.py`: Removed legacy `get_order_detail` and its cross-DB SQL; promoted former `get_order_detail_v2` to `get_order_detail`.\n    - `server/services/analytics.py`: Removed unused SQL constants tied to legacy detail queries.\n    - `server/main.py`: Updated imports and both order detail routes to call the new `get_order_detail`.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Order List Venue + UX Polish",
+      "goal": "Fix undefined venue/fee/exec_out data in the Orders list and improve Pair Details UX.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Updated `get_pair_orders` to fetch `matches.liquidity_source`, map venues to user-friendly names (including multi-venue joins), and compute `exec_out` from core orders using side-aware filled amounts/values; ensured `fee` comes from `orders.network_fee_usd` with defaults.",
+        "`server/schemas.py`: Added `venue` and `fee` fields to `OrderListItem` while keeping existing fields for compatibility.",
+        "`client/src/pages/PairDetailsPage.jsx`: Added sortable headers, tooltip explanations for KPI cards, order-id copy button, and stricter execution formatting."
+      ],
+      "body_markdown": "**Goal**: Fix undefined venue/fee/exec_out data in the Orders list and improve Pair Details UX.\n- **Changes**:\n    - `server/services/analytics.py`: Updated `get_pair_orders` to fetch `matches.liquidity_source`, map venues to user-friendly names (including multi-venue joins), and compute `exec_out` from core orders using side-aware filled amounts/values; ensured `fee` comes from `orders.network_fee_usd` with defaults.\n    - `server/schemas.py`: Added `venue` and `fee` fields to `OrderListItem` while keeping existing fields for compatibility.\n    - `client/src/pages/PairDetailsPage.jsx`: Added sortable headers, tooltip explanations for KPI cards, order-id copy button, and stricter execution formatting.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Order List Exec Out Rollback",
+      "goal": "Fix inflated slippage/Fact values caused by overriding broker exec_out with core aggregates.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Kept exec_out from broker order drilldown for Pair Details display and removed core exec_out aggregation to avoid unit mismatches."
+      ],
+      "body_markdown": "**Goal**: Fix inflated slippage/Fact values caused by overriding broker exec_out with core aggregates.\n- **Changes**:\n    - `server/services/analytics.py`: Kept exec_out from broker order drilldown for Pair Details display and removed core exec_out aggregation to avoid unit mismatches.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Codex",
+      "title": "Pair Details Sorting + Tooltips Parity",
+      "goal": "Match Overview sorting behavior and tooltip UX on Pair Details.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/PairDetailsPage.jsx`: Swapped KPI tooltips to card-level hover, switched sort headers to Overview-style arrows (only active column), and aligned sort toggling to asc/desc/none."
+      ],
+      "body_markdown": "**Goal**: Match Overview sorting behavior and tooltip UX on Pair Details.\n- **Changes**:\n    - `client/src/pages/PairDetailsPage.jsx`: Swapped KPI tooltips to card-level hover, switched sort headers to Overview-style arrows (only active column), and aligned sort toggling to asc/desc/none.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-14",
+      "author": "Antigravity",
+      "title": "API Stabilization & Verification",
+      "goal": "Verify `/api/v4/orders` returns venue/fee and stabilize backend logic.",
+      "status": "**Verified and fully functional.**",
+      "changes": [
+        "`server/services/analytics.py`: Fixed `psycopg2.errors.UndefinedColumn` by replacing invalid `liquidity_source` with `COALESCE(buyer_liquidity_source, seller_liquidity_source)` in `get_pair_orders` and `get_order_detail`.",
+        "`server/services/analytics.py`: Fixed `IndentationError` in `get_order_detail` matches query.",
+        "**Verification**: Restarted server and verified via `curl` that `/api/v4/orders` returns `order_id`, `venue`, and `fee`."
+      ],
+      "body_markdown": "**Goal**: Verify `/api/v4/orders` returns venue/fee and stabilize backend logic.\n- **Changes**:\n    - `server/services/analytics.py`: Fixed `psycopg2.errors.UndefinedColumn` by replacing invalid `liquidity_source` with `COALESCE(buyer_liquidity_source, seller_liquidity_source)` in `get_pair_orders` and `get_order_detail`.\n    - `server/services/analytics.py`: Fixed `IndentationError` in `get_order_detail` matches query.\n    - **Verification**: Restarted server and verified via `curl` that `/api/v4/orders` returns `order_id`, `venue`, and `fee`.\n- **Status**: **Verified and fully functional.**\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "PRD",
+      "title": "Terminology Contract: Gross vs Promise",
+      "goal": "Remove ambiguity: Execution Quality uses Gross_Est_Adj vs Exec_Fact; Promise-based comparisons stay in Profit/Liability.",
+      "status": "Implemented.",
+      "changes": [
+        "`docs/prd.md`: Added Terminology Contract + split metric families + compatibility notes + compare table.",
+        "`docs/[RULES] AI_Agent_Master_Prompt.md`: Updated rules so Miss metrics use Gross_Est_Adj; Promise kept for profit."
+      ],
+      "body_markdown": "**Goal**: Remove ambiguity: Execution Quality uses Gross_Est_Adj vs Exec_Fact; Promise-based comparisons stay in Profit/Liability.\n- **Changes**:\n    - `docs/prd.md`: Added Terminology Contract + split metric families + compatibility notes + compare table.\n    - `docs/[RULES] AI_Agent_Master_Prompt.md`: Updated rules so Miss metrics use Gross_Est_Adj; Promise kept for profit.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Latency Delta Compare + Meta Contract",
+      "goal": "Show P90 latency deltas in compare mode and document compare contract in metadata.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Added display latency values and deltas in enriched pairs.",
+        "`client/src/components/PairsGrid.jsx`: Rendered P90 latency delta line with better-is-lower coloring.",
+        "`server/main.py`: Added baseline contract and filled ratio definition metadata to `/api/v4/pairs`."
+      ],
+      "body_markdown": "**Goal**: Show P90 latency deltas in compare mode and document compare contract in metadata.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Added display latency values and deltas in enriched pairs.\n    - `client/src/components/PairsGrid.jsx`: Rendered P90 latency delta line with better-is-lower coloring.\n    - `server/main.py`: Added baseline contract and filled ratio definition metadata to `/api/v4/pairs`.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Order Latency v0 + Cleanup",
+      "goal": "Show order latency (created→closed) and clean up compare latency delta display.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OrderDetailsPage.jsx`: Added Created At/Closed At display and latency v0 based on created_at → closed_at (fallback to updated_at).",
+        "`client/src/components/PairsGrid.jsx`: Simplified latency delta formatting to signed ms.",
+        "`client/src/pages/OverviewPage.jsx`: Removed unused displayLatencyBase."
+      ],
+      "body_markdown": "**Goal**: Show order latency (created→closed) and clean up compare latency delta display.\n- **Changes**:\n    - `client/src/pages/OrderDetailsPage.jsx`: Added Created At/Closed At display and latency v0 based on created_at → closed_at (fallback to updated_at).\n    - `client/src/components/PairsGrid.jsx`: Simplified latency delta formatting to signed ms.\n    - `client/src/pages/OverviewPage.jsx`: Removed unused displayLatencyBase.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Pairs by Venue Drilldown",
+      "goal": "Add a venue breakdown endpoint and a Pair Details drilldown table.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added split-merge venue aggregation for a single pair and period.",
+        "`server/main.py` + `server/schemas.py`: Added `/api/v4/pairs/{pair_key}/venues` response contract.",
+        "`client/src/pages/PairDetailsPage.jsx`: Added By Venue table with metricsConfig formatting."
+      ],
+      "body_markdown": "**Goal**: Add a venue breakdown endpoint and a Pair Details drilldown table.\n- **Changes**:\n    - `server/services/analytics.py`: Added split-merge venue aggregation for a single pair and period.\n    - `server/main.py` + `server/schemas.py`: Added `/api/v4/pairs/{pair_key}/venues` response contract.\n    - `client/src/pages/PairDetailsPage.jsx`: Added By Venue table with metricsConfig formatting.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Latency v0 Meta + Tooltip",
+      "goal": "Document latency v0 semantics in API meta and align UI tooltip.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/main.py`: Added `latency_definition` to `/api/v4/pairs` meta.",
+        "`client/src/components/PairsGrid.jsx`: Updated P90 latency tooltip to v0 wording."
+      ],
+      "body_markdown": "**Goal**: Document latency v0 semantics in API meta and align UI tooltip.\n- **Changes**:\n    - `server/main.py`: Added `latency_definition` to `/api/v4/pairs` meta.\n    - `client/src/components/PairsGrid.jsx`: Updated P90 latency tooltip to v0 wording.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Debug Routes for Venues",
+      "goal": "Make it trivial to verify mounted routes for venues drilldown.",
+      "status": "Implemented.",
+      "changes": [
+        "**How to verify**:",
+        "Open `/docs` or `/openapi.json` to confirm `/api/v4/pairs/{pair_key}/venues` exists.",
+        "Call `/api/v4/debug/routes` and grep for `/api/v4/pairs/{pair_key}/venues`.",
+        "**Status**: Implemented."
+      ],
+      "body_markdown": "**Goal**: Make it trivial to verify mounted routes for venues drilldown.\n- **How to verify**:\n    - Open `/docs` or `/openapi.json` to confirm `/api/v4/pairs/{pair_key}/venues` exists.\n    - Call `/api/v4/debug/routes` and grep for `/api/v4/pairs/{pair_key}/venues`.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Label Cleanup",
+      "goal": "Remove UNDEFINED labels and avoid synthetic multi-venue strings.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Normalized venue mapping to UNKNOWN and chose one venue per match.",
+        "`client/src/pages/PairDetailsPage.jsx`: Defaulted missing venue display to UNKNOWN."
+      ],
+      "body_markdown": "**Goal**: Remove UNDEFINED labels and avoid synthetic multi-venue strings.\n- **Changes**:\n    - `server/services/analytics.py`: Normalized venue mapping to UNKNOWN and chose one venue per match.\n    - `client/src/pages/PairDetailsPage.jsx`: Defaulted missing venue display to UNKNOWN.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Attribution Precision",
+      "goal": "Remove COALESCE ambiguity and attribute venues by side-specific liquidity source.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Picked venue from seller/buyer liquidity source based on matched order side."
+      ],
+      "body_markdown": "**Goal**: Remove COALESCE ambiguity and attribute venues by side-specific liquidity source.\n- **Changes**:\n    - `server/services/analytics.py`: Picked venue from seller/buyer liquidity source based on matched order side.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Breakdown v1.1",
+      "goal": "Use matches for venue volume attribution and avoid mis-allocating miss to venues.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Aggregated venue volume from matches and returned miss metrics as NULL with a TODO note.",
+        "`client/src/pages/PairDetailsPage.jsx`: Added a note that miss is order-level only."
+      ],
+      "body_markdown": "**Goal**: Use matches for venue volume attribution and avoid mis-allocating miss to venues.\n- **Changes**:\n    - `server/services/analytics.py`: Aggregated venue volume from matches and returned miss metrics as NULL with a TODO note.\n    - `client/src/pages/PairDetailsPage.jsx`: Added a note that miss is order-level only.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Breakdown v1.2",
+      "goal": "Restore group_id=0 fallback and add match count + volume share.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Restored safe order selection and added match_count + volume_share.",
+        "`server/schemas.py`: Added match_count and volume_share to venue schema.",
+        "`client/src/pages/PairDetailsPage.jsx`: Added Matches and Share columns."
+      ],
+      "body_markdown": "**Goal**: Restore group_id=0 fallback and add match count + volume share.\n- **Changes**:\n    - `server/services/analytics.py`: Restored safe order selection and added match_count + volume_share.\n    - `server/schemas.py`: Added match_count and volume_share to venue schema.\n    - `client/src/pages/PairDetailsPage.jsx`: Added Matches and Share columns.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venues 500 Fix",
+      "goal": "Fix /api/v4/pairs/{pair_key}/venues 500 error and harden group_id typing.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Removed invalid matches.created_at selection and cast group_order_id to bigint with numeric guard (text regex).",
+        "**Smoke**:",
+        "`/api/v4/pairs/BNB-ETH/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.",
+        "No `UNDEFINED` labels in venue list."
+      ],
+      "body_markdown": "**Goal**: Fix /api/v4/pairs/{pair_key}/venues 500 error and harden group_id typing.\n- **Changes**:\n    - `server/services/analytics.py`: Removed invalid matches.created_at selection and cast group_order_id to bigint with numeric guard (text regex).\n- **Smoke**:\n    - `/api/v4/pairs/BNB-ETH/venues?period_start=2026-01-10T00:00:00.000Z&period_end=2026-01-13T00:00:00.000Z` -> 200 JSON.\n    - No `UNDEFINED` labels in venue list.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Debug Meta",
+      "goal": "Explain UNKNOWN venues via debug meta on venues endpoint.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added debug counts (null vs unmapped) for liquidity sources.",
+        "`server/main.py` + `server/schemas.py`: Added debug query flag and optional meta in response."
+      ],
+      "body_markdown": "**Goal**: Explain UNKNOWN venues via debug meta on venues endpoint.\n- **Changes**:\n    - `server/services/analytics.py`: Added debug counts (null vs unmapped) for liquidity sources.\n    - `server/main.py` + `server/schemas.py`: Added debug query flag and optional meta in response.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Venue Zero-Side Fix",
+      "goal": "Avoid UNKNOWN when one side liquidity_source is 0 but the other side has a real venue id.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Picked venue_id via COALESCE(NULLIF(seller,0), NULLIF(buyer,0), 0); added undefined_count to debug meta."
+      ],
+      "body_markdown": "**Goal**: Avoid UNKNOWN when one side liquidity_source is 0 but the other side has a real venue id.\n- **Changes**:\n    - `server/services/analytics.py`: Picked venue_id via COALESCE(NULLIF(seller,0), NULLIF(buyer,0), 0); added undefined_count to debug meta.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-15",
+      "author": "Codex",
+      "title": "Latency Compare Semantics",
+      "goal": "Centralize latency formatting/status/export and clarify latency semantics in meta.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/main.py`: Clarified p90_latency meta semantics and display expectations.",
+        "`client/src/metrics/metricsConfig.js`: Added delta formatting/tone helpers for latency.",
+        "`client/src/components/PairsGrid.jsx`: Used metricsConfig helpers for latency delta render and CSV export."
+      ],
+      "body_markdown": "**Goal**: Centralize latency formatting/status/export and clarify latency semantics in meta.\n- **Changes**:\n    - `server/main.py`: Clarified p90_latency meta semantics and display expectations.\n    - `client/src/metrics/metricsConfig.js`: Added delta formatting/tone helpers for latency.\n    - `client/src/components/PairsGrid.jsx`: Used metricsConfig helpers for latency delta render and CSV export.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Antigravity",
+      "title": "Smart Navigation System",
+      "goal": "Improve UX with intuitive breadcrumbs and back-navigation while preserving context.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/PairDetailsPage.jsx`: Added Ghost variant \"Back\" button and breadcrumbs (`Home > Pair`).",
+        "`client/src/pages/OrderDetailsPage.jsx`: Added Ghost variant \"Back\" button and breadcrumbs (`Home > Pair > Order`).",
+        "**Logic**: All navigation links use `searchParams.toString()` to ensure date ranges and compare modes are preserved when moving between pages.",
+        "**Styling**: Integrated Shadcn `Button` and Lucide icons (`Home`, `ChevronRight`, `ChevronLeft`)."
+      ],
+      "body_markdown": "**Goal**: Improve UX with intuitive breadcrumbs and back-navigation while preserving context.\n- **Changes**:\n    - `client/src/pages/PairDetailsPage.jsx`: Added Ghost variant \"Back\" button and breadcrumbs (`Home > Pair`).\n    - `client/src/pages/OrderDetailsPage.jsx`: Added Ghost variant \"Back\" button and breadcrumbs (`Home > Pair > Order`).\n    - **Logic**: All navigation links use `searchParams.toString()` to ensure date ranges and compare modes are preserved when moving between pages.\n    - **Styling**: Integrated Shadcn `Button` and Lucide icons (`Home`, `ChevronRight`, `ChevronLeft`).\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Compare KPI Totals A+B",
+      "goal": "Fix compare mode KPIs showing only period B totals.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Sum total volume, net profit, and order counts across period A + period B in compare mode; averages/anomalies remain period B.",
+        "**How to verify**:",
+        "Compare mode: Total Orders/Volume/Net Profit = A + B.",
+        "Single-period mode unchanged.",
+        "Pair deltas remain B − A."
+      ],
+      "body_markdown": "**Goal**: Fix compare mode KPIs showing only period B totals.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Sum total volume, net profit, and order counts across period A + period B in compare mode; averages/anomalies remain period B.\n- **How to verify**:\n    - Compare mode: Total Orders/Volume/Net Profit = A + B.\n    - Single-period mode unchanged.\n    - Pair deltas remain B − A.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Compare Anomalies Union",
+      "goal": "Prevent anomalies from disappearing in compare mode.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Compute anomaly flag as (period B OR period A) in compare mode and union anomaly reasons for display/filtering.",
+        "**How to verify**:",
+        "Single period 2026-01-10..2026-01-12 → anomalies count matches list.",
+        "Compare mode A=2026-01-10..2026-01-12, B=2026-01-10..2026-01-15 → anomalies reflect A OR B.",
+        "\"Anomalies only\" filter matches KPI count in compare mode."
+      ],
+      "body_markdown": "**Goal**: Prevent anomalies from disappearing in compare mode.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Compute anomaly flag as (period B OR period A) in compare mode and union anomaly reasons for display/filtering.\n- **How to verify**:\n    - Single period 2026-01-10..2026-01-12 → anomalies count matches list.\n    - Compare mode A=2026-01-10..2026-01-12, B=2026-01-10..2026-01-15 → anomalies reflect A OR B.\n    - \"Anomalies only\" filter matches KPI count in compare mode.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Net Profit Sorting Fix",
+      "goal": "Ensure Net Profit sorting is numeric and matches displayed values.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Normalized `sortProfit` to a numeric value (NaN -> null) using the current period value.",
+        "**How to verify**:",
+        "Click Net Profit header in Overview Pairs Grid: negative values sort correctly.",
+        "Missing/NaN net profit rows stay at the bottom."
+      ],
+      "body_markdown": "**Goal**: Ensure Net Profit sorting is numeric and matches displayed values.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Normalized `sortProfit` to a numeric value (NaN -> null) using the current period value.\n- **How to verify**:\n    - Click Net Profit header in Overview Pairs Grid: negative values sort correctly.\n    - Missing/NaN net profit rows stay at the bottom.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "PairDetails Exec Fact Fix",
+      "goal": "Align Execution/Fact with the canonical exec_out definition (asset_out units).",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: In order drilldown + order detail broker SQL, compute exec_out from `FilledAmount` (asset_out), not `FilledValue`.",
+        "**How to verify**:",
+        "Open Pair Details for a known pair; Est and Fact are now in the same units and no longer show USD-like magnitudes.",
+        "Order Details \"Fact\" aligns with Pair Details order row."
+      ],
+      "body_markdown": "**Goal**: Align Execution/Fact with the canonical exec_out definition (asset_out units).\n- **Changes**:\n    - `server/services/analytics.py`: In order drilldown + order detail broker SQL, compute exec_out from `FilledAmount` (asset_out), not `FilledValue`.\n- **How to verify**:\n    - Open Pair Details for a known pair; Est and Fact are now in the same units and no longer show USD-like magnitudes.\n    - Order Details \"Fact\" aligns with Pair Details order row.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Orders Venue Side Fix",
+      "goal": "Resolve venue correctly when our order is on the buy/sell side.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: In `/api/v4/orders`, pick venue source from seller when order_id == buy_order_id, else from buyer when order_id == sell_order_id.",
+        "**How to verify**:",
+        "`GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` → order `105091` returns `venue` not `Unknown`.",
+        "If match side has `liquidity_source=0`, venue remains `Unknown` (expected)."
+      ],
+      "body_markdown": "**Goal**: Resolve venue correctly when our order is on the buy/sell side.\n- **Changes**:\n    - `server/services/analytics.py`: In `/api/v4/orders`, pick venue source from seller when order_id == buy_order_id, else from buyer when order_id == sell_order_id.\n- **How to verify**:\n    - `GET /api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` → order `105091` returns `venue` not `Unknown`.\n    - If match side has `liquidity_source=0`, venue remains `Unknown` (expected).\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "ASK Exec Out Sanity",
+      "goal": "Validate exec_out units for ASK orders and fix regression if needed.",
+      "status": "Implemented.",
+      "changes": [
+        "**Check**:",
+        "Example (ASK): `group_order_id=9733`, asset_out=USDT, `FilledAmount=0.0024`, `FilledValue=2.1470`.",
+        "With `To == asset_out`, `FilledValue` matches expected out magnitude; `FilledAmount` does not.",
+        "**Change**:",
+        "`server/services/analytics.py`: Restored BID/ASK switch for exec_out in order drilldown + order detail.",
+        "**How to verify**:",
+        "Pair Details and Order Details show Fact aligned with est/out units for ASK and BID.",
+        "**Status**: Implemented."
+      ],
+      "body_markdown": "**Goal**: Validate exec_out units for ASK orders and fix regression if needed.\n- **Check**:\n    - Example (ASK): `group_order_id=9733`, asset_out=USDT, `FilledAmount=0.0024`, `FilledValue=2.1470`.\n    - With `To == asset_out`, `FilledValue` matches expected out magnitude; `FilledAmount` does not.\n- **Change**:\n    - `server/services/analytics.py`: Restored BID/ASK switch for exec_out in order drilldown + order detail.\n- **How to verify**:\n    - Pair Details and Order Details show Fact aligned with est/out units for ASK and BID.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "PairDetails Unfilled Column",
+      "goal": "Surface unfilled amounts in Pair Details with safe truncation.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/PairDetailsPage.jsx`: Added Unfilled column with truncation rules and tooltip for full raw value.",
+        "**How to verify**:",
+        "Pair Details Orders table shows Unfilled; hover reveals full raw value.",
+        "Spot-check truncation: 0.000568739 -> 0.00056, 0.562342 -> 0.56, 0.056234 -> 0.056."
+      ],
+      "body_markdown": "**Goal**: Surface unfilled amounts in Pair Details with safe truncation.\n- **Changes**:\n    - `client/src/pages/PairDetailsPage.jsx`: Added Unfilled column with truncation rules and tooltip for full raw value.\n- **How to verify**:\n    - Pair Details Orders table shows Unfilled; hover reveals full raw value.\n    - Spot-check truncation: 0.000568739 -> 0.00056, 0.562342 -> 0.56, 0.056234 -> 0.056.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Solver Fee % in Orders",
+      "goal": "Expose solver fee percent in Pair Details Orders.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders`.",
+        "`server/schemas.py`: Added new fields to `OrderListItem`.",
+        "`client/src/pages/PairDetailsPage.jsx`: Replaced Fee ($) with Fee (%) and tooltip showing pct/out/gross.",
+        "Clarified tooltip: raw percent vs formatted percent (no x100 confusion).",
+        "**How to verify**:",
+        "`/api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` includes new fee fields.",
+        "Pair Details Orders table shows Fee (%) and tooltip lists formatted/raw percent + out/gross."
+      ],
+      "body_markdown": "**Goal**: Expose solver fee percent in Pair Details Orders.\n- **Changes**:\n    - `server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders`.\n    - `server/schemas.py`: Added new fields to `OrderListItem`.\n    - `client/src/pages/PairDetailsPage.jsx`: Replaced Fee ($) with Fee (%) and tooltip showing pct/out/gross.\n    - Clarified tooltip: raw percent vs formatted percent (no x100 confusion).\n- **How to verify**:\n    - `/api/v4/orders?pair_slug=USDT-USDC&start=2026-01-10T00:00:00.000Z&end=2026-01-15T00:00:00.000Z` includes new fee fields.\n    - Pair Details Orders table shows Fee (%) and tooltip lists formatted/raw percent + out/gross.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Order Details Solver Fee",
+      "goal": "Show solver fee fields on Order Details page.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders/{order_id}`.",
+        "`client/src/pages/OrderDetailsPage.jsx`: Added Solver Fee card with tooltip (formatted/raw/out/gross).",
+        "**How to verify**:",
+        "Open Order Details for an order that shows Fee (%) in Pair Details; values match.",
+        "Tooltip shows percent once (no x100) and includes out/gross."
+      ],
+      "body_markdown": "**Goal**: Show solver fee fields on Order Details page.\n- **Changes**:\n    - `server/services/analytics.py`: Added `gross_est_out`, `solver_fee_out`, `solver_fee_pct` to `/api/v4/orders/{order_id}`.\n    - `client/src/pages/OrderDetailsPage.jsx`: Added Solver Fee card with tooltip (formatted/raw/out/gross).\n- **How to verify**:\n    - Open Order Details for an order that shows Fee (%) in Pair Details; values match.\n    - Tooltip shows percent once (no x100) and includes out/gross.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Solver Fee Dedup + Percent Safety",
+      "goal": "Deduplicate solver fee calculation and remove percent formatting ambiguity.",
+      "status": "Implemented.",
+      "changes": [
+        "`server/services/analytics.py`: Added `_compute_solver_fee` helper and reused it in `/api/v4/orders` list + detail.",
+        "`client/src/pages/OrderDetailsPage.jsx`: Renamed percent formatter to `formatFractionToPercent`; solver fee remains formatted via `formatPercentValue` (no x100).",
+        "**How to verify**:",
+        "`/api/v4/orders` and `/api/v4/orders/{id}` return identical `solver_fee_out` and `solver_fee_pct` for the same order.",
+        "Order Details Fee tooltip shows formatted percent once and raw value separately (no double percent)."
+      ],
+      "body_markdown": "**Goal**: Deduplicate solver fee calculation and remove percent formatting ambiguity.\n- **Changes**:\n    - `server/services/analytics.py`: Added `_compute_solver_fee` helper and reused it in `/api/v4/orders` list + detail.\n    - `client/src/pages/OrderDetailsPage.jsx`: Renamed percent formatter to `formatFractionToPercent`; solver fee remains formatted via `formatPercentValue` (no x100).\n- **How to verify**:\n    - `/api/v4/orders` and `/api/v4/orders/{id}` return identical `solver_fee_out` and `solver_fee_pct` for the same order.\n    - Order Details Fee tooltip shows formatted percent once and raw value separately (no double percent).\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview Volume Sort Fix",
+      "goal": "Ensure VOL ($) sorts numerically (not lexicographically).",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Compute numeric `sortVolume` from `current.volume_usd` (NaN -> null).",
+        "**How to verify**:",
+        "Overview Pairs Grid: sort VOL desc/asc and confirm large values (e.g., $122,773) appear above smaller values ($50,206, $8,069, $952)."
+      ],
+      "body_markdown": "**Goal**: Ensure VOL ($) sorts numerically (not lexicographically).\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Compute numeric `sortVolume` from `current.volume_usd` (NaN -> null).\n- **How to verify**:\n    - Overview Pairs Grid: sort VOL desc/asc and confirm large values (e.g., $122,773) appear above smaller values ($50,206, $8,069, $952).\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview UI Cleanup",
+      "goal": "Remove legacy helper texts, add sticky grid header, and drop Avg P90 Latency KPI.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Removed Venues Summary helper text.",
+        "`client/src/components/PairsGrid.jsx`: Removed Miss W-Mean helper text; made header sticky with higher z-index.",
+        "`client/src/components/KpiHeader.jsx`: Removed Avg P90 Latency KPI tile.",
+        "**How to verify**:",
+        "Overview: no \"Top 20 venues\" text; no Miss W-Mean delta helper line.",
+        "Scroll Pairs Grid: header stays visible with solid background.",
+        "KPI tiles: Avg P90 Latency no longer shown."
+      ],
+      "body_markdown": "**Goal**: Remove legacy helper texts, add sticky grid header, and drop Avg P90 Latency KPI.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Removed Venues Summary helper text.\n    - `client/src/components/PairsGrid.jsx`: Removed Miss W-Mean helper text; made header sticky with higher z-index.\n    - `client/src/components/KpiHeader.jsx`: Removed Avg P90 Latency KPI tile.\n- **How to verify**:\n    - Overview: no \"Top 20 venues\" text; no Miss W-Mean delta helper line.\n    - Scroll Pairs Grid: header stays visible with solid background.\n    - KPI tiles: Avg P90 Latency no longer shown.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Order Details TooltipProvider crash fix",
+      "goal": "Fix blank Order Details page caused by Tooltip missing provider.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OrderDetailsPage.jsx`: Wrapped page in `TooltipProvider` and imported it from Shadcn tooltip module.",
+        "**How to verify**:",
+        "Open `/order/104626`: page renders; console has no `Tooltip must be used within TooltipProvider` error.",
+        "Hover the Solver Fee tooltip; it opens normally."
+      ],
+      "body_markdown": "**Goal**: Fix blank Order Details page caused by Tooltip missing provider.\n- **Changes**:\n    - `client/src/pages/OrderDetailsPage.jsx`: Wrapped page in `TooltipProvider` and imported it from Shadcn tooltip module.\n- **How to verify**:\n    - Open `/order/104626`: page renders; console has no `Tooltip must be used within TooltipProvider` error.\n    - Hover the Solver Fee tooltip; it opens normally.\n- **Status**: Implemented.\n- Bug status: Fixed."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview PairsGrid expandable venues",
+      "goal": "Show all venues + share per pair via expandable rows on Overview.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Pass current period ISO range to PairsGrid for venue fetch (Single=A, Compare=B).",
+        "`client/src/components/PairsGrid.jsx`: Added expandable venue rows with cached `/api/v4/pairs/{pair_key}/venues` fetch and lightweight open/close animation.",
+        "**How to verify**:",
+        "Overview: expand a pair row; see venues list and share with a single network call.",
+        "Compare mode: expand a row and confirm request uses Period B dates."
+      ],
+      "body_markdown": "**Goal**: Show all venues + share per pair via expandable rows on Overview.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Pass current period ISO range to PairsGrid for venue fetch (Single=A, Compare=B).\n    - `client/src/components/PairsGrid.jsx`: Added expandable venue rows with cached `/api/v4/pairs/{pair_key}/venues` fetch and lightweight open/close animation.\n- **How to verify**:\n    - Overview: expand a pair row; see venues list and share with a single network call.\n    - Compare mode: expand a row and confirm request uses Period B dates.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview PairsGrid venues expand alignment + no clipping",
+      "goal": "Align expanded venue rows with grid columns and show full venue list.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/components/PairsGrid.jsx`: Render expanded venues as aligned table rows (Share/Orders/Vol columns) and remove max-height clipping.",
+        "**How to verify**:",
+        "Overview: expand a pair with many venues; all rows are visible and aligned under Share/Orders/Vol.",
+        "Compare mode: expand a pair and confirm layout matches headers with Status column preserved."
+      ],
+      "body_markdown": "**Goal**: Align expanded venue rows with grid columns and show full venue list.\n- **Changes**:\n    - `client/src/components/PairsGrid.jsx`: Render expanded venues as aligned table rows (Share/Orders/Vol columns) and remove max-height clipping.\n- **How to verify**:\n    - Overview: expand a pair with many venues; all rows are visible and aligned under Share/Orders/Vol.\n    - Compare mode: expand a pair and confirm layout matches headers with Status column preserved.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview pairs loading gate + race guard",
+      "goal": "Hide stale Overview data until the latest `/api/v4/pairs` request resolves.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Added AbortController + requestId guard for `/pairs`, cleared data on fetch start, and gated KPI/PairsGrid/Venues Summary rendering on `loading`.",
+        "`client/src/pages/OverviewPage.jsx`: Cleared venues summary data at fetch start and always show loading block while `venuesLoading`.",
+        "**How to verify**:",
+        "Trigger rapid date/refresh changes: while `/api/v4/pairs` is pending, only skeletons/loading show.",
+        "When the latest `/pairs` resolves, data appears once; stale responses do not flip loading."
+      ],
+      "body_markdown": "**Goal**: Hide stale Overview data until the latest `/api/v4/pairs` request resolves.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Added AbortController + requestId guard for `/pairs`, cleared data on fetch start, and gated KPI/PairsGrid/Venues Summary rendering on `loading`.\n    - `client/src/pages/OverviewPage.jsx`: Cleared venues summary data at fetch start and always show loading block while `venuesLoading`.\n- **How to verify**:\n    - Trigger rapid date/refresh changes: while `/api/v4/pairs` is pending, only skeletons/loading show.\n    - When the latest `/pairs` resolves, data appears once; stale responses do not flip loading.\n- **Status**: Implemented."
+    },
+    {
+      "date": "2026-01-16",
+      "author": "Codex",
+      "title": "Overview pairs loading gate",
+      "goal": "Hide stale Overview analytics while `/api/v4/pairs` is pending.",
+      "status": "Implemented.",
+      "changes": [
+        "`client/src/pages/OverviewPage.jsx`: Guard `/pairs` with AbortController+requestId and gate KPI/Venues/PairsGrid rendering on pairs loading.",
+        "**How to verify**:",
+        "While `/api/v4/pairs` is Pending, only loading placeholders render; data appears atomically after resolve."
+      ],
+      "body_markdown": "**Goal**: Hide stale Overview analytics while `/api/v4/pairs` is pending.\n- **Changes**:\n    - `client/src/pages/OverviewPage.jsx`: Guard `/pairs` with AbortController+requestId and gate KPI/Venues/PairsGrid rendering on pairs loading.\n- **How to verify**:\n    - While `/api/v4/pairs` is Pending, only loading placeholders render; data appears atomically after resolve.\n- **Status**: Implemented.\n## 2026-01-20 [Codex] Type Order Details response + clarify latency meta\nGoal: Add response_model for /api/v4/orders/{order_id} without changing payload; clarify latency as V0 (created_at->closed_at).\n- Changes: schemas: OrderDetailResponse; main: response_model + latency meta text.\n- How to verify: curl /api/v4/orders/{id} returns same JSON shape; no validation errors; UI OrderDetails renders.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-20 [Codex] Settings: Hide/Show Net Profit globally\nGoal: Add global UI setting to hide Net Profit everywhere (default hidden) via Settings toggle; keep backend/API unchanged.\n- Changes: Persist showNetProfit in Settings; gate Net Profit KPI + PairsGrid column (and any other Net Profit UI surfaces).\n- How to verify: Toggle in /settings hides/shows Net Profit; refresh persists; CSV export works; no console errors.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-20 [Codex] Orders page UI: paginated sortable table + multi-hop expand\nGoal: Render /orders as PairDetails-style table with Pair column, server-driven pagination (50) and sorting, plus expandable rows to show hops.\n- Changes: Orders page fetches /api/v4/orders/all; expand fetches /api/v4/orders/{id}/hops; add filter state scaffolding.\n- How to verify: /orders shows newest-first 50; sorting triggers refetch; expand shows hops; pagination works.\n- Status: Implemented."
+    },
+    {
+      "date": "2026-01-21",
+      "author": "Codex",
+      "title": "Orders All + Hops API",
+      "goal": null,
+      "status": null,
+      "changes": [
+        "Changes: Added /api/v4/orders/all + /api/v4/orders/{root_id}/hops, response models, and analytics functions with split-merge and guardrails.",
+        "How to verify: curl the endpoints with page/page_size/sort; confirm 200 and no 422 on /orders/all; verify hops list.",
+        "Status: Implemented.",
+        "Changes: Implement get_order_matches (core-only), add MatchItem/OrderMatchesResponse schemas, wire new route.",
+        "How to verify: curl matches endpoint for known hop ids; verify status filter + ASC ordering + venue mapping; 404 for missing order.",
+        "Status: Implemented.",
+        "Changes: Add expandedHopRows + matchesCache; render nested matches table per hop with loading/error/empty states.",
+        "How to verify: Expand root 106102 -> expand hop 106103 -> matches load once; collapse/expand uses cache; no console errors."
+      ],
+      "body_markdown": "Goal: Implement backend endpoints for global Orders page with pagination/sorting/filter scaffolding and multi-hop expansion, enforcing status 5/6.\n- Changes: Added /api/v4/orders/all + /api/v4/orders/{root_id}/hops, response models, and analytics functions with split-merge and guardrails.\n- How to verify: curl the endpoints with page/page_size/sort; confirm 200 and no 422 on /orders/all; verify hops list.\n- Status: Implemented.\n## 2026-01-21 [Codex] Orders: matches endpoint for hop expansion\nGoal: Add /api/v4/orders/{order_id}/matches for nested Orders UI (hop -> matches) with correct side-based matching and status 5/6 filtering.\n- Changes: Implement get_order_matches (core-only), add MatchItem/OrderMatchesResponse schemas, wire new route.\n- How to verify: curl matches endpoint for known hop ids; verify status filter + ASC ordering + venue mapping; 404 for missing order.\n- Status: Implemented.\n## 2026-01-21 [Codex] Orders UI: nested hop->matches expansion\nGoal: Extend /orders tree view to expand each hop and render matches via /api/v4/orders/{order_id}/matches (cached).\n- Changes: Add expandedHopRows + matchesCache; render nested matches table per hop with loading/error/empty states.\n- How to verify: Expand root 106102 -> expand hop 106103 -> matches load once; collapse/expand uses cache; no console errors.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-21 [Codex] Fix per-hop venue mapping + add execution tree to order detail\nGoal: Ensure multi-hop orders map venues and matches per hop correctly and expose a canonical tree on /api/v4/orders/{id}.\n- Changes: Fix get_order_hops venue aggregation keyed by core order id; extend get_order_detail with tree={hops,hop_matches} while keeping existing matches payload intact.\n- How to verify: /orders/106102/hops shows distinct hop venues; /orders/106102 includes tree with matches per hop; no regressions in existing OrderDetailsPage parsing.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-21 [Codex] Order Details: render execution tree (hops + hop matches)\nGoal: Use /api/v4/orders/{id}.tree as canonical multi-hop structure; render hops and per-hop matches with safe fallbacks.\n- Changes: OrderDetails consumes tree when present; builds flattenedMatches from hop_matches for timeline; preserves legacy behavior when tree absent; respects showNetProfit toggle.\n- How to verify: Open order 106102 and see hops + per-hop matches; no UI regressions; net profit hidden by default.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-21 [Codex] Order detail matches derive from execution tree (canonical)\nGoal: Make /api/v4/orders/{id}.matches consistent with tree.hop_matches (status 5/6, side-aware venue), preserving legacy matches shape.\n- Changes: get_order_detail now flattens hop_matches into top-level matches; removed/avoided legacy matches SQL with COALESCE venue mapping.\n- How to verify: counts match sum(tree.hop_matches); venues align with /orders/{hop}/matches; ordering ASC by created_at.\n- Status: Implemented.\n## 2026-01-21 [Codex] Venue mapping: filter matches by status 5/6 in list endpoints\nGoal: Make venue aggregation consistent with canonical match mapping by excluding non-5/6 matches in get_pair_orders and get_all_orders.\n- Changes: Add status IN (5,6) filter to matches queries used for venue aggregation in pair orders and global orders list.\n- How to verify: Compare venues before/after on same date range; ensure /orders/all and PairDetails load normally; no regressions in order detail tree.\n- Status: Implemented.\n- Bug status: Fixed.\n## 2026-01-21 [Codex] Side-aware venue mapping for pairs dominance + venues summary\nGoal: Align dominant venue and venues summary with canonical match side mapping (SELL→buyer_liquidity_source, BUY→seller_liquidity_source) under status 5/6."
+    },
+    {
+      "date": "2026-02-05",
+      "author": "Codex",
+      "title": "Fee Room + Lost Deals v1",
+      "goal": "Add Fee Room to Pairs Grid and build Lost Deals tab using broker_intents `ni_tx_swap_stat` (read-only).",
+      "status": "Implemented (needs server restart + UI build).",
+      "changes": [
+        "`server/constants.py`: Added `OUR_SOLVER_ID` (env override supported, default `onedevsolver.near`).",
+        "`server/services/analytics.py`: Added SQL CTEs for lost deals + fee room summary (no DB writes). Merged fee-room aggregates into pair metrics. Added `get_lost_deals` API helper.",
+        "`server/main.py`: Added `/api/v4/lost-deals` endpoint with pagination. Added `fee_room_definition` to pairs meta.",
+        "`server/schemas/__init__.py`: Extended `PairMetrics` with fee-room fields. Added `LostDealItem` + `LostDealsResponse`.",
+        "`client/src/components/PairsGrid.jsx`: Added Fee Room column with badge/tooltip + CSV export field.",
+        "`client/src/pages/OverviewPage.jsx`: Added Fee Room sort key.",
+        "`client/src/pages/analytics/LostDealsTab.jsx`: New Lost Deals table UI with date filter + pagination.",
+        "`client/src/App.jsx` + `client/src/components/DashboardLayout.jsx`: Added Lost Deals route + navigation tab."
+      ],
+      "body_markdown": "**Goal**: Add Fee Room to Pairs Grid and build Lost Deals tab using broker_intents `ni_tx_swap_stat` (read-only).\n- **Changes**:\n    - `server/constants.py`: Added `OUR_SOLVER_ID` (env override supported, default `onedevsolver.near`).\n    - `server/services/analytics.py`: Added SQL CTEs for lost deals + fee room summary (no DB writes). Merged fee-room aggregates into pair metrics. Added `get_lost_deals` API helper.\n    - `server/main.py`: Added `/api/v4/lost-deals` endpoint with pagination. Added `fee_room_definition` to pairs meta.\n    - `server/schemas/__init__.py`: Extended `PairMetrics` with fee-room fields. Added `LostDealItem` + `LostDealsResponse`.\n    - `client/src/components/PairsGrid.jsx`: Added Fee Room column with badge/tooltip + CSV export field.\n    - `client/src/pages/OverviewPage.jsx`: Added Fee Room sort key.\n    - `client/src/pages/analytics/LostDealsTab.jsx`: New Lost Deals table UI with date filter + pagination.\n    - `client/src/App.jsx` + `client/src/components/DashboardLayout.jsx`: Added Lost Deals route + navigation tab.\n- **Notes**: Broker DB is read-only; views were not created. SQL logic runs via read-only queries.\n- **Status**: Implemented (needs server restart + UI build)."
+    },
+    {
+      "date": "2026-02-05",
+      "author": "Codex",
+      "title": "Lost Deals UI/UX Improvements",
+      "goal": "Add evidence columns, sorting, and pair filtering to Lost Deals tab.",
+      "status": "Implemented (needs server restart + UI refresh).",
+      "changes": [
+        "`server/services/analytics.py`: Added safe server-side sorting for lost deals (time/volume/gap).",
+        "`server/main.py`: Added `sort_by` and `sort_dir` params to `/api/v4/lost-deals`.",
+        "`client/src/components/FacetFilter.jsx`: Added a lightweight FacetFilter component.",
+        "`client/src/pages/analytics/LostDealsTab.jsx`: Added Our Estimate + Winner Fact columns, winner truncation with tooltip, pair filter, and sortable headers for Time/Volume/Gap."
+      ],
+      "body_markdown": "**Goal**: Add evidence columns, sorting, and pair filtering to Lost Deals tab.\n- **Changes**:\n    - `server/services/analytics.py`: Added safe server-side sorting for lost deals (time/volume/gap).\n    - `server/main.py`: Added `sort_by` and `sort_dir` params to `/api/v4/lost-deals`.\n    - `client/src/components/FacetFilter.jsx`: Added a lightweight FacetFilter component.\n    - `client/src/pages/analytics/LostDealsTab.jsx`: Added Our Estimate + Winner Fact columns, winner truncation with tooltip, pair filter, and sortable headers for Time/Volume/Gap.\n- **Status**: Implemented (needs server restart + UI refresh)."
+    },
+    {
+      "date": "2026-02-06",
+      "author": "Codex",
+      "title": "Lost Deals v2 Deep-Dive + Anomaly Filtering",
+      "goal": "Add deep-dive aggregation with volume buckets, anomaly filtering, and miss_p90 benchmarking; add UI summary cards and pair drill-down.",
+      "status": "Implemented; not smoke-tested.",
+      "changes": [
+        "**Backend**:",
+        "`server/services/analytics.py`: Extended lost-deals base to include chain fields, added summary query, anomaly filtering, deep-dive aggregation (bucket/competitor) with miss_p90 join on `tx_hash`, and chain-pair mapping for pairs.",
+        "`server/main.py`: Added `/api/v4/analytics/lost-deals/deep-dive` endpoint and extended `/api/v4/lost-deals` with `mode` + chain filters + summary payload.",
+        "`server/schemas/__init__.py`: Added deep-dive and summary response models; extended LostDealItem + PairMetrics.",
+        "**Frontend**:",
+        "`client/src/pages/analytics/LostDealsTab.jsx`: Added Summary Cards, anomaly mode toggle, chain display in Pair column, and mode-aware fetch.",
+        "`client/src/components/PairsGrid.jsx`: Added deep-dive section in expanded rows with chain selector and unsafe highlighting.",
+        "**Status**: Implemented; not smoke-tested."
+      ],
+      "body_markdown": "**Goal**: Add deep-dive aggregation with volume buckets, anomaly filtering, and miss_p90 benchmarking; add UI summary cards and pair drill-down.\n- **Backend**:\n    - `server/services/analytics.py`: Extended lost-deals base to include chain fields, added summary query, anomaly filtering, deep-dive aggregation (bucket/competitor) with miss_p90 join on `tx_hash`, and chain-pair mapping for pairs.\n    - `server/main.py`: Added `/api/v4/analytics/lost-deals/deep-dive` endpoint and extended `/api/v4/lost-deals` with `mode` + chain filters + summary payload.\n    - `server/schemas/__init__.py`: Added deep-dive and summary response models; extended LostDealItem + PairMetrics.\n- **Frontend**:\n    - `client/src/pages/analytics/LostDealsTab.jsx`: Added Summary Cards, anomaly mode toggle, chain display in Pair column, and mode-aware fetch.\n    - `client/src/components/PairsGrid.jsx`: Added deep-dive section in expanded rows with chain selector and unsafe highlighting.\n- **Status**: Implemented; not smoke-tested."
+    },
+    {
+      "date": "2026-02-09",
+      "author": "Codex",
+      "title": "Venues Data Integrity + Deep Dive UX Defaults",
+      "goal": "Fix critical venues miss-metric integrity issues and align Lost Deals Deep Dive UX with explicit active/inactive network behavior and formula transparency.",
+      "status": "Implemented and build-validated.",
+      "changes": [
+        "**Backend**:",
+        "`server/services/analytics.py`: Fixed venue estimate/exec matching for multi-hop by anchoring to final output token (`Order.To == asset_out`).",
+        "`server/services/analytics.py`: Added outlier guard to exclude venue miss samples with `ABS(miss_percent) > 50.0` from aggregate metrics.",
+        "`server/services/analytics.py`: Extended chain-pair payload aggregation with per-network `count` and `has_data`.",
+        "`server/schemas/__init__.py`: Updated `PairMetrics.chain_pairs` typing to support enriched objects (`count`, `has_data`).",
+        "**Frontend**:",
+        "`client/src/pages/OverviewPage.jsx`: Updated global defaults: Period A `[Today-2, Today]`, Period B `[Today-5, Today-3]`.",
+        "`client/src/components/PairsGrid.jsx`: Split Deep Dive network selector into **Active Networks** and **Inactive Networks** using backend `has_data`; auto-select first Active network when available."
+      ],
+      "body_markdown": "**Goal**: Fix critical venues miss-metric integrity issues and align Lost Deals Deep Dive UX with explicit active/inactive network behavior and formula transparency.\n- **Backend**:\n    - `server/services/analytics.py`: Fixed venue estimate/exec matching for multi-hop by anchoring to final output token (`Order.To == asset_out`).\n    - `server/services/analytics.py`: Added outlier guard to exclude venue miss samples with `ABS(miss_percent) > 50.0` from aggregate metrics.\n    - `server/services/analytics.py`: Extended chain-pair payload aggregation with per-network `count` and `has_data`.\n    - `server/schemas/__init__.py`: Updated `PairMetrics.chain_pairs` typing to support enriched objects (`count`, `has_data`).\n- **Frontend**:\n    - `client/src/pages/OverviewPage.jsx`: Updated global defaults: Period A `[Today-2, Today]`, Period B `[Today-5, Today-3]`.\n    - `client/src/components/PairsGrid.jsx`: Split Deep Dive network selector into **Active Networks** and **Inactive Networks** using backend `has_data`; auto-select first Active network when available.\n    - `client/src/components/PairsGrid.jsx`: Added formula tooltips for Deep Dive headers (Weighted Gap, Risk P90, Winnable Vol).\n- **Business Rules Captured**:\n    - Outlier Filter: `ABS(miss_percent) > 50.0` is excluded from venue aggregates.\n    - Unit Matching Rule: `Order.To_Token == Transaction.Asset_Out`.\n    - UX Defaults: rolling 3-day Period A and active-first network selection.\n- **Status**: Implemented and build-validated."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Frontend Mock API Mode for Interview Demo",
+      "goal": null,
+      "status": null,
+      "changes": [
+        "Changes:",
+        "`client/src/mock/data/mockData.js`: Added fixture snapshots, venues, lost deals, orders, order details, hops/matches.",
+        "`client/src/mock/mockApi.js`: Added in-browser fetch interceptor for `/api/v4/*` endpoints (pairs, venues, orders, details, deep-dive, lost-deals, simulate-preview).",
+        "`client/src/main.jsx`: Added conditional mock bootstrap controlled by `VITE_USE_MOCK_API=1`.",
+        "`client/package.json`: Added scripts `dev:mock`, `build:mock`, `preview:mock`.",
+        "`client/src/mock/README.md`: Added instructions for enabling mock mode and adding new date windows/snapshots.",
+        "How to verify:",
+        "`cd client && npm run dev:mock`"
+      ],
+      "body_markdown": "Goal: Run dashboard fully without backend/DB using static snapshots, while preserving ability to switch back to live API.\n- Changes:\n    - `client/src/mock/data/mockData.js`: Added fixture snapshots, venues, lost deals, orders, order details, hops/matches.\n    - `client/src/mock/mockApi.js`: Added in-browser fetch interceptor for `/api/v4/*` endpoints (pairs, venues, orders, details, deep-dive, lost-deals, simulate-preview).\n    - `client/src/main.jsx`: Added conditional mock bootstrap controlled by `VITE_USE_MOCK_API=1`.\n    - `client/package.json`: Added scripts `dev:mock`, `build:mock`, `preview:mock`.\n    - `client/src/mock/README.md`: Added instructions for enabling mock mode and adding new date windows/snapshots.\n- How to verify:\n    - `cd client && npm run dev:mock`\n    - Open Overview, Orders, Pair Details, Order Details, Lost Deals, and Alpha Report; all should work without backend.\n    - `cd client && npm run dev` keeps live backend path unchanged.\n- Status: Implemented."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Mock Data Scale-up to Monthly Window",
+      "goal": null,
+      "status": null,
+      "changes": [
+        "Changes:",
+        "`client/src/mock/data/mockData.js`: Expanded snapshots date ranges (`2026-01-15` -> `2026-03-15`) for month-long period selection.",
+        "`client/src/mock/data/mockData.js`: Added generated monthly datasets `LOST_DEALS_MONTH` (140 rows) and `ROOT_ORDERS_MONTH` (144 rows).",
+        "`client/src/mock/data/mockData.js`: Added synthetic detail builder so every generated root order has `order_details` + hops + matches.",
+        "`client/src/mock/README.md`: Documented current mock volume and how to scale `days` constants.",
+        "How to verify:",
+        "`cd client && npm run dev:mock` then open `/orders` and `/lost-deals`; pagination/filters should show much denser data.",
+        "Open any order row and verify `/order/{id}` details render (no 404 in mock mode)."
+      ],
+      "body_markdown": "Goal: Increase interview demo realism by extending mock coverage to about one month with larger Orders/Lost Deals datasets and full drill-down support.\n- Changes:\n    - `client/src/mock/data/mockData.js`: Expanded snapshots date ranges (`2026-01-15` -> `2026-03-15`) for month-long period selection.\n    - `client/src/mock/data/mockData.js`: Added generated monthly datasets `LOST_DEALS_MONTH` (140 rows) and `ROOT_ORDERS_MONTH` (144 rows).\n    - `client/src/mock/data/mockData.js`: Added synthetic detail builder so every generated root order has `order_details` + hops + matches.\n    - `client/src/mock/README.md`: Documented current mock volume and how to scale `days` constants.\n- How to verify:\n    - `cd client && npm run dev:mock` then open `/orders` and `/lost-deals`; pagination/filters should show much denser data.\n    - Open any order row and verify `/order/{id}` details render (no 404 in mock mode).\n- Status: Implemented."
+    },
+    {
+      "date": "2026-02-12",
+      "author": "Codex",
+      "title": "Mock Pairs Grid Expansion + Period A 30d Default",
+      "goal": null,
+      "status": null,
+      "changes": [
+        "Changes:",
+        "`client/src/mock/mockApi.js`: Added synthetic pair expansion (`augmentPairs`) so `/api/v4/pairs` returns denser pair coverage.",
+        "`client/src/mock/mockApi.js`: Added generated fallback for `/api/v4/pairs/{pair}/venues` when pair is synthetic (expanded rows still show venue metrics).",
+        "`client/src/pages/OverviewPage.jsx`: Changed default Period A to `today-30 .. today`; Period B defaults to prior 30-day window.",
+        "`client/src/mock/README.md`: Documented where synthetic pair generation lives.",
+        "How to verify:",
+        "`cd client && npm run dev:mock` and open Overview.",
+        "Pairs Grid should display significantly more pairs; default date range in Period A should be one month."
+      ],
+      "body_markdown": "Goal: Show more pairs in Overview and default Period A to the latest 30 days for interview demos.\n- Changes:\n    - `client/src/mock/mockApi.js`: Added synthetic pair expansion (`augmentPairs`) so `/api/v4/pairs` returns denser pair coverage.\n    - `client/src/mock/mockApi.js`: Added generated fallback for `/api/v4/pairs/{pair}/venues` when pair is synthetic (expanded rows still show venue metrics).\n    - `client/src/pages/OverviewPage.jsx`: Changed default Period A to `today-30 .. today`; Period B defaults to prior 30-day window.\n    - `client/src/mock/README.md`: Documented where synthetic pair generation lives.\n- How to verify:\n    - `cd client && npm run dev:mock` and open Overview.\n    - Pairs Grid should display significantly more pairs; default date range in Period A should be one month.\n- Status: Implemented."
+    }
+  ]
+}

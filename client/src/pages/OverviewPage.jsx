@@ -69,12 +69,32 @@ const readDateParam = (params, key, fallback) => {
   return isValidDate(value) ? value : fallback
 }
 
+const readMockRanges = () => {
+  if (typeof window === 'undefined') return null
+  const snapshot = window.__theoneMockSnapshot
+  const current = snapshot?.range_current
+  const baseline = snapshot?.range_baseline
+  const currentStart = typeof current?.start === 'string' ? current.start.slice(0, 10) : null
+  const currentEnd = typeof current?.end === 'string' ? current.end.slice(0, 10) : null
+  const baselineStart = typeof baseline?.start === 'string' ? baseline.start.slice(0, 10) : null
+  const baselineEnd = typeof baseline?.end === 'string' ? baseline.end.slice(0, 10) : null
+  if (!currentStart || !currentEnd || !baselineStart || !baselineEnd) return null
+  return {
+    periodA: { start: currentStart, end: currentEnd },
+    periodB: { start: baselineStart, end: baselineEnd },
+  }
+}
+
 const defaultPeriods = () => {
+  const mockRanges = readMockRanges()
+  if (mockRanges) {
+    return mockRanges
+  }
   const today = new Date()
   const periodAEnd = format(today, 'yyyy-MM-dd')
-  const periodAStart = format(subDays(today, 2), 'yyyy-MM-dd')
-  const periodBEnd = format(subDays(today, 3), 'yyyy-MM-dd')
-  const periodBStart = format(subDays(today, 5), 'yyyy-MM-dd')
+  const periodAStart = format(subDays(today, 30), 'yyyy-MM-dd')
+  const periodBEnd = format(subDays(today, 31), 'yyyy-MM-dd')
+  const periodBStart = format(subDays(today, 61), 'yyyy-MM-dd')
   return {
     periodA: { start: periodAStart, end: periodAEnd },
     periodB: { start: periodBStart, end: periodBEnd },
@@ -116,6 +136,7 @@ export function OverviewPage({ showNetProfit = false }) {
     key: 'volume_usd',
     direction: 'desc',
   })
+  const prevCompareRef = useRef(false)
   const pairsReqIdRef = useRef(0)
   const pairsAbortRef = useRef(null)
 
@@ -146,6 +167,19 @@ export function OverviewPage({ showNetProfit = false }) {
       prev === initialParams.compare ? prev : initialParams.compare
     )
   }, [initialParams])
+
+  useEffect(() => {
+    const wasCompareMode = prevCompareRef.current
+    if (!wasCompareMode && isCompareMode) {
+      const aTs = Date.parse(`${periodA.start}T00:00:00Z`)
+      const bTs = Date.parse(`${periodB.start}T00:00:00Z`)
+      if (Number.isFinite(aTs) && Number.isFinite(bTs) && aTs > bTs) {
+        setPeriodA(periodB)
+        setPeriodB(periodA)
+      }
+    }
+    prevCompareRef.current = isCompareMode
+  }, [isCompareMode, periodA, periodB])
 
   useEffect(() => {
     const nextParams = new URLSearchParams()
@@ -294,9 +328,6 @@ export function OverviewPage({ showNetProfit = false }) {
       const base = isCompareMode ? (pair.period_a || {}) : null
 
       addTotals(current)
-      if (isCompareMode) {
-        addTotals(base)
-      }
 
       const latency = Number(current.p90_latency)
       if (!Number.isNaN(latency)) {

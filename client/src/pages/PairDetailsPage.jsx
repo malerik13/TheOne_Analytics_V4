@@ -22,9 +22,22 @@ const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8002'
 const PAGE_SIZE = 50
 const VENUE_LIMIT = 20
 
+const readMockRangeCurrent = () => {
+  if (typeof window === 'undefined') return null
+  const range = window.__theoneMockSnapshot?.range_current
+  const start = typeof range?.start === 'string' ? range.start.slice(0, 10) : null
+  const end = typeof range?.end === 'string' ? range.end.slice(0, 10) : null
+  if (!start || !end) return null
+  return { start, end }
+}
+
 const defaultRange = () => {
+  const mockRange = readMockRangeCurrent()
+  if (mockRange) {
+    return mockRange
+  }
   const today = new Date()
-  const start = subDays(today, 3)
+  const start = subDays(today, 30)
   return {
     start: format(start, 'yyyy-MM-dd'),
     end: format(today, 'yyyy-MM-dd'),
